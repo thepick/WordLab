@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 function harness(options={}) {
  const elements = new Map();
- const node=()=>({textContent:'',value:'',hidden:false,checked:false,replaceChildren(){},append(){}});
+ const node=()=>({textContent:'',value:'',hidden:false,checked:false,dataset:{},replaceChildren(){},append(){}});
  const context = vm.createContext({Learning:require('../src/learning.js'),spellingModel:require('../src/spelling.js'),ensureTeacherImages:async()=>{},renderQuestionImage(){},renderStudyImage(){},resetMediaUI(){},GenerationSettings:require('../src/generation-settings.js'),console, URL, URLSearchParams, setTimeout, clearTimeout,
   localStorage:{setItem(){},getItem(){return null;},removeItem(){}},
   $:id => {if (!elements.has(id)) elements.set(id,node()); return elements.get(id);},

@@ -48,7 +48,7 @@ let storageOK=true,state=SELFTEST||studentPreview?blank():loadState(),listId=(st
 function save(){return SELFTEST || storageOK && saveState();}
 function warning(){$('storage-warning').hidden=storageOK;if(storageIssue)$('storage-warning').textContent=storageIssue;}
 function status(t){$('setup-status').textContent=t;}
-function show(id){stopMasteryCelebration();stopRecording();if(speech)speechSynthesis.cancel();document.querySelectorAll('.screen').forEach(x=>x.hidden=true);$(id).hidden=false;}
+function show(id){stopMasteryCelebration();stopRecording();if(speech)speechSynthesis.cancel();document.querySelectorAll('.screen').forEach(x=>x.hidden=true);$(id).hidden=false;if(typeof renderTeacherShell==='function')renderTeacherShell();}
 function selectedList(){return state.lists.find(x=>x.id===listId)||null;}
 function selectedGroup(words,selection){
  const chosen=new Set(selection);
@@ -120,6 +120,7 @@ function renderSetup(){
  else host.innerHTML='<span class="hint">Create or import a list to begin.</span>';
  countSelected();loadSettings();queueVocabulary();
  if(typeof renderLibrary==='function')renderLibrary();
+ if(typeof renderTeacherShell==='function')renderTeacherShell();
 }
 function countSelected(){
  const l=selectedList(),selection=selectedWords(),n=selection.length;
@@ -259,7 +260,7 @@ function openListEditor(l){
  resetWordListUpload();$('word-list-upload').open=false;
  editorStatus('');$('create-list-dialog').showModal();$('create-list-name').focus();
 }
-$('new-list').onclick=()=>openListEditor(null);
+$('new-list').onclick=async()=>{if(entryPage==='teacher' && !$('prepare-share-screen').hidden){if(!await leaveTeacherSetWorkspace())return;show('setup-screen');}openListEditor(null);};
 $('edit-list').onclick=()=>{const l=selectedList();if(l)openListEditor(l);};
 $('create-list-dialog').addEventListener('close',()=>{listDraft=null;importRequest++;});
 initWordListUpload();

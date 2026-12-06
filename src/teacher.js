@@ -192,13 +192,54 @@ function mountSetWorkspace() {
   $(slot).append($(section));
  }
 }
+function renderTeacherShell() {
+ const sidebar=$('teacher-sidebar');
+ if(!sidebar || entryPage!=='teacher')return;
+ const visible=ai.role==='teacher' && !!ai.token && (!$('setup-screen').hidden || !$('prepare-share-screen').hidden);
+ sidebar.hidden=!visible;document.body.dataset.teacherShell=String(visible);
+ if(!visible)return;
+ $('teacher-library-slot').append($('library-browser'));
+ $('teacher-library-actions').append($('new-list'),$('import-terms'));
+ const disclosure=$('teacher-library-disclosure');
+ if(!disclosure.dataset.initialized){disclosure.open=window.matchMedia('(min-width:901px)').matches;disclosure.dataset.initialized='true';}
+}
+function workspaceOverview() {
+ const list=sharing.list;
+ let save={label:'Saved privately',tone:'ready'};
+ if(list?.remoteConflict)save={label:'Save conflict',tone:'failed'};
+ else if(workspaceEdit?.list===list && workspaceEdit.error)save={label:'Private save failed',tone:'failed'};
+ else if(hasSpellingDrafts(list) || editorInline)save={label:'Unsaved edits',tone:'missing'};
+ else if(workspaceEdit?.list===list && workspaceEdit.pending || teacherSaves.has(list?.id))save={label:'Saving privately…',tone:'preparing'};
+ else if(!list?.remoteVersion || (list.packVersion || 1)>list.remoteVersion)save={label:'Private save needed',tone:'missing'};
+ const states=sharing.records && list?.words.map((word,index)=>workspaceSpellingState(list,sharing.records.find(row=>row.word===word) || {word},index));
+ const ready=states?.length && states.every(row=>row.label==='Ready');
+ const audio={label:!states?'Checking audio…':ready?'Audio ready':states.some(row=>row.label==='Preparing')?'Audio preparing':'Audio needs attention',tone:ready?'ready':!states?'preparing':'missing'};
+ const existing=!!ai.published && ai.publishedListId===list?.id;
+ const problem=linkLookupProblem();
+ const link={label:problem?sharing.linkLookup==='error'?'Link status unavailable':'Checking student link…':currentStudentLink()?'Student link up to date':existing?'Changes not shared':'Not shared yet',tone:problem?'preparing':currentStudentLink()?'ready':'missing'};
+ const note=problem?problem:existing?'Students '+(currentStudentLink()?'use the published version.':'still use the last published version.'):'Create a student link when this set is ready.';
+ return {save,audio,link,note};
+}
+function renderWorkspaceOverview() {
+ if(!$('workspace-save-state') || !sharing.list)return;
+ const overview=workspaceOverview();
+ for(const name of ['save','audio','link']){
+  const node=$('workspace-'+name+'-state');node.textContent=overview[name].label;node.dataset.state=overview[name].tone;
+ }
+ $('workspace-publication-note').textContent=overview.note;
+}
+function selectWorkspaceSection(id) {
+ for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title'],['share','teacher-publishing-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
+ $('workspace-terms-section').hidden=id!=='workspace-words-title';
+ $('workspace-audio').hidden=id==='workspace-words-title';
+}
 function renderSetWorkspace() {
  if($('prepare-share-screen').hidden || !sharing.list) return;
  const list=sharing.list, rows=sharing.records || [], vocabulary=rows.filter(row=>row.vocabulary);
  const approved=vocabulary.filter(row=>row.vocabulary.status==='approved').length;
  const allApproved=rows.length===list.words.length && approved===rows.length;
- $('workspace-title').textContent='Prepare & share';
- $('workspace-set-name').textContent=list.name;
+ $('workspace-title').textContent=list.name;
+ $('workspace-set-name').textContent=typeof libraryDestinationText==='function'?libraryDestinationText(Library.folderOf(state.library.snapshot,librarySetId(list))):'My sets';
  $('images-display').value=list.media?.display || 'practice';$('images-tests').checked=!!list.media?.tests;
  $('workspace-words-summary').textContent='· '+list.words.length+' words';
  $('workspace-vocabulary-summary').textContent=!vocabulary.length ? 'Optional' : allApproved ? 'All '+approved+' words approved' :
@@ -240,7 +281,7 @@ function renderSetWorkspace() {
  $('workspace-retry-audio').disabled=workspaceSavePending() || !!pendingGeneration;
  $('workspace-audio-progress').textContent=ownSpellingJob && activeJob ? $('ai-progress').textContent :
   sentenceGaps ? 'Prepare missing spelling sentences, or enter a sentence through Edit audio. Recordings use paid OpenRouter audio.' :
-  audio?.pending ? 'Recordings are preparing. You can keep reviewing ready terms.' : ready===list.words.length ? 'Audio ready. Preview the set, then share when you are ready.' : 'Use Edit audio or retry the recordings that need attention.';
+  audio?.pending ? 'Recordings are preparing. You can keep reviewing ready terms.' : ready===list.words.length ? '' : 'Use Edit audio or retry the recordings that need attention.';
  $('workspace-save-retry').hidden=!workspaceEdit?.error;
  if(workspaceEdit?.error)$('workspace-words-editor').open=true;
  $('workspace-refresh-link').hidden=sharing.linkLookup!=='error';
@@ -253,6 +294,7 @@ function renderSetWorkspace() {
  $('ai-share-audio').hidden=!ai.audioStatus || ai.audioStatus.ready===ai.audioStatus.total;
  renderWorkspaceVocabulary();
  renderWorkspaceAudio();
+ renderWorkspaceOverview();
 }
 
 function workspaceSpellingState(list,row,index) {
@@ -264,7 +306,11 @@ function workspaceSpellingState(list,row,index) {
 
 function filterWorkspaceAudio() {
  const attention=$('workspace-audio-filter').value==='attention';
- for(const row of $('workspace-audio-list').children)row.hidden=attention && row.dataset.ready==='true';
+ const query=($('workspace-audio-search').value || '').normalize('NFC').trim().toLowerCase();
+ let visible=0;
+ for(const row of $('workspace-audio-list').children){row.hidden=attention && row.dataset.ready==='true' || !!query && !row.dataset.search.includes(query);if(!row.hidden)visible++;}
+ $('workspace-audio-empty').hidden=visible>0;
+ $('workspace-audio-empty').textContent=query?'No terms match your search.':attention?'No recordings need attention.':'No terms yet. Add words in Terms.';
 }
 
 function canLeaveSpellingAudio() {
@@ -289,9 +335,10 @@ function renderWorkspaceAudio() {
  list.words.forEach((word,index)=>{
   const row=sharing.records.find(row=>row.word===word) || {word,vocabulary:null};
   const audio=workspaceSpellingState(list,row,index),item=document.createElement('div'),line=document.createElement('div');
-  item.className='audio-term';item.dataset.word=word;item.dataset.ready=String(audio.label==='Ready');item.id='workspace-audio-word-'+index;line.className='audio-term-line';
+  item.className='audio-term';item.dataset.word=word;item.dataset.ready=String(audio.label==='Ready');item.dataset.search=[word,row.spelling?.sentence || ''].join(' ').normalize('NFC').toLowerCase();item.id='workspace-audio-word-'+index;line.className='audio-term-line';
   const name=document.createElement('strong'),status=document.createElement('span'),listen=document.createElement('button'),edit=document.createElement('button');
-  name.textContent=word;status.textContent=audio.label;status.className='audio-term-status';
+  name.textContent=word;status.textContent=audio.label;status.className='audio-term-status';status.dataset.state=audio.label==='Ready'?'ready':audio.label==='Failed'?'failed':audio.label==='Preparing'?'preparing':'missing';
+  const copy=document.createElement('div'),sentence=document.createElement('p');copy.className='audio-term-copy';sentence.className='audio-term-sentence';sentence.textContent=row.spelling?.sentence || 'Add a spelling sentence to prepare this recording.';copy.append(name,sentence);
   for(const button of [listen,edit]){button.type='button';button.className='ghost small';}
   listen.textContent='Listen';listen.disabled=audio.label!=='Ready';listen.setAttribute('aria-label','Listen to '+word);
   listen.onclick=teacherAction(async()=>{
@@ -313,7 +360,7 @@ function renderWorkspaceAudio() {
     if(draft){workspaceAudioSnapshot='';renderWorkspaceAudio();renderSharing();}
    }else {editor.open=true;updateToggle();editor.querySelector('textarea').focus();}
   };
-  line.append(name,status,listen,edit);item.append(line,editor);
+  line.append(copy,status,listen,edit);item.append(line,editor);
   if(audio.clip?.error){const error=document.createElement('p');error.className='hint';error.textContent=audio.clip.error;item.append(error);}
   const picture=document.createElement('details'),pictureTitle=document.createElement('summary');pictureTitle.textContent=row.image?'Picture attached':'Add picture (optional)';picture.append(pictureTitle,imageEditControls(row,list));picture.className='audio-term-picture';editor.append(picture);
   host.append(item);
@@ -367,12 +414,13 @@ function spellingAudioControls(row,list) {
   const label=document.createElement('label');label.textContent=labelText;label.append(input);form.append(label);
  }
  pronunciation.placeholder='For example: dee-moat or demote,';
- const help=document.createElement('p');help.className='hint';help.textContent='Keep the correct spelling in the sentence. Pronunciation wording changes speech only. Use ordinary spelling or punctuation, not IPA. Saving prepares a replacement using paid Paul audio. Unchanged recordings are reused.';
+ const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid Paul audio. Unchanged recordings are reused. Pronunciation wording changes speech only; use ordinary spelling or punctuation, not IPA.';
+ const accepted=document.createElement('p');accepted.className='hint audio-spelling-note';accepted.textContent='Accepted spelling stays: '+row.word;
  const result=document.createElement('p');result.setAttribute('role','status');
- const saveAudio=document.createElement('button');saveAudio.type='submit';saveAudio.className='secondary';saveAudio.textContent='Save and rebuild recording';
+ const saveAudio=document.createElement('button');saveAudio.type='submit';saveAudio.textContent='Save and rebuild recording';
  const discard=document.createElement('button');discard.type='button';discard.className='ghost';discard.textContent='Discard changes';
  discard.onclick=()=>{sentence.value=Vocabulary.spelling.suggestion(row);pronunciation.value=row.spelling?.pronunciation || '';showPrompt();spellingDrafts.delete(key);form.closest?.('.audio-term')?.querySelector('.audio-edit').focus();workspaceAudioSnapshot='';renderWorkspaceAudio();renderSharing();};
- const preview=document.createElement('p');preview.className='hint';
+ const preview=document.createElement('p');preview.className='hint audio-prompt-preview';
  function showPrompt(){
   try{const spelling=Vocabulary.spelling.validate({sentence:sentence.value,pronunciation:pronunciation.value},row.word);preview.textContent='Will say: '+Learning.spellingText({...row,spelling});}
   catch(error){preview.textContent=error.message;}
@@ -394,7 +442,7 @@ function spellingAudioControls(row,list) {
    await refreshSetWorkspace();
   }catch(error){result.textContent=error.message;}finally{saveAudio.disabled=false;}
  };
- form.append(help,preview,saveAudio,discard,result);showPrompt();
+ form.append(accepted,help,preview,saveAudio,discard,result);showPrompt();
  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Spelling audio & pronunciation';details.append(summary,form);return details;
 }
 
@@ -447,7 +495,7 @@ async function revealWorkspaceWord(word,audio=false) {
   if(sharing.list!==list)return;
   const card=Array.from($(audio?'workspace-audio-list':'workspace-generated-list').children).find(item=>item.dataset.word===word);
   if(!card){teacherStatus('This word is no longer in the current set. Reopen the set to refresh it.');return;}
-  if(audio){card.querySelector('details').open=true;card.scrollIntoView({block:'center'});card.querySelector('textarea').focus();}
+  if(audio){selectWorkspaceSection('workspace-audio-title');$('workspace-audio-search').value='';$('workspace-audio-filter').value='all';filterWorkspaceAudio();card.querySelector('details').open=true;card.scrollIntoView({block:'center'});card.querySelector('textarea').focus();}
   else {$('workspace-vocabulary').open=true;card.open=true;card.scrollIntoView({block:'center'});card.querySelector('summary').focus();}
  } else await $('ai-publish-review').onclick(word);
 }
@@ -1308,6 +1356,7 @@ function renderSharing() {
  $('shared-retype').disabled=publishing || !!lookupProblem || mode==='vocabulary';
  if($('shared-retype-row'))$('shared-retype-row').hidden=mode==='vocabulary';
  $('shared-variants').disabled=publishing || !!lookupProblem || mode==='spelling';
+ if(!$('prepare-share-screen').hidden)renderWorkspaceOverview();
  if($('shared-variants-row'))$('shared-variants-row').hidden=mode==='spelling';
  $('shared-hints-row').hidden = mode === 'spelling';
  renderSetWorkspace();
@@ -1362,6 +1411,8 @@ async function showTeacherTools(view = 'tools') {
  refreshTeacher();
  if(view==='workspace') {
   dialog.close();mountSetWorkspace();show('prepare-share-screen');
+  if(changedSet){$('workspace-audio-search').value='';$('workspace-audio-filter').value='all';selectWorkspaceSection('workspace-audio-title');}
+  if(!window.matchMedia('(min-width:901px)').matches)$('teacher-library-disclosure').open=false;
   if(!workspaceEdit || workspaceEdit.list!==list || workspaceEdit.owner!==state || workspaceEdit.token!==ai.token) {
    workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:false,error:''};
    $('workspace-name').value=list.name;$('workspace-words').value=list.words.join('\n');
@@ -1436,7 +1487,7 @@ function showTeacherEntry() {
   $('delete-list').textContent = 'Delete private set';
   $('open-vocabulary').textContent = 'Edit vocabulary';
   $('open-vocabulary').hidden = true;
-  $(selectedList() ? 'list-select' : 'new-list').focus();
+  $('setup-title').focus();
   return;
  }
  const form = $('teacher-connect');
@@ -1478,6 +1529,11 @@ function initTeacher() {
   renderSharing();
  };
  $('workspace-save-retry').onclick=flushWorkspaceWords;
+ if(typeof ResizeObserver==='function')new ResizeObserver(()=>{
+  $('prepare-share-screen').style.setProperty('--workspace-offset',($('workspace-controls').getBoundingClientRect().height+16)+'px');
+ }).observe($('workspace-controls'));
+ $('workspace-export-set').onclick=()=>$('export-set').click();
+ for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title'],['share','teacher-publishing-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);if(name==='share')$('teacher-publishing-title').scrollIntoView?.({block:'start'});};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
  $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{
@@ -1622,6 +1678,7 @@ function initTeacher() {
  };
  $('workspace-prepare-spelling').onclick = teacherAction(prepareSpellingSentences);
  $('workspace-audio-filter').onchange=filterWorkspaceAudio;
+ $('workspace-audio-search').oninput=filterWorkspaceAudio;
  $('workspace-retry-audio').onclick=teacherAction(async()=>{
   const list=sharing.list,owner=state,token=ai.token;
   if(!list || workspaceSavePending() || pendingGeneration || list.audioStatus?.pending)return;

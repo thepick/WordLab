@@ -35,7 +35,7 @@ function harness(){
   LOCAL_PREVIEW_KEY:'wordlab.local-preview',editorInline:false,isVocabularyDraft:row=>row.vocabulary && row.vocabulary.status!=='approved',
   document:{body:{dataset:{entry:'teacher'}},createElement:node},location:{origin:'https://site.test',href:'https://site.test/',hash:'',pathname:'/'},
   localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)},
-  $:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},window:{open(){}},
+  $:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},window:{open(){},matchMedia:()=>({matches:true})},
   Dictation:{canonicalPackId:id=>id},Vocabulary:{spelling:require('../src/spelling.js'),validatePack:pack=>pack,normalizeWords:require('../src/vocabulary.js').normalizeWords},
   now:()=>String(Date.now()),copy:async()=>false,show(){}});
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);

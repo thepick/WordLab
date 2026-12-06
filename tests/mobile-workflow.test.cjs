@@ -193,10 +193,12 @@ test('missing spelling sentence links open the direct audio editor rather than v
  const h=cards();delete h.context.rows[0].spelling;
  h.run("$('shared-mode').value='spelling';renderWorkspaceAudio();renderSharingBlockers(SharedReview.sharingContent(rows,'spelling'),'spelling')");
  const group=h.get('ai-publish-blockers').children.find(node=>node.children[0].textContent==='Needs spelling sentence:');
+ h.get('workspace-audio').hidden=true;h.get('workspace-audio-search').value='no matching word';h.run('filterWorkspaceAudio()');
  const link=group.children.find(node=>node.tag==='a');
  assert.equal(link.href,'#workspace-audio-word-0');await link.onclick();
  const editor=h.get('workspace-audio-list').children[0].children[1];
  assert.equal(editor.open,true);assert.equal(h.context.document.activeElement,editor.querySelector('textarea'));
+ assert.equal(h.get('workspace-audio').hidden,false);assert.equal(h.get('workspace-audio-list').children[0].hidden,false);
 });
 
 test('audio refresh preserves collapsed rows and never rebuilds an active editor',()=>{
@@ -231,6 +233,16 @@ test('polling keeps the audio editor focused before its first keystroke',()=>{
  const h=cards(),host=h.get('workspace-audio-list'),card=host.children[0],input=card.querySelector('textarea');
  input.focus();h.list.audioStatus.recordings[0].status='pending';h.run('renderWorkspaceAudio()');
  assert.equal(host.children[0],card);assert.equal(h.context.document.activeElement,input);
+});
+
+test('audio sentence previews and search preserve the same editable row',()=>{
+ const h=cards(),host=h.get('workspace-audio-list'),card=host.children[0];
+ assert.equal(card.querySelector('.audio-term-sentence').textContent,h.context.rows[0].spelling.sentence);
+ h.get('workspace-audio-search').value='not in this lesson';h.run('filterWorkspaceAudio()');
+ assert.equal(card.hidden,true);assert.equal(h.get('workspace-audio-empty').hidden,false);
+ h.get('workspace-audio-search').value=h.context.rows[0].word.toUpperCase();h.run('filterWorkspaceAudio()');
+ assert.equal(card.hidden,false);assert.equal(host.children[0],card);
+ assert.equal(h.get('workspace-audio-empty').hidden,true);
 });
 
 test('the direct audio control closes its editor and canceling discard keeps unfinished text',()=>{

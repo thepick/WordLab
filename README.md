@@ -1,5 +1,7 @@
 # WordLab
 
+The teacher workspace keeps your set library beside the editor on desktop and in a collapsible **My sets** panel on smaller screens. Open a set directly from the library, then use **Terms**, **Audio**, and **Share** freely. The status strip separates private saving, recording readiness, and the version students can access. Audio rows show their spelling sentences and support searching by term or sentence. Private edits reach students only through **Update student link**; copying an existing link does not publish changes.
+
 ## Organize your sets
 
 Use **My sets** to create nested folders for classes, subjects, units, or individual learners. Open a folder, then create or import a set there. Use a folder’s **Actions** to rename or move it. Select set checkboxes and choose **Move selected** to organize several lessons together. Choose **Delete selected** to remove those private sets after confirming their names. Published student links remain available. If a deletion fails, the remaining sets stay selected for retry. **All sets** searches the whole library; **Unfiled** shows sets saved directly in My sets. Search results include each set’s folder path.

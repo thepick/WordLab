@@ -152,9 +152,10 @@ function imageEditControls(row,list) {
 }
 
 let termImportReturn='setup-screen';
-function openTermImport() {
+async function openTermImport() {
  if(!canLeaveVocabularyEditor())return;
  if(typeof canLeaveSpellingAudio==='function' && !canLeaveSpellingAudio())return;
+ if(entryPage==='teacher' && !$('prepare-share-screen').hidden && workspaceEdit?.pending && !await flushWorkspaceWords())return;
  const panel=$('terms-import-panel');
  termImportReturn=entryPage==='teacher' && !$('prepare-share-screen').hidden?'prepare-share-screen':'setup-screen';
  show('terms-import-panel');
@@ -345,7 +346,7 @@ async function downloadOfflineImages() {
 function initMediaUI() {
  const report=async action=>{try{await action();}catch(e){$('terms-import-status').textContent=e.message;status(e.message);}};
  for(const id of ['import-terms','workspace-import-terms','create-import-terms'])$(id).onclick=openTermImport;
- $('terms-close').onclick=()=>{if(termImport?.rows.length && !confirm('Discard this import preview? Your saved sets will stay as they are.'))return;termImport=null;show(termImportReturn);$(termImportReturn==='prepare-share-screen'?'workspace-import-terms':'import-terms').focus();};
+ $('terms-close').onclick=()=>{if(termImport?.rows.length && !confirm('Discard this import preview? Your saved sets will stay as they are.'))return;termImport=null;show(termImportReturn);$(termImportReturn==='prepare-share-screen'?'workspace-nav-terms':'import-terms').focus();};
  $('terms-source').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)report(()=>loadTermsFile(file));};
  $('terms-paste-parse').onclick=()=>report(async()=>{if(!termImport)return;termImport.table=TermImports.table($('terms-paste').value);configureTermMapping(termImport.table);mapTermRows();await matchImportImages();});
  $('terms-map-apply').onclick=()=>report(async()=>{mapTermRows();await matchImportImages();});

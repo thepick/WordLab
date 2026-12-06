@@ -85,3 +85,15 @@ test('question renderer hides pictures during spelling and follows snapshotted i
  assert.equal(vm.runInContext("imageAnswerLeak('An evaporation diagram','evaporation')",context),true);
  assert.equal(vm.runInContext("imageAnswerLeak('A glass of water','gas')",context),false);
 });
+
+test('opening Import flushes pending terms without destroying the workspace autosave context',async()=>{
+ const nodes=new Map(),node=()=>({hidden:false,children:[],append(x){this.children.push(x);},replaceChildren(){this.children=[];},scrollIntoView(){},focus(){}});
+ const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
+ const context=vm.createContext({$:get,document:{createElement:node},entryPage:'teacher',state:{lists:[]},ai:{token:'fixture'},
+  canLeaveVocabularyEditor:()=>true,canLeaveSpellingAudio:()=>true,libraryEnabled:()=>false,libraryDestinationText:()=>'',show(){}});
+ vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);
+ vm.runInContext("workspaceEdit={pending:true};originalEditor=workspaceEdit;flushed=0;flushWorkspaceWords=async()=>{flushed++;workspaceEdit.pending=false;return true};leaveTeacherSetWorkspace=async()=>{workspaceEdit=null;return true};mediaScope=()=>({});",context);
+ await vm.runInContext('openTermImport()',context);
+ assert.equal(vm.runInContext('flushed',context),1);
+ assert.equal(vm.runInContext('workspaceEdit===originalEditor',context),true);
+});

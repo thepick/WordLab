@@ -121,10 +121,12 @@ async function finishCreatedSet(list,folderId){
  if(!libraryActive(scope))return {contentSaved:false,placementSaved:false};
  return {contentSaved:true,placementSaved:await placeCreatedSets([list],folderId)};
 }
-async function selectLibrarySet(localId){
+async function selectLibrarySet(localId,open=false){
  const scope=libraryScope();if(typeof leaveTeacherSetWorkspace==='function' && !await leaveTeacherSetWorkspace()){$('list-select').value=listId;return false;}
  if(!libraryActive(scope) || !state.lists.some(l=>l.id===localId))return false;
- listId=localId;renderSetup();status('');return true;
+ listId=localId;renderSetup();status('');
+ if(open && entryPage==='teacher' && ai.role==='teacher' && ai.token)await showTeacherTools('workspace');
+ return true;
 }
 function initLibraryUI(){
  if(entryPage==='student')return;
@@ -192,6 +194,8 @@ function renderLibrary(){
  const mutable=!runtime.busy && !runtime.deleting && !runtime.proposal && (libraryStandalone() || runtime.ready && state.library.authority==='server');
  $('library-new-folder').disabled=!mutable;$('library-move-selected').disabled=!mutable || !runtime.checkedLocalIds.size;
  $('library-delete-selected').disabled=!mutable || !runtime.checkedLocalIds.size;
+ $('library-move-selected').hidden=!runtime.checkedLocalIds.size;
+ $('library-delete-selected').hidden=!runtime.checkedLocalIds.size;
  $('library-delete-selected').textContent='Delete selected'+(runtime.checkedLocalIds.size?' ('+runtime.checkedLocalIds.size+')':'');
  $('library-search').disabled=!!runtime.deleting;
  $('library-move-selected').textContent='Move selected'+(runtime.checkedLocalIds.size?' ('+runtime.checkedLocalIds.size+')':'');
@@ -216,7 +220,7 @@ function renderLibrary(){
  }
  for(const list of rows.lists){
   const row=libraryNode('li',undefined,'library-row'),checkbox=libraryNode('input');checkbox.type='checkbox';checkbox.id='library-check-'+list.id;checkbox.checked=runtime.checkedLocalIds.has(list.id);checkbox.disabled=!!runtime.deleting;checkbox.setAttribute('aria-label','Select set '+libraryLabel(list));checkbox.onchange=()=>{checkbox.checked?runtime.checkedLocalIds.add(list.id):runtime.checkedLocalIds.delete(list.id);renderLibrary();$('library-check-'+list.id)?.focus();};
-  const button=libraryButton(list.name,async()=>{if(await selectLibrarySet(list.id)){runtime.folderId=Library.folderOf(snapshot,librarySetId(list)) || null;runtime.view='folder';runtime.query='';$('library-search').value='';renderLibrary();}});button.className='library-item-name ghost';
+  const button=libraryButton(list.name,async()=>{if(await selectLibrarySet(list.id,true)){runtime.folderId=Library.folderOf(snapshot,librarySetId(list)) || null;runtime.view='folder';runtime.query='';$('library-search').value='';renderLibrary();}});button.className='library-item-name ghost';button.setAttribute('aria-current',list.id===listId?'page':'false');
   row.append(checkbox,button);if(runtime.query || runtime.view==='all')row.append(libraryNode('span',libraryLabel(list),'hint library-path'));if(list.id===listId)row.append(libraryNode('span','Open set','hint'));
   row.append(libraryButton('Move',()=>openLibraryMove({type:'sets',localIds:[list.id]}),!mutable));host.append(row);
  }

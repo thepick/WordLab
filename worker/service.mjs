@@ -362,7 +362,7 @@ export class VocabularyService {
       const allowed = passwordHash === undefined ? this.isTeacher(input.secret) :
         secureEquals(passwordHash, await this.signature('teacher-password:' + input.secret));
       if (!allowed) denied();
-      return {...await this.session('teacher', now + 2 * HOUR),...this.accounts.profile(await this.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true}))};
+      return {...await this.session('teacher', now + 7 * DAY),...this.accounts.profile(await this.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true}))};
     }
     const code = input.code.trim();
     const hash = await this.signature('class-code:' + code);

@@ -85,7 +85,7 @@ Changing ADMIN_AUTH_SECRET blocks the old credential from creating new teacher s
 
 ## API
 
-Every path below starts with /api. Send a JSON body where specified. Signed teacher and classroom sessions use Authorization: Bearer <token>. CLI automation can authenticate with the teacher secret as its bearer; browser tools exchange it for a two-hour token. An optional Idempotency-Key on generation and regeneration requests safely returns the same job when the request is repeated.
+Every path below starts with /api. Send a JSON body where specified. Signed teacher and classroom sessions use Authorization: Bearer <token>. CLI automation can authenticate with the teacher secret as its bearer; browser tools exchange it for a seven-day site owner token. Classroom tokens remain limited to two hours or the classroom expiration, whichever comes first. An optional Idempotency-Key on generation and regeneration requests safely returns the same job when the request is repeated.
 
 | Method and path | Purpose |
 | --- | --- |

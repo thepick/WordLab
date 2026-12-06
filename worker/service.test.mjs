@@ -421,6 +421,28 @@ test('a configured teacher password is separate from the operator bearer secret'
   assert.equal((await call('GET', '/admin/usage')).status, 200);
 });
 
+test('site owner sessions last seven days and expire at the boundary in both login modes', async () => {
+  for (const configured of [false, true]) {
+    const enteredSecret = 'fixture-owner-password';
+    const signingSecret = 'test-signing-secret-for-owner-lifetime';
+    const hash = createHmac('sha256', signingSecret).update('teacher-password:' + enteredSecret).digest('base64url');
+    const f = fixture(configured ? { SESSION_SIGNING_SECRET: signingSecret, TEACHER_PASSWORD_HASH: hash } : {});
+    const started = f.service.now();
+    const session = await f.call('POST', '/admin/access', { secret: configured ? enteredSecret : secret }, '');
+    assert.equal(session.status, 200);
+    assert.equal(session.data.expiresAt - started, 7 * 24 * 60 * 60 * 1000);
+    const token = session.data.token;
+    f.advance(2 * 60 * 60 * 1000 + 1);
+    assert.equal((await f.call('GET', '/teacher/profile', undefined, token)).status, 200);
+    f.advance(started + 604800000 - 1 - f.service.now());
+    assert.equal(f.service.now() - started, 604799999);
+    assert.equal((await f.call('GET', '/teacher/profile', undefined, token)).status, 200);
+    f.advance(1);
+    assert.equal(f.service.now() - started, 604800000);
+    assert.equal((await f.call('GET', '/teacher/profile', undefined, token)).status, 401);
+  }
+});
+
 test('class codes are revocable and student generation defaults to disabled', async () => {
   const { call, createClass } = fixture();
   const token = await createClass('ip5-9');

@@ -37,3 +37,10 @@ test('full vocabulary generation is optional while spelling preparation is in Au
  assert.equal((page.match(/id="ai-generate"/g)||[]).length,1);
  assert.match(page,/id="ai-generate">Generate sentences and audio<\/button>/);
 });
+
+test('Import Set stays inside the app content container',()=>{
+ const panel=page.indexOf('<section id="terms-import-panel"');
+ assert.equal([...page.matchAll(/id="terms-import-panel"/g)].length,1);
+ assert(panel>page.indexOf('<main>'));
+ assert(panel<page.indexOf('</main>'),'Import Set must share the app content width and header spacing');
+});

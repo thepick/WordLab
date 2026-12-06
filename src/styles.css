@@ -458,7 +458,13 @@ details > summary { cursor: pointer; }
 .definition-picture img{display:block;width:100%;height:auto;max-height:190px;object-fit:contain}
 .definition-picture img:not([src]){display:none}
 .definition-picture .hint{font-size:.875rem;overflow-wrap:anywhere}
-.terms-import-panel{margin-top:1.5rem;scroll-margin-top:1rem}
+.terms-import-panel{width:100%;max-width:70rem;min-width:0;margin:0 auto;scroll-margin-top:1rem}
+#terms-filter{max-width:20rem}
+#terms-save{justify-self:start;min-width:10rem;width:auto}
+.terms-destination-settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+.terms-destination-settings > label:last-child{grid-column:1 / -1}
+#terms-merge{max-width:36rem}
+@media(max-width:560px){.terms-destination-settings{grid-template-columns:minmax(0,1fr)}}
 .import-guide{padding:12px;border:1px solid var(--line);border-radius:var(--panel-radius)}
 .import-guide summary{font-weight:700;font-size:1rem}
 .import-guide li{margin-block:.5rem}

@@ -176,7 +176,7 @@ export class VocabularyService {
   providers(teacher) {
     if (teacher && typeof teacher === 'object' && teacher.role === 'teacher' && (!teacher.isAdmin || teacher.personalKeys)) {
       if (!this.accounts.unchanged(teacher)) return [];
-      return providerChoices({...this.env,GROQ_API_KEY:teacher.credentials.groq,
+      return providerChoices({...this.env,GROQ_API_KEY:teacher.credentials.groq,OPENAI_API_KEY:teacher.credentials.openai,
         GROQ_FREE_TIER_CONFIRMED:'true',OPENROUTER_API_KEY:teacher.credentials.openrouter,
         OPENROUTER_FREE_TIER_CONFIRMED:'true',OPENROUTER_FREE_MODEL:'openrouter/free',
         OPENROUTER_APPROVED_PROVIDER:undefined,PERSONAL_KEYS:true,ALLOW_PAID_TEXT:teacher.settings.allowPaidText},true,this.saved('groqModels'));
@@ -185,7 +185,7 @@ export class VocabularyService {
   }
 
   dictationEnabled() {
-    return this.env.AUDIO_ENABLED === 'true' && !!this.env.OPENROUTER_API_KEY;
+    return this.env.AUDIO_ENABLED === 'true' && !!this.env.OPENAI_API_KEY;
   }
 
   publicConfig() {
@@ -518,7 +518,7 @@ export class VocabularyService {
       const delay = (target) => this.one('SELECT until FROM provider_delay WHERE key = ?', prefix + target.model)?.until ?? 0;
       const target = order.find((option) => delay(option) <= now);
       if (!target) {
-        return { detail: this.defer(job, 'Free AI capacity is temporarily unavailable.', order.length
+        return { detail: this.defer(job, 'AI capacity is temporarily unavailable. Check your OpenAI key and balance.', order.length
           ? Math.min(...order.map(delay)) : nextDay(now)) };
       }
       // Groq's Free tier reserves a share of its minute-wide budget for each request.
@@ -811,6 +811,10 @@ export class VocabularyService {
     const job = this.one('SELECT * FROM audio_queue WHERE due <= ? ORDER BY due LIMIT 1', now);
     if (!job) { await this.scheduleAudio(); return; }
     const {pack, version, mode, cursor, tries} = job;
+    if (tries === -1) {
+      this.sql.exec('UPDATE audio_queue SET due = NULL WHERE pack = ? AND version = ?',pack,version);
+      await this.scheduleAudio();return;
+    }
     const row = this.one('SELECT value FROM packs WHERE id = ? AND version = ?', pack, version);
     const current = row && JSON.parse(row.value).pack;
     const plan = current && this.audioPlan(current, mode);
@@ -822,13 +826,14 @@ export class VocabularyService {
       return;
     }
     const lease = now + LEASE;
-    this.sql.exec('UPDATE audio_queue SET due = ? WHERE pack = ?', lease, pack);
+    this.sql.exec('UPDATE audio_queue SET due = ?, tries = -1 WHERE pack = ?', lease, pack);
     await this.scheduleAudio();
     let next = index + 1, attempts = 0, due = this.now();
     try {
       await this.savePackPrompt(current, plan.prompts[index]);
     } catch (error) {
-      if (error.status === 429 || tries < 1) {
+      if (error.code === 'dictation_uncertain') { next=index;due=null; }
+      else if (error.status === 429 || tries < 1) {
         next = index;
         attempts = error.status === 429 ? tries : tries + 1;
         due = error.status === 429 ? now + 61_000 : this.now() + 1500;

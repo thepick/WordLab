@@ -2,6 +2,8 @@ import { PARTS_OF_SPEECH, regenerationField } from './validation.mjs';
 
 const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
+export const OPENAI_MODEL = 'gpt-6-luna';
+const OPENAI = 'https://api.openai.com/v1/responses';
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const OPENROUTER_MODELS = ['openai/gpt-oss-120b:free', 'openai/gpt-oss-20b:free'];
 const PROVIDER_TIMEOUT_MS = 25_000;
@@ -36,6 +38,8 @@ const SYSTEM = [
 
 export function providerChoices(env, teacher = true, configuredModels) {
   const targets = [];
+  if (env.OPENAI_API_KEY) targets.push({provider:'openai',model:OPENAI_MODEL,endpoint:OPENAI,key:env.OPENAI_API_KEY});
+  if (env.OPENAI_ENABLED === 'true') return targets;
   const models = configuredModels ?? (env.GROQ_MODELS
     ? env.GROQ_MODELS.split(',').map((model) => model.trim()) : GROQ_MODELS);
   if (env.GROQ_FREE_TIER_CONFIRMED === 'true' && env.GROQ_API_KEY
@@ -113,6 +117,7 @@ export async function requestVocabulary({
   target, words, settings, regeneration, definitions=[], purpose, maxCompletionTokens, fetchRequest = fetch, now = Date.now()
 }) {
   const router = target.provider === 'openrouter';
+  const openai = target.provider === 'openai';
   const structured = responseSchema(regeneration,purpose);
   const body = {
     model: target.model,
@@ -121,7 +126,16 @@ export async function requestVocabulary({
     max_completion_tokens: maxCompletionTokens,
     response_format: { type: 'json_schema', json_schema: { name: 'vocabulary_records', strict: true, schema: structured } }
   };
-  if (router) {
+  if (openai) {
+    body.input = body.messages;
+    delete body.messages;
+    delete body.max_completion_tokens;
+    delete body.response_format;
+    body.max_output_tokens = maxCompletionTokens;
+    body.reasoning = {effort:'none'};
+    body.text = {format:{type:'json_schema',name:'vocabulary_records',strict:true,schema:structured}};
+    body.store = false;
+  } else if (router) {
     delete body.max_completion_tokens;
     body.max_tokens = maxCompletionTokens;
     body.provider = {
@@ -145,10 +159,24 @@ export async function requestVocabulary({
       body: JSON.stringify(body)
     });
     retryInMs = throttle(response, now);
-    if (response.status === 429) return { records: [], rateLimited: true, retryInMs: retryInMs || 60_000 };
+    if (response.status === 429) {
+      if (openai) {
+        let error;
+        try { error = (await boundedJson(response)).error; } catch {}
+        if (error?.code !== 'rate_limit_exceeded' && error?.type !== 'rate_limit_exceeded') return {records:[],unavailable:true,retryInMs:0};
+      }
+      return { records: [], rateLimited: true, retryInMs: retryInMs || 60_000 };
+    }
     if (!response.ok) return { records: [], unavailable: true, retryInMs };
-    const output = await response.json();
+    const output = openai ? await boundedJson(response) : await response.json();
     tokens = output.usage?.total_tokens;
+    if (openai) {
+      if (output.status !== 'completed' || output.model !== target.model || !Array.isArray(output.output)) return {records:[],tokens,retryInMs};
+      const parts = output.output.filter(item=>item.type==='message').flatMap(item=>item.content??[]);
+      if (parts.some(part=>part.type==='refusal')) return {records:[],tokens,retryInMs};
+      const result = JSON.parse(parts.filter(part=>part.type==='output_text').map(part=>part.text).join(''));
+      return {records:Array.isArray(result.records)?result.records:[],tokens,retryInMs};
+    }
     const choice = output.choices?.[0];
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice.message?.content !== 'string') {
       return { records: [], tokens, retryInMs };
@@ -157,4 +185,24 @@ export async function requestVocabulary({
   } catch {
     return { records: [], tokens, retryInMs, unavailable: !response };
   }
+}
+
+async function boundedJson(response) {
+  const reader = response.body?.getReader();
+  if (!reader) throw Error('Missing response');
+  const chunks=[];
+  let size=0;
+  try {
+    for (;;) {
+      const {done,value}=await reader.read();
+      if (done) break;
+      size+=value.byteLength;
+      if (size>2*1024*1024) {await reader.cancel();throw Error('Response too large');}
+      chunks.push(value);
+    }
+  } finally {reader.releaseLock();}
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return JSON.parse(new TextDecoder().decode(bytes));
 }

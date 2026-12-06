@@ -133,7 +133,7 @@ test('dialog views show only controls for the named task',()=>{
  }
  assert.match(h.elements.get('teacher-title').textContent,/Administration/);
  const html=fs.readFileSync('src/page.html','utf8');
- assert.match(html,/Create student link/);assert.match(html,/required for Paul audio/);
+ assert.match(html,/Create student link/);assert.match(html,/OpenAI API key[^<]*sentences and Marin audio/);assert.match(html,/OpenRouter API key[^<]*word and image extraction/);
  assert.doesNotMatch(html,/teacher-alternate-audio|Troy|Publish set/);
 });
 
@@ -187,7 +187,7 @@ test('a new owner student link requires recordings and still accepts intended me
  h.context.SharedReview={sharingContent:()=>({ready:true,words:[{word:'atom',vocabulary:{status:'approved'}}],approved:['atom'],drafts:[],missing:[]})};
  h.run("ai.teacher.isAdmin=true;ai.config={dictationEnabled:false};state.lists=[{id:'set',words:['atom'],generationSettings:GenerationSettings.defaults(5)}];sharing={list:state.lists[0],records:[{word:'atom',spelling:{sentence:'An atom is tiny.',pronunciation:''}}]};$('shared-mode').value='spelling';renderSharing()");
  assert.equal(h.elements.get('ai-publish').disabled,true);
- assert.match(h.elements.get('ai-publish-readiness').textContent,/Connect OpenRouter/);
+ assert.match(h.elements.get('ai-publish-readiness').textContent,/Connect OpenAI/);
  h.run("ai.config.dictationEnabled=true;state.lists[0].audioStatus={recordings:[{key:'0-s',status:'ready'}]};state.lists[0].generationSettings.sense='a particular meaning';renderSharing()");
  assert.equal(h.elements.get('ai-publish').disabled,false);
 });

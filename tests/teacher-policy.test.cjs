@@ -394,3 +394,19 @@ test('bulk spelling preparation rejects an edit completed while records were loa
  const h=harness();h.run("let release,saves=0;vocabularyRevision=list=>({version:list.packVersion});sameVocabularyRevision=(list,revision)=>list.packVersion===revision.version;loadVocabulary=()=>new Promise(resolve=>release=resolve);saveVocabulary=async()=>{saves++};let pending=prepareSpellingSentences();list.packVersion++;release([{word:'atom',vocabulary:{examples:['An atom is tiny.']}}])");
  await assert.rejects(h.run('pending'),/set changed/);assert.equal(h.run('saves'),0);
 });
+
+
+test('recording setup follows OpenAI readiness while retaining generic saved audio summaries',()=>{
+ const h=harness();
+ h.run("sharing={list,records};$('prepare-share-screen').hidden=false;ai.config.dictationEnabled=false;ai.keys={openrouter:true,openai:false};renderSetWorkspace()");
+ assert.equal(h.nodes.get('workspace-fix-keys').hidden,false);
+ assert.equal(h.nodes.get('audio-word-summary').textContent,'0 of 1 recordings ready');
+ h.run('ai.keys.openai=true;renderSetWorkspace()');assert.equal(h.nodes.get('workspace-fix-keys').hidden,true);
+ h.run('ai.keys.openai=false;ai.config.dictationEnabled=true;renderSetWorkspace()');assert.equal(h.nodes.get('workspace-fix-keys').hidden,true);
+});
+
+test('sharing audio connection guidance uses OpenAI rather than the extraction connection',()=>{
+ const h=harness();h.run("sharing={list,records};ai.config.dictationEnabled=false;list.audioStatus.recordings[0].status='failed';ai.keys={openrouter:true,openai:false};renderSharing()");
+ assert.match(h.nodes.get('ai-publish-readiness').textContent,/Connect OpenAI/);
+ h.run('ai.keys.openai=true;renderSharing()');assert.match(h.nodes.get('ai-publish-readiness').textContent,/OpenAI audio is unavailable/);
+});

@@ -2,9 +2,16 @@ import { ApiError } from './validation.mjs';
 
 const MAX_WAV_BYTES = 2 * 1024 * 1024;
 const unavailable = () => new ApiError(502, 'dictation_unavailable', 'WordLab could not create a recording.');
-function providerFailure(response) {
-  if (response.status === 401 || response.status === 403) return new ApiError(response.status,'provider_auth','The audio provider rejected this key. Replace or reconnect the key.');
-  if (response.status >= 400 && response.status < 500) return new ApiError(response.status,'provider_request','The audio provider rejected the request or account. Check the key, account balance, and input.');
+export const AUDIO_PROVIDER = 'openai';
+export const AUDIO_MODEL = 'gpt-realtime-2.1-mini';
+export const AUDIO_VOICE = 'marin';
+const uncertain = () => new ApiError(502,'dictation_uncertain','The recording could not be confirmed. Retry manually to create a new recording.');
+function providerFailure(status, code, dispatched = false) {
+  if (status === 401 || status === 403 || ['invalid_api_key','authentication_error','permission_denied'].includes(code)) return new ApiError(401,'provider_auth','The audio provider rejected this key. Replace or reconnect the key.');
+  if (['credit_balance_exhausted','insufficient_quota','billing_hard_limit_reached','billing_not_active'].includes(code)) return new ApiError(400,'provider_request','The audio provider rejected the request or account. Check the key, account balance, and input.');
+  if (dispatched) return uncertain();
+  if (code === 'rate_limit_exceeded') return new ApiError(429,'dictation_rate_limit','Marin audio is busy. Try again later.');
+  if (status >= 400 && status < 500) return new ApiError(status,'provider_request','The audio provider rejected the request or account. Check the key, account balance, and input.');
   return unavailable();
 }
 
@@ -50,33 +57,84 @@ export function hasSpeechSignal(bytes) {
 
 export async function synthesizeDictation(key, sentence, fetchRequest = fetch) {
   if (typeof sentence !== 'string' || !sentence.length || sentence.length > 600) throw new ApiError(400,'invalid_input','Audio text must contain 1-600 characters.');
-  let response;
-  try {
-    response = await fetchRequest('https://openrouter.ai/api/v1/audio/speech',{
-      method:'POST',redirect:'manual',signal:AbortSignal.timeout(25000),
-      headers:{Authorization:'Bearer ' + key,'Content-Type':'application/json'},
-      body:JSON.stringify({model:'mistralai/voxtral-mini-tts-2603',voice:'en_paul_neutral',input:sentence,response_format:'pcm',provider:{data_collection:'deny'}})
-    });
-  } catch { throw unavailable(); }
-  if (response.status === 429) throw new ApiError(429,'dictation_rate_limit','Paul audio is busy. Try again later.');
-  if (!response.ok) throw providerFailure(response);
-  if (!response.body) throw unavailable();
-  const contentType = response.headers.get('Content-Type') ?? '';
-  if (!/^audio\/(?:pcm|L16)(?:;|$)/i.test(contentType)) throw unavailable();
-  const rate = /(?:^|;)\s*(?:rate|samplerate)\s*=\s*"?(\d+)/i.exec(contentType)?.[1];
-  const channels = /(?:^|;)\s*channels\s*=\s*"?(\d+)/i.exec(contentType)?.[1];
-  // Mistral's Voxtral TTS 2603 params/demo specify 24 kHz mono PCM; reject conflicting response metadata.
-  if (rate && rate !== '24000' || channels && channels !== '1' || /^audio\/L16/i.test(contentType)) throw unavailable();
-  const reader = response.body.getReader(), chunks = [];
-  let size = 0;
-  for (;;) {
-    const {done,value} = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > MAX_WAV_BYTES - 44) { await reader.cancel(); throw unavailable(); }
-    chunks.push(value);
-  }
-  if (size < 2 || size % 2) throw unavailable();
+  let socket, dispatched=false, settled=false, size=0, phase='created', eventBytes=0;
+  const chunks=[];
+  const controller=new AbortController();
+  return new Promise((resolve,reject)=>{
+    const cleanup=()=>{
+      clearTimeout(timer);
+      controller.abort();
+      if(socket) {
+        socket.removeEventListener('message',onMessage);
+        socket.removeEventListener('close',onClose);
+        socket.removeEventListener('error',onClose);
+        try {socket.close(1000,'Done');} catch {}
+      }
+    };
+    const fail=error=>{if(settled)return;settled=true;cleanup();reject(error);};
+    const onClose=()=>fail(dispatched?uncertain():unavailable());
+    const onMessage=event=>{
+      if(settled)return;
+      try {
+        if(typeof event.data!=='string' || event.data.length>3*1024*1024)throw Error('Invalid event');
+        eventBytes+=event.data.length;
+        if(eventBytes>8*1024*1024)throw Error('Stream too large');
+        const data=JSON.parse(event.data);
+        if(data.type==='error')return fail(providerFailure(0,data.error?.code??data.error?.type,dispatched));
+        if(data.type==='session.created') {
+          if(phase!=='created' || data.session?.model!==AUDIO_MODEL)throw Error('Wrong session');
+          phase='updated';
+          socket.send(JSON.stringify({type:'session.update',session:{type:'realtime',model:AUDIO_MODEL,output_modalities:['audio'],audio:{input:{turn_detection:null},output:{voice:AUDIO_VOICE,format:{type:'audio/pcm',rate:24000}}}}}));
+        } else if(data.type==='session.updated') {
+          if(phase!=='updated' || data.session?.model!==AUDIO_MODEL || data.session?.audio?.output?.voice!==AUDIO_VOICE)throw Error('Wrong session');
+          const format=data.session.audio.output.format;
+          if(format && (format.type!=='audio/pcm' || format.rate!==24000))throw Error('Wrong format');
+          phase='audio';
+          // Set before sending: a failed send may already have reached the provider.
+          dispatched=true;
+          socket.send(JSON.stringify({type:'response.create',response:{conversation:'none',output_modalities:['audio'],max_output_tokens:1000,instructions:'Read the supplied text exactly as written. Do not add, omit, or change any words. Speak clearly at a natural pace.',input:[{type:'message',role:'user',content:[{type:'input_text',text:sentence}]}]}}));
+        } else if(data.type==='response.output_audio.delta') {
+          if(phase!=='audio' || typeof data.delta!=='string' || !data.delta.length || data.delta.length>Math.ceil((MAX_WAV_BYTES-44-size)/3)*4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(data.delta))throw Error('Invalid audio');
+          const binary=atob(data.delta);
+          size+=binary.length;
+          if(size>MAX_WAV_BYTES-44)throw Error('Audio too large');
+          chunks.push(Uint8Array.from(binary,c=>c.charCodeAt(0)));
+        } else if(data.type==='response.done') {
+          if(phase!=='audio' || data.response?.status!=='completed' || size<2 || size%2)throw Error('Incomplete audio');
+          const bytes=pcmWav(chunks,size);
+          if(!hasSpeechSignal(bytes))throw Error('Silent audio');
+          settled=true;cleanup();resolve(bytes);
+        }
+      } catch {fail(dispatched?uncertain():unavailable());}
+    };
+    const timer=setTimeout(()=>fail(dispatched?uncertain():unavailable()),35000);
+    (async()=>{
+      try {
+        const response=await fetchRequest('https://api.openai.com/v1/realtime?model='+AUDIO_MODEL,{method:'GET',redirect:'manual',signal:controller.signal,headers:{Authorization:'Bearer '+key,Upgrade:'websocket'}});
+        if(settled){try{response.webSocket?.close(1000,'Done');}catch{}return;}
+        if(response.status!==101 || !response.webSocket) {
+          let code;
+          const reader=response.body?.getReader();
+          if(reader) {
+            try {
+              let body='',count=0;
+              for(;;){const {done,value}=await reader.read();if(done)break;count+=value.length;if(count>16384){await reader.cancel();break;}body+=new TextDecoder().decode(value);}
+              const error=JSON.parse(body).error;code=error?.code??error?.type;
+            } catch {} finally {reader.releaseLock();}
+          }
+          return fail(providerFailure(response.status,code));
+        }
+        socket=response.webSocket;
+        socket.addEventListener('message',onMessage);
+        socket.addEventListener('close',onClose);
+        socket.addEventListener('error',onClose);
+        socket.accept();
+      } catch {fail(dispatched?uncertain():unavailable());}
+    })();
+  });
+}
+
+function pcmWav(chunks,size) {
   const bytes = new Uint8Array(44+size), view = new DataView(bytes.buffer);
   for (const [at,text] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']]) bytes.set(new TextEncoder().encode(text),at);
   view.setUint32(4,36+size,true); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);

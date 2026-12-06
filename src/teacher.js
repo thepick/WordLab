@@ -272,8 +272,8 @@ function renderSetWorkspace() {
  $('ai-retry-words').disabled=!!pendingGeneration;
  const audio=list.audioStatus, audioRows=list.words.map((word,index)=>workspaceSpellingState(list,rows.find(row=>row.word===word) || {word},index));
  const ready=audioRows.filter(row=>row.label==='Ready').length;
- $('workspace-fix-keys').hidden=ready===list.words.length || !!ai.keys?.openrouter;
- $('audio-word-summary').textContent=ready+' of '+list.words.length+' recordings ready · Paul';
+ $('workspace-fix-keys').hidden=ready===list.words.length || !!ai.config.dictationEnabled || !!ai.keys?.openai;
+ $('audio-word-summary').textContent=ready+' of '+list.words.length+' recordings ready';
  const ownSpellingJob=ownJob && ai.job?.purpose==='spelling';
  const activeJob=['ready','processing','paused'].includes(ai.job?.status);
  $('workspace-prepare-spelling').hidden=!sentenceGaps && !(ownSpellingJob && activeJob);
@@ -282,7 +282,7 @@ function renderSetWorkspace() {
  $('workspace-retry-audio').hidden=!!audio?.pending || !audioRows.some(row=>row.label==='Failed' || row.label==='Needs recording');
  $('workspace-retry-audio').disabled=workspaceSavePending() || !!pendingGeneration;
  $('workspace-audio-progress').textContent=ownSpellingJob && activeJob ? $('ai-progress').textContent :
-  sentenceGaps ? 'Prepare missing spelling sentences, or enter a sentence through Edit audio. Recordings use paid OpenRouter audio.' :
+  sentenceGaps ? 'Prepare missing spelling sentences, or enter a sentence through Edit audio. New recordings use paid OpenAI audio.' :
   audio?.pending ? 'Recordings are preparing. You can keep reviewing ready terms.' : ready===list.words.length ? '' : 'Use Edit audio or retry the recordings that need attention.';
  $('workspace-save-retry').hidden=!workspaceEdit?.error;
  if(workspaceEdit?.error)$('workspace-words-editor').open=true;
@@ -418,7 +418,7 @@ function spellingAudioControls(row,list) {
   const label=document.createElement('label');label.textContent=labelText;label.append(input);form.append(label);
  }
  pronunciation.placeholder='For example: dee-moat or demote,';
- const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid Paul audio. Unchanged recordings are reused.';
+ const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid OpenAI Marin audio. Unchanged recordings are reused.';
  const accepted=document.createElement('p');accepted.className='hint audio-spelling-note';accepted.textContent='Accepted spelling stays: ';const spellingWord=document.createElement('strong');spellingWord.textContent=row.word;accepted.append(spellingWord);
  const result=document.createElement('p');result.setAttribute('role','status');
  const saveAudio=document.createElement('button');saveAudio.type='submit';saveAudio.textContent='Save & rebuild recording';
@@ -694,8 +694,8 @@ async function loadTeacherWorkspace() {
 }
 
 function teacherKeyChanges() {
- const body = {allowPaidText:$('teacher-paid-text').checked};
- for (const provider of ['groq','openrouter']) {
+ const body = {};
+ for (const provider of ['openai','openrouter']) {
   const value = $('teacher-' + provider + '-key').value.trim();
   if ($('teacher-delete-' + provider).checked) body[provider] = null;
   else if (value) body[provider] = value;
@@ -708,12 +708,11 @@ function renderTeacherProfile(profile) {
  ai.config = profile.config;
  ai.keys = {...profile.keys};
  $('teacher-account-name').textContent = profile.teacher.name + ' · ' + profile.teacher.username;
- for (const provider of ['groq','openrouter']) {
+ for (const provider of ['openai','openrouter']) {
   $('teacher-' + provider + '-status').textContent = profile.keys[provider] ? '— key saved' : '— no key saved';
   $('teacher-' + provider + '-key').value = '';
   $('teacher-delete-' + provider).checked = false;
  }
- $('teacher-paid-text').checked = profile.settings.allowPaidText;
  if (profile.message || profile.reconnect?.length) $('teacher-account-status').textContent = profile.message || 'Reenter your '+profile.reconnect.join(' and ')+' key to reconnect.';
  refreshTeacher();
 }
@@ -983,7 +982,7 @@ function initTeacherAccounts() {
    const result = await service('/teacher/testkeys',{root,token,method:'POST'});
    if (ai.token !== token) return;
    const labels = {connected:'connected',missing:'no key saved',invalid:'key rejected — reenter it',unavailable:'could not verify — retry later'};
-   $('teacher-account-status').textContent = ['groq','openrouter'].map(provider=>(provider==='groq'?'Groq':'OpenRouter')+': '+(labels[result[provider]] || 'could not verify')).join('. ')+'.';
+   $('teacher-account-status').textContent = ['openai','openrouter'].map(provider=>(provider==='openai'?'OpenAI (sentences and audio)':'OpenRouter (extraction)')+': '+(labels[result[provider]] || 'could not verify')).join('. ')+'.';
   } finally { $('teacher-test-keys').disabled = !ai.token; }
  });
  $('teacher-keys-form').onsubmit = async event => {
@@ -1313,7 +1312,7 @@ function renderSharing() {
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
  $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use Tools → Recover saved sets. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
-    (!ai.config.dictationEnabled ? ai.keys?.openrouter ? 'Paul audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenRouter in API keys to prepare paid Paul recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
+    (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid Marin recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
     'Review and approve the remaining vocabulary drafts before sharing.' : !approved.length ?
      'Add and approve vocabulary, or choose Spelling to share this word list.' : mode === 'mixed' ?
@@ -1666,7 +1665,7 @@ function initTeacher() {
   const shared = new URLSearchParams(location.hash.slice(1));
   if (entryPage === 'teacher' && !shared.has('pack')) showTeacherEntry();
   else if (shared.has('pack') && serviceOrigin(shared.get('service') || ONLINE_CONFIG) === root) { $('teacher-dialog').close(); await openSharedReview(); }
-  if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add Groq for vocabulary text and OpenRouter for paid Paul recordings.'); $('teacher-groq-key').focus(); }
+  if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences and paid Marin recordings. Add OpenRouter to extract words from files or images.'); $('teacher-openai-key').focus(); }
  });
  $('teacher-logout').onclick = () => {
   ++teacherLoginRequest;
@@ -1676,7 +1675,7 @@ function initTeacher() {
   resetTeacherWorkspace(); KEY = entryPage === 'teacher' ? 'spell.teacher.signed-out' : 'spell.state';
   $('ai-context').value = ''; $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden = true;
   $('ai-usage-result').textContent = '';
-  for (const id of ['teacher-groq-status','teacher-openrouter-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
+  for (const id of ['teacher-openai-status','teacher-openrouter-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
   $('teacher-login-kind').value = invitationToken() ? 'teacher' : 'owner';
   teacherStatus('Signed out.'); refreshTeacher();
   if (entryPage === 'teacher') showTeacherEntry();

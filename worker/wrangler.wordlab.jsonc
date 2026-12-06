@@ -11,6 +11,7 @@
     "IMAGE_OWNER_QUOTA_MB": "250",
     "ALLOWED_ORIGINS": "https://wordlab.mtomlinson.ca",
     "AI_ENABLED": "true",
+    "OPENAI_ENABLED": "true",
     "STUDENT_AI_ENABLED": "false",
     "GROQ_FREE_TIER_CONFIRMED": "true",
     "AUDIO_ENABLED": "true",

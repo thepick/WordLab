@@ -9,6 +9,82 @@ import { providerChoices, requestVocabulary } from './provider.mjs';
 import { ApiError } from './validation.mjs';
 import Learning from '../src/learning.js';
 
+test('OpenAI keys are encrypted and isolated, with owner-only environment fallback and explicit deletion',async()=>{
+ const f=fixture({...encryptionEnv,OPENAI_ENABLED:'true',OPENAI_API_KEY:'owner-openai-fixture'},undefined,async()=>audioFixture());
+ const one=await invited(f),two=await invited(f,'openai-second');
+ assert.equal((await f.call('GET','/teacher/profile')).data.keys.openai,true);
+ assert.equal((await f.call('GET','/teacher/profile',undefined,one.token)).data.keys.openai,false);
+ assert.equal((await f.call('PUT','/teacher/keys',{openai:'personal-openai-fixture'},one.token)).status,200);
+ const identity=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+one.token}}));
+ assert.equal(identity.credentials.openai,'personal-openai-fixture');
+ assert(!JSON.stringify(f.service.accounts.read(one.teacher.id)).includes('personal-openai-fixture'));
+ assert.equal(f.service.providers(identity)[0].provider,'openai');
+ const second=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+two.token}}));
+ assert.equal(f.service.providers(second).length,0);
+ let calls=0;f.service.speechFetcher=async()=>{calls++;return audioFixture();};
+ await assert.rejects(f.service.accounts.speech(second,{text:'textile',skill:'spelling'}),e=>e.code==='provider_key_required');
+ assert.equal(calls,0);
+ await f.call('PUT','/teacher/keys',{openai:null});
+ assert.equal((await f.call('GET','/teacher/profile')).data.keys.openai,false);
+});
+
+test('OpenAI key checks use only an unbilled model-list request and preserve extraction credentials',async()=>{
+ const f=fixture({...encryptionEnv,OPENAI_ENABLED:'true',OPENAI_API_KEY:'owner-openai-fixture'});
+ const seen=[];f.service.connectionFetcher=async(url,init)=>{seen.push([url,init.method,init.headers.Authorization]);return Response.json({data:[]});};
+ const result=await f.call('POST','/teacher/testkeys');
+ assert.equal(result.data.openai,'connected');
+ assert(seen.some(([url,method,key])=>url==='https://api.openai.com/v1/models' && method==='GET' && key==='Bearer owner-openai-fixture'));
+ assert.equal((await f.call('GET','/teacher/profile')).data.keys.openrouter,true);
+});
+
+test('OpenAI audio migration retains exact ready Paul clips and new prompts use Marin',async()=>{
+ const f=fixture({...encryptionEnv,OPENAI_ENABLED:'true',OPENAI_API_KEY:'owner-openai-fixture'},undefined,async()=>audioFixture());
+ const pack=privatePack('openai-migration');await f.call('POST','/teacher/sets',{pack,expectedVersion:0});
+ const old=f.service.accounts.readSet('operator',pack.id),r=old.recordings[0];
+ r.status='ready';r.provider='openrouter';r.voice='en_paul_neutral';r.cacheKey=JSON.stringify([r.skill,r.text,'openrouter','mistralai/voxtral-mini-tts-2603','en_paul_neutral']);
+ f.service.sql.exec('INSERT INTO teacher_audio VALUES (?, ?, ?)','operator',r.cacheKey,audioFixture());f.service.accounts.writeSet('operator',old);
+ const next={...pack,version:2,words:[...pack.words,{word:'cloth',vocabulary:null}]};
+ const saved=await f.call('POST','/teacher/sets',{pack:next,expectedVersion:1});
+ assert.equal(saved.data.audioStatus.recordings[0].status,'ready');
+ assert.equal(saved.data.audioStatus.recordings[0].voice,'en_paul_neutral');
+ await f.runAudioAlarm();
+ const updated=await f.call('GET','/teacher/sets/'+pack.id);
+ assert.equal(updated.data.audioStatus.recordings[1].voice,'marin');
+ assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM packs').get().n,0);
+});
+
+test('OpenAI uncertain audio is not automatically replayed, but explicit retry can resume',async()=>{
+ let calls=0;
+ const f=fixture({...encryptionEnv,OPENAI_ENABLED:'true',OPENAI_API_KEY:'owner-openai-fixture'},undefined,async()=>{calls++;throw new ApiError(502,'dictation_uncertain','Check the recording before retrying.');});
+ const pack=privatePack('openai-uncertain');await f.call('POST','/teacher/sets',{pack,expectedVersion:0});
+ await f.runAudioAlarm();f.advance(120000);await f.service.processAudioQueue();
+ assert.equal(calls,1);
+ const status=await f.call('GET','/teacher/sets/'+pack.id);assert.equal(status.data.audioStatus.recordings[0].status,'failed');
+ await f.call('POST','/teacher/sets/'+pack.id+'/retry');await f.runAudioAlarm();assert.equal(calls,2);
+});
+
+test('OpenAI queue restarts do not replay a persisted paid audio attempt',async()=>{
+ let calls=0;
+ const f=fixture({...encryptionEnv,OPENAI_ENABLED:'true',OPENAI_API_KEY:'owner-openai-fixture'},undefined,async()=>{calls++;return audioFixture();});
+ const pack=privatePack('openai-restarted');await f.call('POST','/teacher/sets',{pack,expectedVersion:0});
+ const saved=f.service.accounts.readSet('operator',pack.id);saved.recordings[0].attemptStartedAt=1;f.service.accounts.writeSet('operator',saved);
+ await f.runAudioAlarm();
+ assert.equal(calls,0);
+ const result=await f.call('GET','/teacher/sets/'+pack.id);
+ assert.equal(result.data.audioStatus.recordings[0].status,'failed');
+ assert.equal(result.data.audioStatus.recordings[0].errorCode,'dictation_uncertain');
+});
+
+test('saved audio with a mismatched cache prompt is not reused',async()=>{
+ const f=fixture(encryptionEnv,undefined,async()=>audioFixture()),pack=privatePack('mismatched-cache');
+ await f.call('POST','/teacher/sets',{pack,expectedVersion:0});
+ const saved=f.service.accounts.readSet('operator',pack.id),r=saved.recordings[0];
+ Object.assign(r,{status:'ready',cacheKey:JSON.stringify([r.skill,'wrong text','openrouter','old-model','old-voice']),provider:'openrouter',voice:'old-voice'});
+ f.service.accounts.writeSet('operator',saved);
+ const result=await f.call('POST','/teacher/sets',{pack,expectedVersion:1});
+ assert.equal(result.data.audioStatus.ready,0);
+});
+
 const secret = 'admin-secret-for-local-tests-only-128';
 
 test('private libraries start empty, use independent CAS, and never generate content',async()=>{
@@ -237,7 +313,7 @@ function fixture(vars = {}, fetcher = async ({ words }) => ({ records: words.map
   let alarm;
   const env = {
     ADMIN_AUTH_SECRET: secret, SESSION_SIGNING_SECRET: 'session-secret-for-local-tests-only-200',
-    GROQ_API_KEY: 'fake', OPENROUTER_API_KEY:'fake-router', AUDIO_ENABLED:'true', GROQ_FREE_TIER_CONFIRMED: 'true', AI_ENABLED: 'true', ALLOWED_ORIGINS: origin, ...vars
+    GROQ_API_KEY: 'fake', OPENROUTER_API_KEY:'fake-router', OPENAI_API_KEY:'fake-openai', OPENAI_ENABLED:'true', AUDIO_ENABLED:'true', GROQ_FREE_TIER_CONFIRMED: 'true', AI_ENABLED: 'true', ALLOWED_ORIGINS: origin, ...vars
   };
   const storage = {
     async setAlarm(time) { alarm = time; },
@@ -444,7 +520,7 @@ test('teachers can publish words without definitions for spelling practice', asy
   assert.deepEqual((await call('GET', '/packs/spelling-only', undefined, '')).data.pack, pack);
 });
 
-test('a published pack carries the teacher’s mode and hint policy', async () => {
+test('a published pack carries the teacherÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s mode and hint policy', async () => {
   const {call} = fixture();
   const pack = {kind:'spellingcoach-pack', v:1, version:1, id:'settings-test', name:'Settings', words:[approved('textile')]};
   const publish = (mode, allowHints) => call('POST','/admin/publish',{pack,visibility:'public',mode,allowHints});
@@ -659,7 +735,7 @@ test('Paul audio requires teacher access and a sentence containing the exact wor
   let spoken;
   const bytes = new Uint8Array(readFileSync(new URL('../demo-audio/matter-mixed/words/solid.wav',import.meta.url)));
   const { call, createClass } = fixture({ STUDENT_AI_ENABLED: 'true' }, undefined, async (key, sentence) => {
-    assert.equal(key, 'fake-router');
+    assert.equal(key, 'fake-openai');
     spoken = sentence;
     return bytes;
   });
@@ -729,7 +805,7 @@ test('personal keys never fall back to owner keys; teachers only see their own j
   const f = fixture({TEACHER_KEY_ENCRYPTION_SECRET:'a-test-only-encryption-secret-32-bytes'}, async input => { targets.push(input.target); return {records:input.words.map(draft),tokens:100}; });
   const one = await invited(f), two = await invited(f,'teacher-two');
   assert.equal((await f.call('POST','/generate',{words:['textile']},one.token)).status,503);
-  const connected = await f.call('PUT','/teacher/keys',{groq:'personal-groq-test-key'},one.token);
+  const connected = await f.call('PUT','/teacher/keys',{groq:'personal-groq-test-key',openai:'personal-groq-test-key'},one.token);
   assert.equal(connected.data.keys.groq,true);
   assert(!JSON.stringify(connected.data).includes('personal-groq-test-key'));
   const job = await f.call('POST','/generate',{words:['textile']},one.token);
@@ -745,7 +821,7 @@ test('private sets autoschedule, isolate playback, reuse exact audio across reor
   let calls = 0;
   const f = fixture({TEACHER_KEY_ENCRYPTION_SECRET:'a-test-only-encryption-secret-32-bytes'},undefined,async () => { calls++; return readFileSync(new URL('../demo-audio/matter-mixed/words/solid.wav',import.meta.url)); });
   const one = await invited(f), two = await invited(f,'teacher-two');
-  await f.call('PUT','/teacher/keys',{groq:'personal-groq-test-key',openrouter:'personal-groq-test-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-groq-test-key',openrouter:'personal-groq-test-key',openai:'personal-groq-test-key'},one.token);
   const pack = {kind:'spellingcoach-pack',v:1,id:'private-set',name:'My words',version:1,words:[{word:'textile',vocabulary:null},{word:'cloth',vocabulary:null}]};
   const saved = await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);
   assert.equal(saved.status,200);
@@ -867,7 +943,7 @@ const deferred = () => { let resolve; const promise = new Promise(done => {resol
 test('credentials are encrypted with teacher/provider binding and rotation fails closed with reconnect status',async () => {
   const f = fixture(encryptionEnv);
   const one = await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'private-key-never-in-sql',openrouter:'private-router-key-never-in-sql'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'private-key-never-in-sql',openrouter:'private-router-key-never-in-sql',openai:'private-router-key-never-in-sql'},one.token);
   const stored = f.db.prepare('SELECT value FROM teachers WHERE id = ?').get(one.teacher.id).value;
   assert(!stored.includes('private-key-never-in-sql'));
   assert(!stored.includes('private-router-key-never-in-sql'));
@@ -878,10 +954,10 @@ test('credentials are encrypted with teacher/provider binding and rotation fails
   f.env.TEACHER_KEY_ENCRYPTION_SECRET = 'a-new-encryption-secret-which-is-different';
   const profile = await f.call('GET','/teacher/profile',undefined,one.token);
   assert.equal(profile.status,200);
-  assert.deepEqual(profile.data.keys,{groq:false,openrouter:false});
-  assert.deepEqual(profile.data.reconnect,['groq','openrouter']);
+  assert.deepEqual(profile.data.keys,{groq:false,openrouter:false,openai:false});
+  assert.deepEqual(profile.data.reconnect,['groq','openrouter','openai']);
   assert.equal((await f.call('POST','/generate',{words:['textile']},one.token)).status,503);
-  assert.equal((await f.call('PUT','/teacher/keys',{groq:'new-personal-key'},one.token)).data.keys.groq,true);
+  assert.equal((await f.call('PUT','/teacher/keys',{groq:'new-personal-key',openai:'new-personal-key'},one.token)).data.keys.groq,true);
 });
 
 test('owner supports encrypted keys and explicit deletion does not restore environment credentials',async () => {
@@ -889,13 +965,13 @@ test('owner supports encrypted keys and explicit deletion does not restore envir
   const f = fixture({...encryptionEnv,OPENROUTER_API_KEY:undefined},async input => {targets.push(input.target);return {records:input.words.map(draft),tokens:100};});
   const before = await f.call('GET','/teacher/profile');
   assert.equal(before.data.keys.groq,true);
-  const profile = await f.call('PUT','/teacher/keys',{groq:'new-owner-private-key',allowPaidText:true,allowAlternateAudio:true});
+  const profile = await f.call('PUT','/teacher/keys',{groq:'new-owner-private-key',openai:'new-owner-private-key',allowPaidText:true,allowAlternateAudio:true});
   assert.equal(profile.status,200);
   assert.equal(profile.data.settings.allowAlternateAudio,undefined);
   const job = await f.call('POST','/generate',{words:['textile']});
   await f.call('POST',`/jobs/${job.data.id}/step`);
   assert.equal(targets[0].key,'new-owner-private-key');
-  assert.equal((await f.call('PUT','/teacher/keys',{groq:null})).data.keys.groq,false);
+  assert.equal((await f.call('PUT','/teacher/keys',{groq:null,openai:null})).data.keys.groq,false);
   assert.equal((await f.call('POST','/generate',{words:['cloth']})).status,503);
   assert(!f.db.prepare("SELECT value FROM teachers WHERE id = 'operator'").get().value.includes('new-owner-private-key'));
 });
@@ -917,8 +993,8 @@ test('teacher provider delays and daily budgets are independent across accounts'
   const f = fixture(encryptionEnv,async ({target,words}) => target.key === 'personal-one-key'
     ? {records:[],rateLimited:true,retryInMs:60000} : {records:words.map(draft),tokens:100});
   const one = await invited(f), two = await invited(f,'teacher-two');
-  await f.call('PUT','/teacher/keys',{groq:'personal-one-key'},one.token);
-  await f.call('PUT','/teacher/keys',{groq:'personal-two-key'},two.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openai:'personal-one-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-two-key',openai:'personal-two-key'},two.token);
   const first = await f.call('POST','/generate',{words:['textile']},one.token);
   assert.equal((await f.call('POST',`/jobs/${first.data.id}/step`,undefined,one.token)).data.status,'paused');
   const second = await f.call('POST','/generate',{words:['textile']},two.token);
@@ -933,11 +1009,11 @@ test('key deletion while a text request is in flight prevents stale generated co
   const entered = deferred(), released = deferred();
   const f = fixture(encryptionEnv,async ({words}) => {entered.resolve();await released.promise;return {records:words.map(draft),tokens:100};});
   const one = await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'personal-one-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openai:'personal-one-key'},one.token);
   const job = await f.call('POST','/generate',{words:['textile']},one.token);
   const running = f.call('POST',`/jobs/${job.data.id}/step`,undefined,one.token);
   await entered.promise;
-  await f.call('PUT','/teacher/keys',{groq:null},one.token);
+  await f.call('PUT','/teacher/keys',{groq:null,openai:null},one.token);
   released.resolve();
   const result = await running;
   assert.equal(result.data.counts.generated,0);
@@ -949,7 +1025,7 @@ test('revocation while audio is in flight discards the clip and stops subsequent
   let calls=0;
   const f = fixture(encryptionEnv,undefined,async () => {calls++;entered.resolve();await released.promise;return audioFixture();});
   const one = await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openrouter:'personal-one-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openrouter:'personal-one-key',openai:'personal-one-key'},one.token);
   await f.call('POST','/teacher/sets',{pack:privatePack('revoked-audio',['textile','cloth']),expectedVersion:0},one.token);
   const running = f.runAudioAlarm();
   await entered.promise;
@@ -965,7 +1041,7 @@ test('editing the set while audio is in flight prevents stale clips and removed 
   let calls=0;
   const f = fixture(encryptionEnv,undefined,async () => {calls++;if(calls===1){entered.resolve();await released.promise;}return audioFixture();});
   const one = await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openrouter:'personal-one-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openrouter:'personal-one-key',openai:'personal-one-key'},one.token);
   const pack = privatePack();
   await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);
   const running = f.runAudioAlarm(); await entered.promise;
@@ -983,7 +1059,7 @@ test('editing the set while audio is in flight prevents stale clips and removed 
 test('private draft vocabulary prepares full examples and blanks, while spelling publication strips drafts',async () => {
   const f = fixture(encryptionEnv,undefined,async()=>audioFixture());
   const one = await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openrouter:'personal-one-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-one-key',openrouter:'personal-one-key',openai:'personal-one-key'},one.token);
   const record = approved('textile'); record.vocabulary.status='draft';
   const pack = {...privatePack(),words:[record]};
   const saved = await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);
@@ -1030,13 +1106,13 @@ test('default connection transport preserves the Workers fetch receiver',async (
   globalThis.fetch=async function(url,init) {
     if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
     requests.push({url,method:init.method});
-    return Response.json({data:url.includes('groq.com') ? [] : {label:'fixture'}});
+    return Response.json({data:url.includes('openrouter.ai') ? {label:'fixture'} : []});
   };
   try {
     const f=fixture(encryptionEnv), one=await invited(f);
-    await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-router-key'},one.token);
-    assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'connected',openrouter:'connected'});
-    assert.deepEqual(requests.map(r=>r.method),['GET','GET']);
+    await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-router-key',openai:'personal-router-key'},one.token);
+    assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'connected',openrouter:'connected',openai:'connected'});
+    assert.deepEqual(requests.map(r=>r.method),['GET','GET','GET']);
   } finally { globalThis.fetch=originalFetch; }
 });
 
@@ -1051,19 +1127,19 @@ test('connection tests use unbilled endpoints and return sanitized statuses for 
     assert.equal(init.headers.Authorization,'Bearer personal-router-key');
     return Response.json({error:'secret internal provider error'}, {status:401});
   };
-  assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'missing',openrouter:'missing'});
+  assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'missing',openrouter:'missing',openai:'missing'});
   assert.equal(requests.length,0);
-  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-router-key'},one.token);
-  assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'connected',openrouter:'invalid'});
-  assert.deepEqual(requests.map(r=>r.url),['https://api.groq.com/openai/v1/models','https://openrouter.ai/api/v1/key']);
+  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-router-key',openai:'personal-router-key'},one.token);
+  assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'connected',openrouter:'invalid',openai:'invalid'});
+  assert.deepEqual(requests.map(r=>r.url),['https://api.groq.com/openai/v1/models','https://openrouter.ai/api/v1/key','https://api.openai.com/v1/models']);
   f.service.connectionFetcher=async()=>{throw Error('secret exception');};
-  assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'unavailable',openrouter:'unavailable'});
+  assert.deepEqual((await f.call('POST','/teacher/testkeys',undefined,one.token)).data,{groq:'unavailable',openrouter:'unavailable',openai:'unavailable'});
 });
 
 test('Paul audio propagates auth, account and provider errors without trying another voice',async () => {
   let calls=0,status=401,code='provider_auth';
   const f=fixture(encryptionEnv,undefined,async()=>{calls++;throw new ApiError(status,code,'Sanitized provider failure');}),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'groq-text-only-key',openrouter:'personal-router-key',allowAlternateAudio:true},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'groq-text-only-key',openrouter:'personal-router-key',openai:'personal-router-key',allowAlternateAudio:true},one.token);
   const identity=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+one.token}}));
   for(const failure of [[401,'provider_auth'],[400,'provider_request'],[402,'provider_request'],[502,'dictation_unavailable'],[429,'dictation_rate_limit']]) {
     [status,code]=failure;
@@ -1072,24 +1148,11 @@ test('Paul audio propagates auth, account and provider errors without trying ano
   assert.equal(calls,5);
 });
 
-test('Voxtral PCM is wrapped as a correctly sized mono 24kHz WAV and keeps samples unchanged',async()=>{
-  const pcm=new Uint8Array([20,10,40,20]);
-  const wav=await synthesizeDictation('test-router-key','Hello.',async (url,init)=>{
-    assert.equal(url,'https://openrouter.ai/api/v1/audio/speech');
-    const body=JSON.parse(init.body);
-    assert.equal(body.model,'mistralai/voxtral-mini-tts-2603');assert.equal(body.voice,'en_paul_neutral');assert.equal(body.response_format,'pcm');
-    return new Response(pcm,{headers:{'Content-Type':'audio/pcm;rate=24000;channels=1'}});
-  });
-  const view=new DataView(wav.buffer);
-  assert.equal(view.getUint16(22,true),1);assert.equal(view.getUint32(24,true),24000);assert.equal(view.getUint16(34,true),16);assert.equal(view.getUint32(40,true),pcm.length);
-  assert.deepEqual(wav.subarray(44),pcm);
-});
-
 test('deleting an owned private set stops queued spending and in-flight work cannot resurrect it',async()=>{
   const entered=deferred(),released=deferred();let calls=0;
   const f=fixture(encryptionEnv,undefined,async()=>{calls++;entered.resolve();await released.promise;return audioFixture();});
   const one=await invited(f),two=await invited(f,'teacher-two');
-  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key',openai:'personal-groq-key'},one.token);
   const pack=privatePack();
   await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);
   await f.call('POST','/teacher/sets',{pack,expectedVersion:0},two.token);
@@ -1105,7 +1168,7 @@ test('deleting an owned private set stops queued spending and in-flight work can
 
 test('private-backed publications require every selected recording and deletion preserves prepared student links',async()=>{
   const f=fixture(encryptionEnv,undefined,async()=>audioFixture()), one=await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key',openai:'personal-groq-key'},one.token);
   const pack=privatePack();
   assert.equal((await f.call('POST','/admin/publish',{pack,visibility:'public',mode:'spelling'},one.token)).data.error.code,'private_set_required');
   await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);
@@ -1138,7 +1201,7 @@ test('private set compare-and-swap rejects a stale expected version even when pr
 test('identical prompts saved in multiple pending private sets are billed once and valid dotted IDs play',async()=>{
   let calls=0;
   const f=fixture(encryptionEnv,undefined,async()=>{calls++;return audioFixture();}),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key',openai:'personal-groq-key'},one.token);
   for (const id of ['grade5.unit:1','grade5.unit:2']) assert.equal((await f.call('POST','/teacher/sets',{pack:privatePack(id),expectedVersion:0},one.token)).status,200);
   await f.runAudioAlarm();await f.runAudioAlarm();
   assert.equal(calls,1);
@@ -1159,7 +1222,7 @@ test('concurrent published prompt requests share one provider call across the au
 test('owner cannot spend owner credentials by stepping an invited teacher job or recording that teacher publication',async()=>{
   let textCalls=0,audioCalls=0;
   const f=fixture(encryptionEnv,async({words})=>{textCalls++;return {records:words.map(draft),tokens:100};},async()=>{audioCalls++;return audioFixture();});
-  const one=await invited(f);await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key'},one.token);
+  const one=await invited(f);await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key',openai:'personal-groq-key'},one.token);
   const job=await f.call('POST','/generate',{words:['textile']},one.token);
   assert.equal((await f.call('POST','/jobs/'+job.data.id+'/step')).status,404);assert.equal(textCalls,0);
   assert.equal((await f.call('POST','/jobs/'+job.data.id+'/step',undefined,one.token)).status,200);assert.equal(textCalls,1);
@@ -1186,7 +1249,7 @@ test('queue dispatch rechecks deletion during authentication and alarm schedulin
   for (const pause of ['authenticate','schedule']) {
     let calls=0;const entered=deferred(),released=deferred();
     const f=fixture(encryptionEnv,undefined,async()=>{calls++;return audioFixture();}),one=await invited(f);
-    await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key'},one.token);
+    await f.call('PUT','/teacher/keys',{groq:'personal-groq-key',openrouter:'personal-groq-key',openai:'personal-groq-key'},one.token);
     await f.call('POST','/teacher/sets',{pack:privatePack(),expectedVersion:0},one.token);
     if(pause==='authenticate') {
       const authenticate=f.service.accounts.authenticate.bind(f.service.accounts);
@@ -1227,15 +1290,15 @@ test('autosaved legacy owner snapshot can upgrade its prepared-audio marker with
 test('invalid audio keys pause the remaining recordings and replacement resumes only missing clips',async()=>{
   const calls=[];
   const f=fixture(encryptionEnv,undefined,async(key,text)=>{calls.push({key,text});if(key==='wrong-personal-key')throw new ApiError(401,'provider_auth','Reconnect your Groq key.');return audioFixture();}),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'good-personal-key',openrouter:'good-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'good-personal-key',openrouter:'good-personal-key',openai:'good-personal-key'},one.token);
   const pack=privatePack('key-recovery',['textile','cloth','fabric']);
   await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);await f.runAudioAlarm();
-  await f.call('PUT','/teacher/keys',{groq:'wrong-personal-key',openrouter:'wrong-personal-key'},one.token);await f.runAudioAlarm();
+  await f.call('PUT','/teacher/keys',{groq:'wrong-personal-key',openrouter:'wrong-personal-key',openai:'wrong-personal-key'},one.token);await f.runAudioAlarm();
   const failed=await f.call('GET','/teacher/sets/key-recovery',undefined,one.token);
   assert.equal(failed.data.audioStatus.ready,1);assert.equal(failed.data.audioStatus.pending,false);
   assert.equal(calls.length,2);
   assert(failed.data.audioStatus.recordings.slice(1).every(r=>r.status==='failed'));
-  await f.call('PUT','/teacher/keys',{groq:'corrected-personal-key',openrouter:'corrected-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'corrected-personal-key',openrouter:'corrected-personal-key',openai:'corrected-personal-key'},one.token);
   await f.runAudioAlarm();await f.runAudioAlarm();
   const ready=await f.call('GET','/teacher/sets/key-recovery',undefined,one.token);
   assert.equal(ready.data.audioStatus.ready,3);assert.equal(calls.length,4);
@@ -1249,20 +1312,20 @@ test('an old-key 429 response cannot put a replacement key into provider cooldow
     if(key==='old-personal-key'){entered.resolve();await released.promise;throw new ApiError(429,'dictation_rate_limit','The old key was throttled.');}
     return audioFixture();
   }),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{groq:'old-personal-key',openrouter:'old-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'old-personal-key',openrouter:'old-personal-key',openai:'old-personal-key'},one.token);
   const request=new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+one.token}});
   const stale=await f.service.principal(request);
   const running=assert.rejects(f.service.accounts.speech(stale,{text:'textile',skill:'spelling'}),error=>error.code==='dictation_rate_limit');
   await entered.promise;
-  await f.call('PUT','/teacher/keys',{groq:'replacement-personal-key',openrouter:'replacement-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{groq:'replacement-personal-key',openrouter:'replacement-personal-key',openai:'replacement-personal-key'},one.token);
   released.resolve();await running;
-  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM provider_delay WHERE key = ?').get(one.teacher.id+':audio:openrouter').n,0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM provider_delay WHERE key = ?').get(one.teacher.id+':audio:openai').n,0);
   const current=await f.service.principal(request);
   const clip=await f.service.accounts.speech(current,{text:'textile',skill:'spelling'});
-  assert.equal(clip.provider,'openrouter');assert.deepEqual(calls,['old-personal-key','replacement-personal-key']);
+  assert.equal(clip.provider,'openai');assert.deepEqual(calls,['old-personal-key','replacement-personal-key']);
 });
 
-test('Paul is the sole synthesis voice and Groq-only keys never fund audio',async()=>{
+test('Marin is the sole synthesis voice and Groq-only keys never fund audio',async()=>{
   const calls=[];
   const f=fixture({...encryptionEnv,AUDIO_ENABLED:'true',OPENROUTER_API_KEY:undefined},undefined,async(key,text)=>{calls.push({key,text});return audioFixture();});
   const one=await invited(f);
@@ -1270,10 +1333,10 @@ test('Paul is the sole synthesis voice and Groq-only keys never fund audio',asyn
   let identity=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+one.token}}));
   await assert.rejects(f.service.accounts.speech(identity,{text:'textile',skill:'spelling'}),error=>error.code==='provider_key_required');
   assert.equal(calls.length,0);
-  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key',allowAlternateAudio:false},one.token);
+  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key',openai:'paul-personal-key',allowAlternateAudio:false},one.token);
   identity=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+one.token}}));
   const clip=await f.service.accounts.speech(identity,{text:'textile',skill:'spelling'});
-  assert.equal(clip.voice,'en_paul_neutral');assert.equal(clip.provider,'openrouter');
+  assert.equal(clip.voice,'marin');assert.equal(clip.provider,'openai');
   assert.deepEqual(calls,[{key:'paul-personal-key',text:'textile'}]);
   assert.deepEqual((await f.call('GET','/teacher/profile',undefined,one.token)).data.settings,{allowPaidText:false});
   assert.equal(f.service.meter(Math.floor(Date.parse('2026-11-25T01:00:00Z')/86400000),one.teacher.id+':dictationCalls'),1);
@@ -1298,7 +1361,7 @@ test('teacher grade presets are private, merged per grade, validated, and leave 
 test('private generation settings round-trip and settings-only saves obey CAS without invalidating clips',async()=>{
   let calls=0;
   const f=fixture({...encryptionEnv,AUDIO_ENABLED:'true'},undefined,async()=>{calls++;return audioFixture();}),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key',openai:'paul-personal-key'},one.token);
   const pack=privatePack('set-settings'),settings={readingLevel:3,practiceSentences:1,exampleSentences:1,context:'Chapter 2',sense:''};
   const saved=await f.call('POST','/teacher/sets',{pack,expectedVersion:0,generationSettings:settings},one.token);
   assert.equal(saved.status,200);assert.equal(saved.data.generationSettings.context,'Chapter 2');
@@ -1316,10 +1379,10 @@ test('private generation settings round-trip and settings-only saves obey CAS wi
   assert.equal((await f.call('GET','/teacher/sets',undefined,one.token)).data.sets[0].generationSettings.readingLevel,4);
 });
 
-test('new or resaved private sets ignore Troy cache while existing published WAVs stay untouched',async()=>{
+test('new sets ignore old cross-set caches while existing ready private and published WAVs stay untouched',async()=>{
   let calls=0;
   const f=fixture(encryptionEnv,undefined,async()=>{calls++;return audioFixture();}),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key',openai:'paul-personal-key'},one.token);
   const pack=privatePack('voice-migration'),wav=audioFixture();
   const troyKey=JSON.stringify(['spelling','textile','groq','canopylabs/orpheus-v1-english','troy']);
   f.db.prepare('INSERT INTO teacher_audio VALUES(?,?,?)').run(one.teacher.id,troyKey,wav);
@@ -1330,9 +1393,9 @@ test('new or resaved private sets ignore Troy cache while existing published WAV
   f.db.prepare('INSERT INTO packs VALUES(?,?,?)').run(pack.id,1,JSON.stringify({pack,visibility:'public',owner:one.teacher.id,practice:{mode:'spelling',allowHints:true}}));
   f.db.prepare('INSERT INTO pack_audio VALUES(?,?,?,?)').run(pack.id,1,'0-s',wav);
   const resaved=await f.call('POST','/teacher/sets',{pack,expectedVersion:1},one.token);
-  assert.equal(resaved.data.audioStatus.ready,0);await f.runAudioAlarm();
+  assert.equal(resaved.data.audioStatus.ready,1);await f.runAudioAlarm();
   const ready=await f.call('GET','/teacher/sets/'+pack.id,undefined,one.token);
-  assert.equal(ready.data.audioStatus.recordings[0].voice,'en_paul_neutral');assert.equal(calls,1);
+  assert.equal(ready.data.audioStatus.recordings[0].voice,'troy');assert.equal(calls,0);
   assert.deepEqual((await f.call('GET','/packs/'+pack.id+'/audio/1/0-s',undefined,'')).data,new Uint8Array(wav));
 });
 
@@ -1351,17 +1414,17 @@ test('Paul audio kill switch is independent of vocabulary pause and each request
   assert.equal(f.service.meter(day,'operator:dictationCalls'),101);assert.equal(calls,2);
 });
 
-test('legacy voice blocks do not poison Paul and retired alternate settings are a true no-op',async()=>{
+test('legacy voice blocks do not poison Marin and retired alternate settings are a true no-op',async()=>{
   let calls=0;
   const f=fixture(encryptionEnv,undefined,async()=>{calls++;return audioFixture();}),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key',openai:'paul-personal-key'},one.token);
   const before=f.service.accounts.read(one.teacher.id).revision;
   f.service.save('audioBlocked:'+one.teacher.id,{revision:before,code:'provider_auth',message:'Old Groq failure'});
   await f.call('PUT','/teacher/keys',{allowAlternateAudio:false},one.token);
   assert.equal(f.service.accounts.read(one.teacher.id).revision,before);
   const identity=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+one.token}}));
   await f.service.accounts.speech(identity,{text:'textile',skill:'spelling'});assert.equal(calls,1);
-  f.service.save('audioBlocked:openrouter:mistralai/voxtral-mini-tts-2603:en_paul_neutral:'+one.teacher.id,{revision:before,code:'provider_auth',message:'New OpenRouter failure'});
+  f.service.save('audioBlocked:openai:gpt-realtime-2.1-mini:marin:'+one.teacher.id,{revision:before,code:'provider_auth',message:'New OpenRouter failure'});
   await assert.rejects(f.service.accounts.speech(identity,{text:'cloth',skill:'spelling'}),error=>error.code==='provider_auth');assert.equal(calls,1);
 });
 
@@ -1398,7 +1461,7 @@ test('an invited teacher can exceed retired audio caps while provider cooldown s
     if(calls===2) throw new ApiError(429,'dictation_rate_limit','Try again');
     return audioFixture();
   }),one=await invited(f);
-  await f.call('PUT','/teacher/keys',{openrouter:'personal-paul-key'},one.token);
+  await f.call('PUT','/teacher/keys',{openrouter:'personal-paul-key',openai:'personal-paul-key'},one.token);
   const day=Math.floor(Date.parse('2026-11-25T01:00:00Z')/86400000),minute=Math.floor(Date.parse('2026-11-25T01:00:00Z')/60000);
   f.service.charge(day,one.teacher.id+':dictationCalls',100);
   f.service.charge(day,one.teacher.id+':audio-minute:'+minute,10);
@@ -1430,15 +1493,16 @@ test('reading a set wakes a retired daily cap wait without stealing a lease or p
   }
 });
 
-test('ready private audio from a different model is not reused even with Paul provider and voice labels',async()=>{
+test('ready private audio preserves its original model and voice without regeneration',async()=>{
   const f=fixture(encryptionEnv,undefined,async()=>audioFixture()),one=await invited(f),pack=privatePack('different-model');
-  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key'},one.token);
+  await f.call('PUT','/teacher/keys',{openrouter:'paul-personal-key',openai:'paul-personal-key'},one.token);
   await f.call('POST','/teacher/sets',{pack,expectedVersion:0},one.token);
   const key=JSON.stringify(['spelling','textile','openrouter','different-model','en_paul_neutral']);
   f.db.prepare('INSERT INTO teacher_audio VALUES(?,?,?)').run(one.teacher.id,key,audioFixture());
   f.service.accounts.writeSet(one.teacher.id,{pack,recordings:[{key:'0-s',skill:'spelling',text:'textile',word:'textile',status:'ready',provider:'openrouter',voice:'en_paul_neutral',cacheKey:key}]});
   const saved=await f.call('POST','/teacher/sets',{pack,expectedVersion:1},one.token);
-  assert.equal(saved.data.audioStatus.ready,0);assert.equal(saved.data.audioStatus.pending,true);
+  assert.equal(saved.data.audioStatus.ready,1);await f.runAudioAlarm();
+  assert.equal((await f.call('GET','/teacher/sets/'+pack.id,undefined,one.token)).data.audioStatus.ready,1);
 });
 
 test('published correction and variant rules are optional booleans and can change without a content version bump',async()=>{
@@ -1478,7 +1542,7 @@ test('a reusable owner pack retains its cache metadata during same-version pract
 test('contextual spelling audio validates, reuses full prompts and publishes only explicit snapshots',async()=>{
  const spoken=[];
  const f=fixture(encryptionEnv,undefined,async(_key,text)=>{spoken.push(text);return audioFixture();}),one=await invited(f);
- await f.call('PUT','/teacher/keys',{openrouter:'fixture-router-key'},one.token);
+ await f.call('PUT','/teacher/keys',{openrouter:'fixture-router-key',openai:'fixture-router-key'},one.token);
  const pack={...privatePack('spelling-context',['demote']),v:2};
  pack.words[0].spelling={sentence:'The boss had to demote the worker.',pronunciation:''};
  const expected='demote. The boss had to demote the worker. demote.';
@@ -1498,7 +1562,7 @@ test('contextual spelling audio validates, reuses full prompts and publishes onl
  const unchanged={...revised,version:3};
  const reused=await f.call('POST','/teacher/sets',{pack:unchanged,expectedVersion:2},one.token);
  assert.equal(reused.data.audioStatus.recordings[0].status,'ready');await f.runAudioAlarm();assert.equal(spoken.length,2);
- for(const spelling of [{sentence:'No target here.',pronunciation:''},{sentence:'Please demote him.',pronunciation:'<bad>'},{sentence:'Please demote him.',pronunciation:'/dɪˈmoʊt/'}]) {
+ for(const spelling of [{sentence:'No target here.',pronunciation:''},{sentence:'Please demote him.',pronunciation:'<bad>'},{sentence:'Please demote him.',pronunciation:'/dÃƒâ€°Ã‚ÂªÃƒâ€¹Ã‹â€ moÃƒÅ Ã…Â t/'}]) {
   const bad={...pack,id:'invalid-spelling',words:[{...pack.words[0],spelling}]};
   assert.equal((await f.call('POST','/teacher/sets',{pack:bad,expectedVersion:0},one.token)).status,400);
  }

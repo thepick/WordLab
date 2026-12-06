@@ -2,11 +2,11 @@ import { ApiError, requireInput, shape, shortId, validatePack, parseSettings, DE
 import Learning from '../src/learning.js';
 import Dictation from '../src/dictation.js';
 import Library from '../src/library.js';
-import { hasSpeechSignal } from './dictation.mjs';
+import { hasSpeechSignal, AUDIO_PROVIDER, AUDIO_MODEL, AUDIO_VOICE } from './dictation.mjs';
 
 const encode = new TextEncoder();
 const DAY = 86400000;
-const AUDIO_BLOCK = 'audioBlocked:openrouter:mistralai/voxtral-mini-tts-2603:en_paul_neutral:';
+const AUDIO_BLOCK = 'audioBlocked:openai:gpt-realtime-2.1-mini:marin:';
 const fail = (status, code, message) => { throw new ApiError(status, code, message); };
 const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const unb64 = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -15,7 +15,14 @@ const digest = async value => b64(new Uint8Array(await crypto.subtle.digest('SHA
 const publicTeacher = record => ({id:record.id, username:record.username, name:record.name, isAdmin:record.id === 'operator'});
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const hexDigest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-const reusableRecording = r => r.imported === true || r.cacheKey === JSON.stringify([r.skill,r.text,'openrouter','mistralai/voxtral-mini-tts-2603','en_paul_neutral']);
+// Existing ready audio belongs to this teacher and exact prompt; preserve it across the provider switch.
+const reusableRecording = r => {
+  if (r.imported === true) return true;
+  try {
+    const key=JSON.parse(r.cacheKey);
+    return Array.isArray(key) && key.length===5 && key[0]===r.skill && key[1]===r.text;
+  } catch { return false; }
+};
 function secureEquals(left,right) {
   if (typeof left !== 'string' || typeof right !== 'string' || left.length !== right.length) return false;
   let mismatch = 0;
@@ -102,11 +109,11 @@ export class TeacherAccounts {
     if (!this.current(identity)) fail(401, 'unauthorized', 'Teacher access has expired or been revoked.');
     const credentials = {};
     const reconnect = [];
-    for (const provider of ['groq','openrouter']) {
+    for (const provider of ['groq','openrouter','openai']) {
       if (record.keys[provider]) {
         try { credentials[provider] = await this.crypt('decrypt', record.id, provider, record.keys[provider]); }
         catch { reconnect.push(provider); }
-      } else if (isAdmin && !Object.hasOwn(record.keys,provider)) credentials[provider] = this.s.env[provider === 'groq' ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY'];
+      } else if (isAdmin && !Object.hasOwn(record.keys,provider)) credentials[provider] = this.s.env[{groq:'GROQ_API_KEY',openrouter:'OPENROUTER_API_KEY',openai:'OPENAI_API_KEY'}[provider]];
     }
     if (!this.current(identity)) fail(401, 'unauthorized', 'Teacher access has been revoked.');
     return {...identity, sid:isAdmin ? identity.sid ?? 'operator' : record.id, isAdmin, credentials, reconnect,keyRevision:record.revision,
@@ -174,21 +181,21 @@ export class TeacherAccounts {
     const draftingAvailable = this.s.env.AI_ENABLED === 'true' && this.s.providers(identity).length > 0;
     return {...this.s.publicConfig(),draftingAvailable,
       generationEnabled:this.s.enabled(true) && draftingAvailable,
-      dictationEnabled:this.s.env.AUDIO_ENABLED === 'true' && !!identity.credentials.openrouter,
+      dictationEnabled:this.s.env.AUDIO_ENABLED === 'true' && !!identity.credentials.openai,
       studentGenerationEnabled:identity.isAdmin && this.s.publicConfig().studentGenerationEnabled};
   }
 
   profile(identity) {
     const record = identity.isAdmin ? {id:'operator',username:'owner',name:'Owner'} : this.read(identity.teacherId);
-    return {teacher:publicTeacher(record),config:this.config(identity),keys:{groq:!!identity.credentials?.groq,openrouter:!!identity.credentials?.openrouter},
+    return {teacher:publicTeacher(record),config:this.config(identity),keys:{groq:!!identity.credentials?.groq,openrouter:!!identity.credentials?.openrouter,openai:!!identity.credentials?.openai},
       settings:identity.settings ?? {allowPaidText:false},
       ...(identity.reconnect?.length ? {reconnect:identity.reconnect,message:'Reconnect your provider key. The saved key could not be decrypted.'} : {})};
   }
 
   async updateKeys(identity,input) {
-    requireInput(shape(input,['groq','openrouter','allowPaidText','allowAlternateAudio']), 'Unknown provider setting.');
+    requireInput(shape(input,['groq','openrouter','openai','allowPaidText','allowAlternateAudio']), 'Unknown provider setting.');
     const keys = {};
-    for (const provider of ['groq','openrouter']) if (Object.hasOwn(input,provider)) {
+    for (const provider of ['groq','openrouter','openai']) if (Object.hasOwn(input,provider)) {
       const value = input[provider];
       requireInput(value === null || typeof value === 'string' && value.length >= 8 && value.length <= 512 && !/[\s\p{C}]/u.test(value),'Enter a valid provider key, or delete it.');
       keys[provider] = value === null ? null : await this.crypt('encrypt',identity.teacherId,provider,value);
@@ -205,7 +212,7 @@ export class TeacherAccounts {
       this.s.save(AUDIO_BLOCK+record.id,null);
       for (const {value} of this.s.rows('SELECT value FROM teacher_sets WHERE owner = ?',record.id)) {
         const saved = JSON.parse(value);
-        for (const r of saved.recordings) if (r.status === 'failed' && r.errorCode !== 'invalid_input') { r.status='pending'; delete r.error; delete r.errorCode; }
+        for (const r of saved.recordings) if (r.status === 'failed' && !['invalid_input','dictation_uncertain'].includes(r.errorCode)) { r.status='pending'; delete r.error; delete r.errorCode; }
         this.writeSet(record.id,saved);
       }
       this.s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ?',this.s.now(),record.id);
@@ -315,7 +322,11 @@ export class TeacherAccounts {
         const old = existing?.recordings.find(r => r.text === prompt.text && r.skill === prompt.skill && r.status === 'ready'
           && reusableRecording(r));
         const cached = old || this.cachedPrompt(owner,prompt);
-        return {...prompt,word:word.word,status:cached ? 'ready' : 'pending',...(cached ? {cacheKey:cached.cacheKey,provider:cached.provider,voice:cached.voice,...(cached.imported ? {imported:true} : {})} : {})};
+        const uncertain=existing?.recordings.find(r=>r.text===prompt.text && r.skill===prompt.skill && (r.errorCode==='dictation_uncertain' || r.attemptStartedAt));
+        return {...prompt,word:word.word,status:cached ? 'ready' : uncertain?.errorCode==='dictation_uncertain' ? 'failed' : 'pending',
+          ...(uncertain?.attemptStartedAt && !cached ? {attemptStartedAt:uncertain.attemptStartedAt} : {}),
+          ...(uncertain && !cached ? {errorCode:'dictation_uncertain',error:'The previous recording could not be confirmed. Retry failed recordings to try again.'} : {}),
+          ...(cached ? {cacheKey:cached.cacheKey,provider:cached.provider,voice:cached.voice,...(cached.imported ? {imported:true} : {})} : {})};
       }));
       created=!existing;
       const saved = {pack,recordings,...((generationSettings ?? existing?.generationSettings) ? {generationSettings:generationSettings ?? existing.generationSettings} : {})};
@@ -328,7 +339,7 @@ export class TeacherAccounts {
   }
 
   cachedPrompt(owner,prompt) {
-    const provider='openrouter', model='mistralai/voxtral-mini-tts-2603', voice='en_paul_neutral';
+    const provider=AUDIO_PROVIDER, model=AUDIO_MODEL, voice=AUDIO_VOICE;
     const cacheKey = JSON.stringify([prompt.skill,prompt.text,provider,model,voice]);
     if (this.s.one('SELECT key FROM teacher_audio WHERE owner = ? AND key = ?',owner,cacheKey)) return {cacheKey,provider,voice};
     return null;
@@ -382,7 +393,7 @@ export class TeacherAccounts {
   async retry(identity,id) {
     const record = this.readSet(identity.teacherId,id);
     if (!record) fail(404,'not_found','Saved set unavailable.');
-    for (const r of record.recordings) if (r.status !== 'ready') { r.status = 'pending'; delete r.error; delete r.errorCode; }
+    for (const r of record.recordings) if (r.status !== 'ready') { r.status = 'pending'; delete r.error; delete r.errorCode; delete r.attemptStartedAt; }
     this.s.save(AUDIO_BLOCK+identity.teacherId,null);
     this.writeSet(identity.teacherId,record);
     this.s.sql.exec('INSERT OR REPLACE INTO teacher_audio_queue VALUES (?, ?, ?, ?)',identity.teacherId,id,record.pack.version,record.recordings.some(r => r.status !== 'ready') ? this.s.now() : null);
@@ -403,6 +414,13 @@ export class TeacherAccounts {
     if (owner === 'operator') identity.isAdmin = true;
     const prompt = record.recordings.find(r => r.status === 'pending');
     if (!prompt) { s.sql.exec('UPDATE teacher_audio_queue SET due = NULL WHERE owner = ? AND id = ?',owner,id); return; }
+    if (prompt.attemptStartedAt && !this.cachedPrompt(owner,prompt)) {
+      Object.assign(prompt,{status:'failed',errorCode:'dictation_uncertain',error:'The previous recording could not be confirmed. Retry failed recordings to try again.'});
+      delete prompt.attemptStartedAt;
+      this.writeSet(owner,record);
+      s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ? AND id = ?',record.recordings.some(r=>r.status==='pending') ? s.now() : null,owner,id);
+      await s.scheduleAudio();return;
+    }
     const lease = s.now() + 70000;
     const snapshot = record.pack;
     if (!same(this.readSet(owner,id)?.pack,snapshot)) return;
@@ -421,6 +439,12 @@ export class TeacherAccounts {
         const [, ,provider,model,voice] = JSON.parse(cached.cacheKey);
         generated = {bytes:new Uint8Array(s.one('SELECT bytes FROM teacher_audio WHERE owner = ? AND key = ?',owner,cached.cacheKey).bytes),provider,model,voice};
       } else {
+        // Persist before dispatch so a restarted queue never silently repeats a possibly billed call.
+        s.atomic(()=>{
+          if(!dispatch()) fail(409,'set_changed','The set changed before the recording could start.');
+          const latest=this.readSet(owner,id),current=latest.recordings.find(r=>r.key===prompt.key && r.text===prompt.text && r.skill===prompt.skill);
+          current.attemptStartedAt=s.now();this.writeSet(owner,latest);
+        });
         const key = JSON.stringify(['private',owner,identity.keyRevision,prompt.skill,prompt.text]);
         if (!s.audioInFlight.has(key)) s.audioInFlight.set(key,this.speech(identity,prompt,dispatch).finally(() => s.audioInFlight.delete(key)));
         generated = await s.audioInFlight.get(key);
@@ -445,6 +469,7 @@ export class TeacherAccounts {
     if (record?.pack.version !== version) return;
     const current = record.recordings.find(r => r.key === prompt.key && r.text === prompt.text && r.skill === prompt.skill);
     if (!current) return;
+    delete current.attemptStartedAt;
     if (generated) {
       const {provider,model,voice} = generated;
       const cacheKey = JSON.stringify([prompt.skill,prompt.text,provider,model,voice]);
@@ -470,27 +495,27 @@ export class TeacherAccounts {
     requireInput(typeof prompt.text === 'string' && prompt.text.length > 0 && prompt.text.length <= (prompt.skill === 'spelling' ? 600 : 200),'Audio text is too long. Edit the sentence and try again.');
     if (!this.unchanged(identity)) fail(409,'account_changed','Provider settings changed. Retry the recording.');
     if (!dispatch()) fail(409,'set_changed','The set changed before the recording could start.');
-    if (this.s.env.AUDIO_ENABLED !== 'true') fail(503,'generation_offline','Paul audio generation is disabled.');
-    if (!identity.credentials.openrouter) fail(503,'provider_key_required',identity.reconnect?.includes('openrouter')
-      ? 'Reconnect your OpenRouter key to prepare Paul audio.' : 'Connect your OpenRouter key to prepare Paul audio.');
+    if (this.s.env.AUDIO_ENABLED !== 'true') fail(503,'generation_offline','Marin audio generation is disabled.');
+    if (!identity.credentials.openai) fail(503,'provider_key_required',identity.reconnect?.includes('openai')
+      ? 'Reconnect your OpenAI key to prepare Marin audio.' : 'Connect your OpenAI key to prepare Marin audio.');
     const s = this.s, owner = identity.teacherId, day = Math.floor(s.now()/DAY);
     const blocked = s.saved(AUDIO_BLOCK+owner);
     if (blocked?.revision === identity.keyRevision) fail(503,blocked.code,blocked.message);
-    const retryAt = s.one('SELECT until FROM provider_delay WHERE key = ?',owner+':audio:openrouter')?.until ?? 0;
-    if (retryAt > s.now()) { const error = new ApiError(429,'dictation_rate_limit','Paul audio is busy. Prepared recordings are saved.'); error.retryAt = retryAt; throw error; }
+    const retryAt = s.one('SELECT until FROM provider_delay WHERE key = ?',owner+':audio:openai')?.until ?? 0;
+    if (retryAt > s.now()) { const error = new ApiError(429,'dictation_rate_limit','Marin audio is busy. Prepared recordings are saved.'); error.retryAt = retryAt; throw error; }
     s.atomic(() => {
       if (!this.unchanged(identity)) fail(409,'account_changed','Provider settings changed. Retry the recording.');
       if (!dispatch()) fail(409,'set_changed','The set changed before the recording could start.');
       s.charge(day,owner+':dictationCalls',1);
     });
     let bytes;
-    try { bytes = await s.speechFetcher(identity.credentials.openrouter,prompt.text); }
+    try { bytes = await s.speechFetcher(identity.credentials.openai,prompt.text); }
     catch (error) {
-      if (this.unchanged(identity) && error.code === 'dictation_rate_limit') s.sql.exec('INSERT INTO provider_delay VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET until = MAX(until, excluded.until)',owner+':audio:openrouter',s.now()+61000);
+      if (this.unchanged(identity) && error.code === 'dictation_rate_limit') s.sql.exec('INSERT INTO provider_delay VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET until = MAX(until, excluded.until)',owner+':audio:openai',s.now()+61000);
       throw error;
     }
     if (!hasSpeechSignal(bytes)) fail(502,'audio_quality','The recording was mostly silent.');
-    return {bytes,provider:'openrouter',model:'mistralai/voxtral-mini-tts-2603',voice:'en_paul_neutral'};
+    return {bytes,provider:AUDIO_PROVIDER,model:AUDIO_MODEL,voice:AUDIO_VOICE};
   }
 
   copyPublished(identity,pack,mode) {
@@ -512,18 +537,18 @@ export class TeacherAccounts {
       if (this.s.meter(day,meter) >= 10) fail(429,'key_test_limit','Wait a minute before testing the connections again.');
       this.s.charge(day,meter,1);
     });
-    const results = await Promise.all(['groq','openrouter'].map(async provider => {
+    const results = await Promise.all(['groq','openrouter','openai'].map(async provider => {
       if (!identity.credentials[provider]) return [provider,'missing'];
       let status = 'unavailable';
       try {
         if (!this.unchanged(identity)) return [provider,status];
-        const response = await this.s.connectionFetcher(provider === 'groq' ? 'https://api.groq.com/openai/v1/models' : 'https://openrouter.ai/api/v1/key',{
+        const response = await this.s.connectionFetcher({groq:'https://api.groq.com/openai/v1/models',openrouter:'https://openrouter.ai/api/v1/key',openai:'https://api.openai.com/v1/models'}[provider],{
           method:'GET',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer ' + identity.credentials[provider]}
         });
         if (response.status === 401 || response.status === 403) status = 'invalid';
         else if (response.ok) {
           const data = await response.json();
-          if (provider === 'groq' ? Array.isArray(data.data) : data.data && typeof data.data === 'object') status = 'connected';
+          if (provider !== 'openrouter' ? Array.isArray(data.data) : data.data && typeof data.data === 'object') status = 'connected';
         }
       } catch { /* Provider details and credentials never leave this boundary. */ }
       return [provider,this.unchanged(identity) ? status : 'unavailable'];

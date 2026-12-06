@@ -59,3 +59,14 @@ test('workspace cleanup keeps one export, direct vocabulary actions, and task-fo
  assert.match(page,/<details id="workspace-audio-details"><summary>Recording details<\/summary><p class="hint">New direct recordings use Marin; backup uses Alloy\.<\/p><div id="workspace-audio-slot">/);
  for(const file of ['src/media.js','src/set-transfer.js'])assert(!fs.readFileSync(file,'utf8').includes('workspace-export-images'));
 });
+
+test('usage panel shares the named dialog heading and picture saving starts hidden',()=>{
+ assert.match(page,/<section id="teacher-usage"[^>]*aria-labelledby="teacher-title"/);assert(!page.includes('id="teacher-usage-title"'));assert.match(page,/id="shared-images-offline"[^>]*hidden/);
+});
+
+test('word grouping controls appear only when there is another group',()=>{
+ const vm=require('node:vm'),app=fs.readFileSync('src/app.js','utf8');const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)};
+ const c=vm.createContext({$:get,selectedList:()=>c.list,selectedWords:()=>c.chosen,updateCoachSetup(){}});
+ vm.runInContext(app.slice(app.indexOf('function selectedGroup('),app.indexOf('function selectedWords(')),c);vm.runInContext(app.slice(app.indexOf('function countSelected('),app.indexOf('function loadSettings(')),c);
+ for(const n of [0,1,20,21,40]){c.list={words:Array.from({length:n},(_,i)=>'word'+i)};c.chosen=c.list.words.slice(0,20);vm.runInContext('countSelected()',c);assert.equal(get('select-next-group').hidden,n<=20,String(n));assert.equal(get('group-status').hidden,n<=20,String(n));if(n<=20)assert.equal(get('group-status').textContent,'');else{assert.match(get('group-status').textContent,/Group 1 of 2/);assert.equal(get('select-next-group').textContent,'Next 20');}}
+});

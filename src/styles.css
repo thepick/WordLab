@@ -779,7 +779,7 @@ dialog.tools-dialog h2 { font-size:1.15rem; }
 .tools-dialog :is(.tools-panel,.tool-section) > h2:first-child { margin-top:0; }
 .tools-dialog .stack > button { justify-self:start; }
 .tools-dialog :is(.status,[role=alert]):empty { display:none; }
-.tools-dialog :is(#library-folder-form,#library-move-form,#library-restore-form) > .actions { margin-top:12px; }
+.tools-dialog :is(#library-color-form,#library-folder-form,#library-move-form,#library-restore-form) > .actions { margin-top:12px; }
 .tools-dialog :is(#library-folder-form,#library-move-form,#library-restore-form) > :is(p,textarea,select) { margin-bottom:12px; }
 .tools-dialog [aria-pressed=true] { background:var(--accentbg); color:var(--accent); border-color:var(--accent); }
 #teacher-account .hint, #teacher-keys-form .hint { line-height:1.5; }
@@ -835,7 +835,7 @@ button:disabled { box-shadow:none; }
 
 label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { display:block; margin-top:4px; }
 :is(.tools-dialog,.workspace-vocabulary-body,.terms-import-panel) :is(.hint,.status) { margin:4px 0; }
-#library-folder-dialog { max-width:28rem; }
+#library-folder-dialog, #library-color-dialog { max-width:28rem; }
 #library-move-dialog, #regenerate-dialog, #pack-preview { max-width:34rem; }
 #teacher-operations { border-top:0; }
 #preset-advanced .settings { grid-template-columns:repeat(2,minmax(0,1fr)); }

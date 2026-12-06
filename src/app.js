@@ -127,9 +127,10 @@ function countSelected(){
  $('selection-count').textContent=n+' selected';$('start-session').disabled=!n;
  const group=l?selectedGroup(l.words,selection):-1,total=l?Math.ceil(l.words.length/20):0;
  const button=$('select-next-group');
- button.disabled=!total;
+ button.disabled=!total;button.hidden=total<=1;
+ $('group-status').hidden=total<=1;
  button.textContent=group<0?'Select first 20':group===total-1?'Back to first 20':'Next 20';
- $('group-status').textContent=group<0?(total?'Select groups of up to 20 words for each practice session.':''):'Group '+(group+1)+' of '+total+' · Words '+(group*20+1)+'–'+Math.min((group+1)*20,l.words.length);
+ $('group-status').textContent=total<=1?'':group<0?(total?'Select groups of up to 20 words for each practice session.':''):'Group '+(group+1)+' of '+total+' · Words '+(group*20+1)+'–'+Math.min((group+1)*20,l.words.length);
  updateCoachSetup();
 }
 function loadSettings(){const x=state.settings;$('round-size').value=x.roundSize;$('retype-toggle').checked=x.retypeOnMiss;$('auto-advance').value=x.autoAdvanceMs;$('feedback-delay').value=x.feedbackMs;$('speech-rate').value=x.rate;$('rate-label').textContent=Number(x.rate).toFixed(2);$('allow-variants').checked=x.allowVariants;refreshVoices();$('voice-select').value=x.voiceURI;}

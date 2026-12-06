@@ -562,7 +562,7 @@ function saveRestoredLibrary(preview){
    if(!libraryActive(preview.scope) || state.library.authority!=='restored' || !Library.equal(state.library.snapshot,preview.library))throw Error('The restored organization changed. Review it again.');
    const recoveryKey=KEY+'.library.restore-recovery.'+Date.now();localStorage.setItem(recoveryKey,JSON.stringify(preview.current));if(!libraryActive(scope))return false;
    const response=await putLibrarySnapshot(scope,preview.library,preview.revision);if(!response || !libraryActive(scope))return false;
-   adoptLibrary(response);scope.runtime.restorePreview=null;libraryMessage('Restored organization saved. Previous folders are preserved on this device and included in Tools → Export device recovery data.');return true;
+   adoptLibrary(response);scope.runtime.restorePreview=null;libraryMessage('Restored organization saved. Previous folders are preserved on this device and included in '+(entryPage==='teacher'?'Teacher settings → Backups & offline':'Tools')+' → Export device recovery data.');return true;
   }catch(error){if(libraryActive(scope))libraryMessage('Organization was not replaced. '+error.message);return false;}
  });
 }

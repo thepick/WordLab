@@ -12,3 +12,7 @@ test('backup retains folder order and colors without retaining server authority'
 test('set ranks survive backup and missing ranked members require recovery',()=>{
  const h=harness();h.run("state.library.snapshot.setOrder=['server-id']");assert.equal(h.run("libraryForBackup(state.library,state.lists).snapshot.setOrder[0]"),'server-id');h.run("state.library.snapshot.setOrder.push('missing-set')");assert.throws(()=>h.run('libraryForBackup(state.library,state.lists)'),/missing|recover/i);
 });
+
+test('library restore recovery directions follow teacher settings or offline Tools',async()=>{
+ for(const entry of ['teacher','offline']){const h=harness();h.c.service=async(path,o)=>({revision:1,library:o.body.library});h.run("entryPage='"+entry+"';state.library.authority='restored';let preview={scope:libraryScope(),library:Library.validate(state.library.snapshot),revision:0,current:{revision:0,library:Library.empty()},confirmed:true}");assert.equal(await h.run('saveRestoredLibrary(preview)'),true);assert.match(h.run('libraryRuntime.message'),entry==='teacher'?/Teacher settings → Backups & offline → Export device recovery data/:/Tools → Export device recovery data/);}
+});

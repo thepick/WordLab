@@ -94,6 +94,7 @@ function clearParkedActivity(id) {
 async function renderSharedReady() {
  const review = sharedReview;
  if (!review) return;
+ $('shared-images-offline').hidden=!review.pack.words.some(row=>row.image);
  $('shared-progress-details').open=!storageOK;
  $('shared-save-summary').textContent=studentPreview?'Preview progress is temporary.':storageOK?'Progress saves in this browser.':'Progress cannot be saved in this browser.';
  $('shared-progress-note').textContent=studentPreview ? 'Student preview: progress and audio preferences are not saved.' : storageOK
@@ -183,6 +184,7 @@ async function startSharedReview() {
 
 async function openSharedReview() {
  const args = new URLSearchParams(location.hash.slice(1));
+ $('shared-images-offline').hidden=true;$('shared-images-offline-status').textContent='';
  if (!args.has('pack')) {
   $('local-preview-notice').hidden = true;
   $('shared-study').hidden = true;

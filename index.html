@@ -821,7 +821,7 @@ dialog.tools-dialog h2 { font-size:1.15rem; }
 .tools-dialog :is(.tools-panel,.tool-section) > h2:first-child { margin-top:0; }
 .tools-dialog .stack > button { justify-self:start; }
 .tools-dialog :is(.status,[role=alert]):empty { display:none; }
-.tools-dialog :is(#library-folder-form,#library-move-form,#library-restore-form) > .actions { margin-top:12px; }
+.tools-dialog :is(#library-color-form,#library-folder-form,#library-move-form,#library-restore-form) > .actions { margin-top:12px; }
 .tools-dialog :is(#library-folder-form,#library-move-form,#library-restore-form) > :is(p,textarea,select) { margin-bottom:12px; }
 .tools-dialog [aria-pressed=true] { background:var(--accentbg); color:var(--accent); border-color:var(--accent); }
 #teacher-account .hint, #teacher-keys-form .hint { line-height:1.5; }
@@ -877,7 +877,7 @@ button:disabled { box-shadow:none; }
 
 label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { display:block; margin-top:4px; }
 :is(.tools-dialog,.workspace-vocabulary-body,.terms-import-panel) :is(.hint,.status) { margin:4px 0; }
-#library-folder-dialog { max-width:28rem; }
+#library-folder-dialog, #library-color-dialog { max-width:28rem; }
 #library-move-dialog, #regenerate-dialog, #pack-preview { max-width:34rem; }
 #teacher-operations { border-top:0; }
 #preset-advanced .settings { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -944,7 +944,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  <p class="subhead">Sign in to create, preview, and share practice sets.</p>
  <div id="teacher-signin-slot"></div><p id="teacher-signin-status" class="status" role="status"></p>
 </section>
-<section id="shared-ready" class="screen panel" hidden aria-labelledby="shared-title"><h1 id="shared-title" tabindex="-1"></h1><p id="shared-instruction" class="subhead"></p><p id="shared-save-summary" class="hint">Progress saves in this browser.</p><details id="shared-progress-details"><summary>About saving progress</summary><p id="shared-progress-note" class="hint"></p></details><div class="shared-ready-actions"><button type="button" id="shared-start">Start practice</button><button id="shared-study" type="button" class="secondary" hidden>Study flashcards</button><button id="shared-images-offline" type="button" class="ghost small">Save pictures on this device</button></div><p id="shared-images-offline-status" class="hint" role="status"></p><p id="shared-ready-status" class="status" role="status"></p></section>
+<section id="shared-ready" class="screen panel" hidden aria-labelledby="shared-title"><h1 id="shared-title" tabindex="-1"></h1><p id="shared-instruction" class="subhead"></p><p id="shared-save-summary" class="hint">Progress saves in this browser.</p><details id="shared-progress-details"><summary>About saving progress</summary><p id="shared-progress-note" class="hint"></p></details><div class="shared-ready-actions"><button type="button" id="shared-start">Start practice</button><button id="shared-study" type="button" class="secondary" hidden>Study flashcards</button><button id="shared-images-offline" type="button" class="ghost small" hidden>Save pictures on this device</button></div><p id="shared-images-offline-status" class="hint" role="status"></p><p id="shared-ready-status" class="status" role="status"></p></section>
 <section id="practice-complete-screen" class="screen panel" hidden aria-labelledby="practice-complete-title">
  <p id="practice-complete-list" class="hint"></p><h1 id="practice-complete-title" tabindex="-1">Practice complete</h1>
  <p id="practice-complete-message" class="subhead"></p><button type="button" id="practice-complete-done">Done</button>
@@ -1037,7 +1037,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 3cdfbe6ffda3</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build c5099579bdcc</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -1147,8 +1147,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div class="actions"><button id="teacher-keys-save" type="submit">Save API keys</button><button id="teacher-test-keys" type="button" class="secondary">Test saved keys</button></div>
   </form><p id="teacher-account-status" class="status" role="status"></p>
  </section>
- <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-usage-title">
-  <h2 id="teacher-usage-title">AI usage &amp; credits</h2>
+ <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-title">
   <p class="hint">Estimated WordLab costs in USD for this teacher only. Other apps and other users sharing your provider organization are not tracked. Prior usage is not backfilled. This is not your actual account balance or an automatic reading of your OpenAI grant.</p>
   <div class="actions"><button id="teacher-usage-refresh" type="button" class="secondary">Refresh WordLab usage</button><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">OpenAI Billing</a><a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">OpenAI Usage</a></div>
   <dl><dt>Today (UTC)</dt><dd id="teacher-usage-today"></dd><dt>This month (UTC)</dt><dd id="teacher-usage-month"></dd><dt>Since tracking began (UTC)</dt><dd id="teacher-usage-total"></dd></dl>
@@ -1230,7 +1229,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  <p id="terms-folder" class="hint" hidden></p>
  <div class="settings terms-destination-settings"><label>Import into<select id="terms-target"></select></label><label>New set name<input id="terms-name" type="text" maxlength="80"></label><label>Existing terms<select id="terms-merge"><option value="add">Keep existing wording</option><option value="replace">Replace matching terms</option></select></label></div>
  <label>Choose a set file (JSON, ZIP, CSV, or TSV)<input id="terms-source" type="file" accept=".json,.csv,.tsv,.zip,application/json,text/csv,text/tab-separated-values,application/zip"></label>
- <details><summary>Paste spreadsheet rows instead</summary><label for="terms-paste">Paste terms and definitions, including column headings if available</label><textarea id="terms-paste" rows="5" placeholder="term&#9;definition&#9;image"></textarea><button id="terms-paste-parse" type="button" class="secondary">Preview pasted rows</button></details>
+ <details><summary>Paste spreadsheet rows instead</summary><div class="stack"><div><label for="terms-paste">Paste terms and definitions, including column headings if available</label><textarea id="terms-paste" rows="5" placeholder="term&#9;definition&#9;image"></textarea></div><div class="actions"><button id="terms-paste-parse" type="button" class="secondary">Preview pasted rows</button></div></div></details>
  <details id="terms-mapping" hidden><summary>Check column mapping</summary><label class="checkline"><input id="terms-header" type="checkbox"> First row contains column headings</label><div class="settings">
 <label>Term<select id="terms-column-term"></select></label>
 <label>Definition<select id="terms-column-definition"></select></label>
@@ -4409,7 +4408,7 @@ async function loadTermsFile(file) {
  const signature=new Uint8Array(await file.slice(0,4).arrayBuffer());
  if(/\.zip$/i.test(file.name) || signature[0]===80 && signature[1]===75 && signature[2]===3 && signature[3]===4){
   const data=await readMediaArchive(file);if(!current())return;
-  if(data.pack){if(data.pack.kind!=='spellingcoach-pack')throw Error('Use Tools to restore a full backup.');mountArchivePreview(draft,data);return;}
+  if(data.pack){if(data.pack.kind!=='spellingcoach-pack')throw Error('Use '+(entryPage==='teacher'?'Teacher settings → Backups & offline':'Tools')+' to restore a full backup.');mountArchivePreview(draft,data);return;}
   const terms=[...data.files.keys()].filter(name=>/\.(csv|tsv)$/i.test(name));if(terms.length!==1)throw Error('Include exactly one CSV or TSV terms file in the ZIP.');
   draft.files=[...data.files].filter(([name])=>/\.(jpg|jpeg|png|webp)$/i.test(name)).map(([name,bytes])=>({name,file:new File([bytes],name)}));
   draft.table=TermImports.table(new TextDecoder('utf-8',{fatal:true}).decode(data.files.get(terms[0])),/\.tsv$/i.test(terms[0])?'\t':',');
@@ -4427,11 +4426,11 @@ async function downloadImportExample(zip) {
  }downloadBlob('WordLab example with images.zip',await zipBlob(files));
 }
 async function downloadOfflineImages() {
- const review=typeof sharedReview!=='undefined' && sharedReview;
+ const review=typeof sharedReview!=='undefined' && sharedReview,current=()=>!review || sharedReview===review;
  const list=review ? findPackList(review.pack.id,review.origin) : selectedList(),rows=review ? review.pack.words : list?await loadVocabulary(list):null;
  if(!rows)throw Error('Open or select a set first.');let n=0;const target=$('shared-images-offline-status') && review?$('shared-images-offline-status'):$('images-offline-status');
- for(const row of rows)if(row.image){await imageBlob(row.image,list || {packId:review.pack.id,packVersion:review.pack.version,sharedOrigin:review.origin});target.textContent='Saved '+(++n)+' images...';}
- target.textContent=n+' images saved on this device. Keep the set here, or export a complete ZIP for the offline app.';
+ for(const row of rows)if(row.image){if(!current())return;await imageBlob(row.image,list || {packId:review.pack.id,packVersion:review.pack.version,sharedOrigin:review.origin});if(!current())return;target.textContent='Saved '+(++n)+' images...';}
+ if(current())target.textContent=n+' images saved on this device. Keep the set here, or export a complete ZIP for the offline app.';
 }
 function initMediaUI() {
  const report=async action=>{try{await action();}catch(e){$('terms-import-status').textContent=e.message;status(e.message);}};
@@ -4449,7 +4448,7 @@ function initMediaUI() {
  $('terms-example-zip').onclick=()=>report(()=>downloadImportExample(true));
  $('export-images').onclick=()=>report(exportSetImages);
  $('images-offline').onclick=()=>report(downloadOfflineImages);
- $('shared-images-offline').onclick=()=>downloadOfflineImages().catch(e=>{$('shared-images-offline-status').textContent=e.message;});
+ $('shared-images-offline').onclick=()=>{const review=sharedReview;return downloadOfflineImages().catch(e=>{if(sharedReview===review)$('shared-images-offline-status').textContent=e.message;});};
  $('image-viewer-close').onclick=()=>$('image-viewer').close();$('image-viewer').addEventListener('close',()=>{$('image-viewer-image').removeAttribute('src');releaseMediaURL(imageViewerURL);imageViewerURL=null;imageViewerOrigin?.focus();});
  for(const id of ['images-display','images-tests'])$(id).onchange=()=>report(async()=>{const list=selectedList();if(!list)return;const rows=await loadVocabulary(list);await saveVocabulary(list,rows,{media:{display:$('images-display').value,tests:$('images-tests').checked},packVersion:(list.packVersion || 1)+1});await refreshSetWorkspace();});
  if(typeof initSetTransfers==='function')initSetTransfers();
@@ -6048,7 +6047,7 @@ function saveRestoredLibrary(preview){
    if(!libraryActive(preview.scope) || state.library.authority!=='restored' || !Library.equal(state.library.snapshot,preview.library))throw Error('The restored organization changed. Review it again.');
    const recoveryKey=KEY+'.library.restore-recovery.'+Date.now();localStorage.setItem(recoveryKey,JSON.stringify(preview.current));if(!libraryActive(scope))return false;
    const response=await putLibrarySnapshot(scope,preview.library,preview.revision);if(!response || !libraryActive(scope))return false;
-   adoptLibrary(response);scope.runtime.restorePreview=null;libraryMessage('Restored organization saved. Previous folders are preserved on this device and included in Tools → Export device recovery data.');return true;
+   adoptLibrary(response);scope.runtime.restorePreview=null;libraryMessage('Restored organization saved. Previous folders are preserved on this device and included in '+(entryPage==='teacher'?'Teacher settings → Backups & offline':'Tools')+' → Export device recovery data.');return true;
   }catch(error){if(libraryActive(scope))libraryMessage('Organization was not replaced. '+error.message);return false;}
  });
 }
@@ -10460,6 +10459,7 @@ function clearParkedActivity(id) {
 async function renderSharedReady() {
  const review = sharedReview;
  if (!review) return;
+ $('shared-images-offline').hidden=!review.pack.words.some(row=>row.image);
  $('shared-progress-details').open=!storageOK;
  $('shared-save-summary').textContent=studentPreview?'Preview progress is temporary.':storageOK?'Progress saves in this browser.':'Progress cannot be saved in this browser.';
  $('shared-progress-note').textContent=studentPreview ? 'Student preview: progress and audio preferences are not saved.' : storageOK
@@ -10549,6 +10549,7 @@ async function startSharedReview() {
 
 async function openSharedReview() {
  const args = new URLSearchParams(location.hash.slice(1));
+ $('shared-images-offline').hidden=true;$('shared-images-offline-status').textContent='';
  if (!args.has('pack')) {
   $('local-preview-notice').hidden = true;
   $('shared-study').hidden = true;
@@ -10900,9 +10901,10 @@ function countSelected(){
  $('selection-count').textContent=n+' selected';$('start-session').disabled=!n;
  const group=l?selectedGroup(l.words,selection):-1,total=l?Math.ceil(l.words.length/20):0;
  const button=$('select-next-group');
- button.disabled=!total;
+ button.disabled=!total;button.hidden=total<=1;
+ $('group-status').hidden=total<=1;
  button.textContent=group<0?'Select first 20':group===total-1?'Back to first 20':'Next 20';
- $('group-status').textContent=group<0?(total?'Select groups of up to 20 words for each practice session.':''):'Group '+(group+1)+' of '+total+' · Words '+(group*20+1)+'–'+Math.min((group+1)*20,l.words.length);
+ $('group-status').textContent=total<=1?'':group<0?(total?'Select groups of up to 20 words for each practice session.':''):'Group '+(group+1)+' of '+total+' · Words '+(group*20+1)+'–'+Math.min((group+1)*20,l.words.length);
  updateCoachSetup();
 }
 function loadSettings(){const x=state.settings;$('round-size').value=x.roundSize;$('retype-toggle').checked=x.retypeOnMiss;$('auto-advance').value=x.autoAdvanceMs;$('feedback-delay').value=x.feedbackMs;$('speech-rate').value=x.rate;$('rate-label').textContent=Number(x.rate).toFixed(2);$('allow-variants').checked=x.allowVariants;refreshVoices();$('voice-select').value=x.voiceURI;}

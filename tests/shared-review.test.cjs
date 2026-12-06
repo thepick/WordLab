@@ -137,7 +137,7 @@ test('loading a public assignment retains its explicit practice rules for starti
   entryPage:'student',ONLINE_CONFIG:'https://fixture.test',ai:{root:'https://fixture.test',token:''},
   serviceOrigin:value=>value,show(){},Vocabulary:{validatePack:pack=>pack},
   service:async()=>({pack:h.context.assignment.pack,practice,visibility:'public',audio:[]})});
- h.context.Dictation.canonicalPackId=id=>id;h.run('renderSharedReady=async()=>{}');await h.run('openSharedReview()');
+ h.context.Dictation.canonicalPackId=id=>id;h.run('renderSharedReady=async()=>{}');h.context.$('shared-images-offline').hidden=false;h.context.$('shared-images-offline-status').textContent='Previous set saved';await h.run('openSharedReview()');assert.equal(h.context.$('shared-images-offline').hidden,true);assert.equal(h.context.$('shared-images-offline-status').textContent,'');
  assert.equal(h.run('sharedReview.practice'),practice);assert.equal(h.run('SharedReview.practiceRules(sharedReview.practice).retypeOnMiss'),false);
 });
 

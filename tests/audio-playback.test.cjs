@@ -254,3 +254,7 @@ test('imported flashcard replay stops the old player and supersedes a slow local
  assert.equal(h.clips[0].paused,true);await h.run("playStudyRecordings({word:'demote'})");late.resolve(new Blob(['stale']));await pending;
  assert.equal(h.clips.length,2);assert.equal(h.clips.filter(c=>!c.paused).length,1);
 });
+
+test('picture-saving control follows the current shared set, including pending audio',async()=>{
+ const h=readyHarness();h.run('parkedActivity=async()=>null');await h.run('renderSharedReady()');assert.equal(h.elements.get('shared-images-offline').hidden,true);h.run("sharedReview.pack.words[0].image={id:'fixture'};sharedReview.audioStatus={pending:true}");await h.run('renderSharedReady()');assert.equal(h.elements.get('shared-images-offline').hidden,false);h.run('delete sharedReview.pack.words[0].image');await h.run('renderSharedReady()');assert.equal(h.elements.get('shared-images-offline').hidden,true);
+});

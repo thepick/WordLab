@@ -97,3 +97,7 @@ test('opening Import flushes pending terms without destroying the workspace auto
  assert.equal(vm.runInContext('flushed',context),1);
  assert.equal(vm.runInContext('workspaceEdit===originalEditor',context),true);
 });
+
+test('late picture-save success or failure cannot write into another shared set',async()=>{
+ for(const fails of [false,true]){const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',addEventListener(){}});return nodes.get(id)};let finish;const c=vm.createContext({$:get,sharedReview:{pack:{id:'one',version:1,words:[{image:{id:'fixture'}}]},origin:'https://fixture.test'},findPackList:()=>null});vm.runInContext(fs.readFileSync('src/media.js','utf8'),c);c.imageBlob=()=>new Promise((resolve,reject)=>{finish=()=>fails?reject(Error('Old set error')):resolve({})});vm.runInContext('initMediaUI()',c);const saving=get('shared-images-offline').onclick();c.sharedReview={pack:{id:'two',words:[]}};get('shared-images-offline-status').textContent='New set status';finish();await saving;assert.equal(get('shared-images-offline-status').textContent,'New set status');}
+});

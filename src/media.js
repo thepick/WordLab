@@ -319,7 +319,7 @@ async function loadTermsFile(file) {
  const signature=new Uint8Array(await file.slice(0,4).arrayBuffer());
  if(/\.zip$/i.test(file.name) || signature[0]===80 && signature[1]===75 && signature[2]===3 && signature[3]===4){
   const data=await readMediaArchive(file);if(!current())return;
-  if(data.pack){if(data.pack.kind!=='spellingcoach-pack')throw Error('Use Tools to restore a full backup.');mountArchivePreview(draft,data);return;}
+  if(data.pack){if(data.pack.kind!=='spellingcoach-pack')throw Error('Use '+(entryPage==='teacher'?'Teacher settings → Backups & offline':'Tools')+' to restore a full backup.');mountArchivePreview(draft,data);return;}
   const terms=[...data.files.keys()].filter(name=>/\.(csv|tsv)$/i.test(name));if(terms.length!==1)throw Error('Include exactly one CSV or TSV terms file in the ZIP.');
   draft.files=[...data.files].filter(([name])=>/\.(jpg|jpeg|png|webp)$/i.test(name)).map(([name,bytes])=>({name,file:new File([bytes],name)}));
   draft.table=TermImports.table(new TextDecoder('utf-8',{fatal:true}).decode(data.files.get(terms[0])),/\.tsv$/i.test(terms[0])?'\t':',');
@@ -337,11 +337,11 @@ async function downloadImportExample(zip) {
  }downloadBlob('WordLab example with images.zip',await zipBlob(files));
 }
 async function downloadOfflineImages() {
- const review=typeof sharedReview!=='undefined' && sharedReview;
+ const review=typeof sharedReview!=='undefined' && sharedReview,current=()=>!review || sharedReview===review;
  const list=review ? findPackList(review.pack.id,review.origin) : selectedList(),rows=review ? review.pack.words : list?await loadVocabulary(list):null;
  if(!rows)throw Error('Open or select a set first.');let n=0;const target=$('shared-images-offline-status') && review?$('shared-images-offline-status'):$('images-offline-status');
- for(const row of rows)if(row.image){await imageBlob(row.image,list || {packId:review.pack.id,packVersion:review.pack.version,sharedOrigin:review.origin});target.textContent='Saved '+(++n)+' images...';}
- target.textContent=n+' images saved on this device. Keep the set here, or export a complete ZIP for the offline app.';
+ for(const row of rows)if(row.image){if(!current())return;await imageBlob(row.image,list || {packId:review.pack.id,packVersion:review.pack.version,sharedOrigin:review.origin});if(!current())return;target.textContent='Saved '+(++n)+' images...';}
+ if(current())target.textContent=n+' images saved on this device. Keep the set here, or export a complete ZIP for the offline app.';
 }
 function initMediaUI() {
  const report=async action=>{try{await action();}catch(e){$('terms-import-status').textContent=e.message;status(e.message);}};
@@ -359,7 +359,7 @@ function initMediaUI() {
  $('terms-example-zip').onclick=()=>report(()=>downloadImportExample(true));
  $('export-images').onclick=()=>report(exportSetImages);
  $('images-offline').onclick=()=>report(downloadOfflineImages);
- $('shared-images-offline').onclick=()=>downloadOfflineImages().catch(e=>{$('shared-images-offline-status').textContent=e.message;});
+ $('shared-images-offline').onclick=()=>{const review=sharedReview;return downloadOfflineImages().catch(e=>{if(sharedReview===review)$('shared-images-offline-status').textContent=e.message;});};
  $('image-viewer-close').onclick=()=>$('image-viewer').close();$('image-viewer').addEventListener('close',()=>{$('image-viewer-image').removeAttribute('src');releaseMediaURL(imageViewerURL);imageViewerURL=null;imageViewerOrigin?.focus();});
  for(const id of ['images-display','images-tests'])$(id).onchange=()=>report(async()=>{const list=selectedList();if(!list)return;const rows=await loadVocabulary(list);await saveVocabulary(list,rows,{media:{display:$('images-display').value,tests:$('images-tests').checked},packVersion:(list.packVersion || 1)+1});await refreshSetWorkspace();});
  if(typeof initSetTransfers==='function')initSetTransfers();

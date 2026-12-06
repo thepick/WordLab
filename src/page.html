@@ -48,7 +48,7 @@ const themePreference = (() => {
  <p class="subhead">Sign in to create, preview, and share practice sets.</p>
  <div id="teacher-signin-slot"></div><p id="teacher-signin-status" class="status" role="status"></p>
 </section>
-<section id="shared-ready" class="screen panel" hidden aria-labelledby="shared-title"><h1 id="shared-title" tabindex="-1"></h1><p id="shared-instruction" class="subhead"></p><p id="shared-save-summary" class="hint">Progress saves in this browser.</p><details id="shared-progress-details"><summary>About saving progress</summary><p id="shared-progress-note" class="hint"></p></details><div class="shared-ready-actions"><button type="button" id="shared-start">Start practice</button><button id="shared-study" type="button" class="secondary" hidden>Study flashcards</button><button id="shared-images-offline" type="button" class="ghost small">Save pictures on this device</button></div><p id="shared-images-offline-status" class="hint" role="status"></p><p id="shared-ready-status" class="status" role="status"></p></section>
+<section id="shared-ready" class="screen panel" hidden aria-labelledby="shared-title"><h1 id="shared-title" tabindex="-1"></h1><p id="shared-instruction" class="subhead"></p><p id="shared-save-summary" class="hint">Progress saves in this browser.</p><details id="shared-progress-details"><summary>About saving progress</summary><p id="shared-progress-note" class="hint"></p></details><div class="shared-ready-actions"><button type="button" id="shared-start">Start practice</button><button id="shared-study" type="button" class="secondary" hidden>Study flashcards</button><button id="shared-images-offline" type="button" class="ghost small" hidden>Save pictures on this device</button></div><p id="shared-images-offline-status" class="hint" role="status"></p><p id="shared-ready-status" class="status" role="status"></p></section>
 <section id="practice-complete-screen" class="screen panel" hidden aria-labelledby="practice-complete-title">
  <p id="practice-complete-list" class="hint"></p><h1 id="practice-complete-title" tabindex="-1">Practice complete</h1>
  <p id="practice-complete-message" class="subhead"></p><button type="button" id="practice-complete-done">Done</button>
@@ -251,8 +251,7 @@ const themePreference = (() => {
    <div class="actions"><button id="teacher-keys-save" type="submit">Save API keys</button><button id="teacher-test-keys" type="button" class="secondary">Test saved keys</button></div>
   </form><p id="teacher-account-status" class="status" role="status"></p>
  </section>
- <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-usage-title">
-  <h2 id="teacher-usage-title">AI usage &amp; credits</h2>
+ <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-title">
   <p class="hint">Estimated WordLab costs in USD for this teacher only. Other apps and other users sharing your provider organization are not tracked. Prior usage is not backfilled. This is not your actual account balance or an automatic reading of your OpenAI grant.</p>
   <div class="actions"><button id="teacher-usage-refresh" type="button" class="secondary">Refresh WordLab usage</button><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">OpenAI Billing</a><a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">OpenAI Usage</a></div>
   <dl><dt>Today (UTC)</dt><dd id="teacher-usage-today"></dd><dt>This month (UTC)</dt><dd id="teacher-usage-month"></dd><dt>Since tracking began (UTC)</dt><dd id="teacher-usage-total"></dd></dl>
@@ -334,7 +333,7 @@ const themePreference = (() => {
  <p id="terms-folder" class="hint" hidden></p>
  <div class="settings terms-destination-settings"><label>Import into<select id="terms-target"></select></label><label>New set name<input id="terms-name" type="text" maxlength="80"></label><label>Existing terms<select id="terms-merge"><option value="add">Keep existing wording</option><option value="replace">Replace matching terms</option></select></label></div>
  <label>Choose a set file (JSON, ZIP, CSV, or TSV)<input id="terms-source" type="file" accept=".json,.csv,.tsv,.zip,application/json,text/csv,text/tab-separated-values,application/zip"></label>
- <details><summary>Paste spreadsheet rows instead</summary><label for="terms-paste">Paste terms and definitions, including column headings if available</label><textarea id="terms-paste" rows="5" placeholder="term&#9;definition&#9;image"></textarea><button id="terms-paste-parse" type="button" class="secondary">Preview pasted rows</button></details>
+ <details><summary>Paste spreadsheet rows instead</summary><div class="stack"><div><label for="terms-paste">Paste terms and definitions, including column headings if available</label><textarea id="terms-paste" rows="5" placeholder="term&#9;definition&#9;image"></textarea></div><div class="actions"><button id="terms-paste-parse" type="button" class="secondary">Preview pasted rows</button></div></div></details>
  <details id="terms-mapping" hidden><summary>Check column mapping</summary><label class="checkline"><input id="terms-header" type="checkbox"> First row contains column headings</label><div class="settings">
 <label>Term<select id="terms-column-term"></select></label>
 <label>Definition<select id="terms-column-definition"></select></label>

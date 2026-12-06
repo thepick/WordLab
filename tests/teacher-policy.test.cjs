@@ -218,7 +218,7 @@ test('an obsolete lookup response cannot hydrate policies after the publishing g
 });
 
 
-test('current links use one Copy action, while private edits retain the published link and preview the draft',async()=>{
+test('private edits retain separate published and draft previews without publishing',async()=>{
  const h=harness();h.run("let posts=0,copies=0;copy=async()=>{copies++;return true};service=async()=>({visibility:'public',pack:outputPack(list,records),practice:{mode:'spelling',allowHints:true,retypeOnMiss:true,allowVariants:false},audioStatus:{ready:1,total:1}})");
  await h.run("showTeacherTools('share')");
  assert.equal(h.nodes.get('ai-publish').textContent,'Copy student link');
@@ -229,7 +229,11 @@ test('current links use one Copy action, while private edits retain the publishe
  assert.equal(h.nodes.get('ai-link-actions').hidden,false);
  assert.equal(h.nodes.get('workspace-unshared').hidden,false);
  assert.match(h.nodes.get('ai-student-link').value,/#pack=pack/);
+ const opened=[];h.context.window.open=url=>opened.push(url);
  h.nodes.get('ai-preview').onclick();
+ const published=new URL(h.nodes.get('ai-student-link').value);published.searchParams.set('preview','1');assert.equal(opened[0],published.href);
+ assert.equal(h.stored.has('wordlab.local-preview'),false);
+ h.nodes.get('workspace-preview-draft').onclick();
  assert.equal(JSON.parse(h.stored.get('wordlab.local-preview')).pack.name,'Private revision');
 });
 

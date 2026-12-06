@@ -6,7 +6,8 @@ const page=fs.readFileSync('src/page.html','utf8');
 test('Terms and Audio precede Share and Copy sits beside the generated student link',()=>{
  assert(page.indexOf('id="workspace-words-editor"')<page.indexOf('id="workspace-audio-list"'));
  assert(page.indexOf('id="workspace-audio-list"')<page.indexOf('id="workspace-share-slot"'));
- assert.match(page,/<div class="student-link-row"><input id="ai-student-link"[^>]*><button[^>]*id="ai-share"[^>]*>Copy<\/button><\/div>/);
+ assert.match(page,/<div class="student-link-buttons">[\s\S]*?id="ai-share"[\s\S]*?Copy link[\s\S]*?id="ai-qr"[\s\S]*?QR code[\s\S]*?<\/div>/);
+ assert(page.includes('Current student link'));assert(page.includes('Updating keeps the same link.'));
  assert(!page.includes('More drafting options for this set'));
  assert(!page.includes('Vocabulary reuse'));assert(!page.includes('id="ai-publish-cache"'));
  const teacher=fs.readFileSync('src/teacher.js','utf8');

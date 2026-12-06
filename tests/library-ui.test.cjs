@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-function harness(){const nodes=new Map();const node=()=>({children:[],hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},toggle(){}},append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},setAttribute(){},focus(){},add(){},showModal(){this.open=true;},close(){this.open=false;}});const c=vm.createContext({Library:require('../src/library.js'),Dictation:require('../src/dictation.js'),console,entryPage:'offline',sharedReview:null,ai:{role:'offline',token:'',root:''},state:{lists:[{id:'a',name:'Lesson 1'},{id:'b',name:'Lesson 1'}]},listId:'',document:{createElement:node},$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},save:()=>true,status(){},renderSetup(){},leaveTeacherSetWorkspace:async()=>true});vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);vm.runInContext("state.library=emptyLibraryState();state.library.snapshot={v:1,folders:[{id:'f_class',parentId:null,name:'IP5/9 English'},{id:'f_unit',parentId:'f_class',name:'Unit 4'}],placements:{a:'f_unit'}}",c);return{c,nodes,run:x=>vm.runInContext(x,c)};}
+function harness(){const nodes=new Map();const node=tag=>({tagName:tag,attributes:{},children:[],hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},toggle(){}},append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;this.textContent='';},setAttribute(name,value){this.attributes[name]=value;},addEventListener(){},focus(){},add(){},showModal(){this.open=true;},close(){this.open=false;}});const c=vm.createContext({Library:require('../src/library.js'),Dictation:require('../src/dictation.js'),console,entryPage:'offline',sharedReview:null,ai:{role:'offline',token:'',root:''},state:{lists:[{id:'a',name:'Lesson 1'},{id:'b',name:'Lesson 1'}]},listId:'',document:{createElement:node},$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},save:()=>true,status(){},renderSetup(){},leaveTeacherSetWorkspace:async()=>true});vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);vm.runInContext("state.library=emptyLibraryState();state.library.snapshot={v:1,folders:[{id:'f_class',parentId:null,name:'IP5/9 English'},{id:'f_unit',parentId:'f_class',name:'Unit 4'}],placements:{a:'f_unit'}}",c);return{c,nodes,run:x=>vm.runInContext(x,c)};}
 test('folder projection, virtual views, duplicate lesson paths and search retain destination',()=>{const h=harness();assert.equal(h.run('typeof libraryViewRows'),'function');h.run("libraryRuntime.folderId='f_unit'");assert.equal(h.run('libraryViewRows().lists.length'),1);h.run("libraryRuntime.query='Lesson'");assert.equal(h.run('libraryViewRows().lists.length'),2);assert.equal(h.run('libraryDestination()'),'f_unit');assert.equal(h.run("libraryLabel(state.lists[0])"),'IP5/9 English › Unit 4 › Lesson 1');h.run("libraryRuntime.view='unfiled';libraryRuntime.query=''");assert.equal(h.run('libraryViewRows().lists[0].id'),'b');});
 test('empty folder rendering does not choose an unrelated set; bulk selection is independent',()=>{const h=harness();assert.equal(h.run('typeof libraryViewRows'),'function');h.run("libraryRuntime.folderId='f_class';renderLibrary()");assert.equal(h.run('listId'),'');h.run("libraryRuntime.checkedLocalIds.add('a');renderLibrary()");assert.equal(h.run('state.settings'),undefined);assert.equal(h.nodes.get('library-browser').hidden,false);});
 test('blocked workspace exit preserves selected set',async()=>{const h=harness();h.run("listId='a';leaveTeacherSetWorkspace=async()=>false");assert.equal(await h.run("selectLibrarySet('b')"),false);assert.equal(h.run('listId'),'a');});
@@ -14,3 +14,51 @@ test('opening a library set enters preparation only after the existing exit guar
 });
 test('unfiled prototype-named pack IDs render as root sets',()=>{const h=harness();h.run("state.lists=[{id:'local-constructor',packId:'constructor',name:'Constructor set'},{id:'local-string',packId:'toString',name:'String set'}];state.library.snapshot=Library.empty();");assert.equal(h.run('libraryLabel(state.lists[0])'),'Constructor set');assert.equal(h.run('libraryViewRows().lists.length'),2);h.run('renderLibrary()');});
 test('reset clears visible account search and private library DOM',()=>{const h=harness();h.run("$('library-search').value='private learner';$('library-items').textContent='Private folder';resetLibraryRuntime()");assert.equal(h.nodes.get('library-search').value,'');assert.equal(h.nodes.get('library-items').textContent,'');});
+
+function teacher(h){h.run("entryPage='teacher';ai.role='teacher';ai.token='fixture';libraryRuntime.ready=true;state.library.authority='server';window={addEventListener(){}};showTeacherTools=async()=>{};initLibraryUI()");}
+function descendants(node){return [node,...node.children.flatMap(descendants)];}
+test('teacher tree keeps nested membership and search ancestor context without changing expansion',()=>{
+ const h=harness();teacher(h);
+ assert.equal(h.run('libraryTreeRows().folders[0].children.folders[0].folder.id'),'f_unit');
+ assert.equal(h.run('libraryTreeRows().folders[0].expanded'),false);
+ h.run("libraryRuntime.query='Lesson';libraryRuntime.expandedFolderIds.add('f_unit')");
+ assert.equal(h.run('libraryTreeRows().folders[0].expanded'),true);
+ assert.equal(h.run('libraryTreeRows().folders[0].children.folders[0].children.lists[0].id'),'a');
+ h.run("libraryRuntime.query='Unit 4'");assert.equal(h.run('libraryTreeRows().folders[0].children.folders[0].folder.id'),'f_unit');assert.equal(h.run('libraryTreeRows().lists.length'),0);
+ h.run("libraryRuntime.query='missing'");assert.equal(h.run('libraryTreeRows().folders.length'),0);
+ h.run("libraryRuntime.query='' ");assert.equal(h.run('libraryTreeRows().folders[0].expanded'),false);
+ assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_unit')"),true);
+});
+test('teacher folder toggle changes destination and selection controls are opt in',()=>{
+ const h=harness();teacher(h);h.run('renderLibrary()');
+ let rows=descendants(h.nodes.get('library-items'));
+ assert.equal(rows.filter(n=>n.type==='checkbox').length,0);
+ const folder=rows.find(n=>n.className==='library-folder-toggle');folder.onclick();
+ assert.equal(h.run('libraryDestination()'),'f_class');assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_class')"),true);
+ h.nodes.get('library-select-sets').onclick();
+ assert.equal(h.nodes.get('library-select-sets').attributes['aria-pressed'],'true');
+ assert.equal(descendants(h.nodes.get('library-items')).filter(n=>n.type==='checkbox').length,1);
+ h.run("libraryRuntime.checkedLocalIds.add('b')");h.nodes.get('library-select-sets').onclick();
+ assert.equal(h.run('libraryRuntime.checkedLocalIds.size'),0);
+ h.run("navigateLibrary('f_unit')");assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_unit')"),true);
+ h.run('resetLibraryRuntime()');assert.equal(h.run('libraryRuntime.selecting'),false);assert.equal(h.run('libraryRuntime.expandedFolderIds.size'),0);
+});
+test('teacher management views retain all-set and unfiled browsing with quiet selection controls',()=>{
+ const h=harness();teacher(h);h.run("navigateLibrary(null,'all')");
+ assert.equal(h.run('libraryTreeRows().lists.length'),2);assert.equal(h.run('libraryTreeRows().folders.length'),0);
+ assert.equal(descendants(h.nodes.get('library-items')).filter(n=>n.type==='checkbox').length,0);
+ h.run("navigateLibrary(null,'unfiled')");assert.equal(h.run('libraryTreeRows().lists[0].id'),'b');assert.equal(h.run('libraryTreeRows().folders.length'),0);
+});
+test('All sets distinguishes duplicate names with their folder paths',()=>{
+ const h=harness();teacher(h);h.run("navigateLibrary(null,'all')");
+ const paths=descendants(h.nodes.get('library-items')).filter(node=>node.className==='hint library-path').map(node=>node.textContent);
+ assert.deepEqual(paths,['IP5/9 English › Unit 4 › Lesson 1','Lesson 1']);
+ h.run("navigateLibrary()");assert.equal(descendants(h.nodes.get('library-items')).filter(node=>node.className==='hint library-path').length,0);
+});
+test('tree set opening expands ancestors only after a successful owner scoped exit',async()=>{
+ const h=harness();teacher(h);h.run("libraryRuntime.expandedFolderIds.add('f_class');libraryRuntime.expandedFolderIds.add('f_unit');renderLibrary();leaveTeacherSetWorkspace=async()=>false");
+ let button=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost' && n.children.some(child=>child.textContent==='Lesson 1'));
+ h.run('libraryRuntime.expandedFolderIds.clear()');await button.onclick();assert.equal(h.run('libraryRuntime.expandedFolderIds.size'),0);assert.equal(h.run('listId'),'');
+ h.run('leaveTeacherSetWorkspace=async()=>true');await button.onclick();assert.equal(h.run('listId'),'a');assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_unit')"),true);
+ h.run("leaveTeacherSetWorkspace=async()=>{resetLibraryRuntime();ai.token='other';return true}");await button.onclick();assert.equal(h.run('libraryRuntime.expandedFolderIds.size'),0);
+});

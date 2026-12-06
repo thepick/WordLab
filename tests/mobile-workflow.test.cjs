@@ -197,7 +197,7 @@ test('missing spelling sentence links open the direct audio editor rather than v
  const link=group.children.find(node=>node.tag==='a');
  assert.equal(link.href,'#workspace-audio-word-0');await link.onclick();
  const editor=h.get('workspace-audio-list').children[0].children[1];
- assert.equal(editor.open,true);assert.equal(h.context.document.activeElement,editor.querySelector('textarea'));
+ assert.equal(editor.open,true);assert.equal(h.context.document.activeElement,editor.querySelector('.audio-sentence-input'));
  assert.equal(h.get('workspace-audio').hidden,false);assert.equal(h.get('workspace-audio-list').children[0].hidden,false);
 });
 
@@ -224,13 +224,13 @@ test('spelling pronunciation edits survive audio polling and can be discarded',(
  sentence.value='A changed spelling sentence.';sentence.oninput();
  h.list.audioStatus.recordings[0].status='pending';h.run('renderWorkspaceAudio()');
  assert.equal(host.children[0],card);assert.equal(sentence.value,'A changed spelling sentence.');
- form.children.find(item=>item.textContent==='Discard changes').onclick();
+ form.querySelector('.audio-cancel').onclick();
  assert.notEqual(host.children[0],card);
  assert.equal(host.children[0].children[0].children[2].disabled,true);
 });
 
 test('polling keeps the audio editor focused before its first keystroke',()=>{
- const h=cards(),host=h.get('workspace-audio-list'),card=host.children[0],input=card.querySelector('textarea');
+ const h=cards(),host=h.get('workspace-audio-list'),card=host.children[0],input=card.querySelector('.audio-sentence-input');
  input.focus();h.list.audioStatus.recordings[0].status='pending';h.run('renderWorkspaceAudio()');
  assert.equal(host.children[0],card);assert.equal(h.context.document.activeElement,input);
 });
@@ -245,10 +245,20 @@ test('audio sentence previews and search preserve the same editable row',()=>{
  assert.equal(h.get('workspace-audio-empty').hidden,true);
 });
 
+test('Cancel discards audio edits and closes the compact editor',()=>{
+ const h=cards(),card=h.get('workspace-audio-list').children[0];
+ card.children[0].children[3].onclick();
+ const input=card.children[1].querySelector('.audio-sentence-input');
+ assert.equal(input.tagName,'INPUT');input.value='Unsaved audio sentence.';input.oninput();
+ card.children[1].querySelector('.audio-cancel').onclick();
+ assert.equal(h.run('spellingDrafts.size'),0);
+ assert.equal(h.get('workspace-audio-list').children[0].children[1].open,false);
+});
+
 test('the direct audio control closes its editor and canceling discard keeps unfinished text',()=>{
  const h=cards(),card=h.get('workspace-audio-list').children[0],button=card.children[0].children[3],editor=card.children[1];
  button.onclick();assert.equal(editor.open,true);button.onclick();assert.equal(editor.open,false);
- button.onclick();const input=editor.querySelector('textarea');input.value='Unfinished correction';input.oninput();
+ button.onclick();const input=editor.querySelector('.audio-sentence-input');input.value='Unfinished correction';input.oninput();
  h.context.confirm=()=>false;button.onclick();assert.equal(editor.open,true);assert.equal(input.value,'Unfinished correction');
  h.context.confirm=()=>true;button.onclick();assert.equal(h.run('spellingDrafts.size'),0);
  assert.equal(h.get('workspace-audio-list').children[0].children[1].open,false);
@@ -261,7 +271,14 @@ test('discard resets its form even while another row has unsaved spelling change
  const forms=host.children.map(card=>card.children[1].children[1]);
  const first=forms[0].children[0].children[0],second=forms[1].children[0].children[0];
  const original=first.value;first.value='Unsaved first sentence.';first.oninput();second.value='Unsaved second sentence.';second.oninput();
- forms[0].children.find(item=>item.textContent==='Discard changes').onclick();
+ forms[0].querySelector('.audio-cancel').onclick();
  assert.equal(first.value,original);assert.equal(second.value,'Unsaved second sentence.');
  assert.equal(h.run('spellingDrafts.size'),1);
+});
+
+test('Enter in compact audio fields does not implicitly rebuild paid recordings',()=>{
+ const h=cards();h.run('renderWorkspaceAudio()');const editor=h.get('workspace-audio-list').children[0].children[1];
+ const form=editor.children[1];let prevented=0;
+ for(const label of form.children.slice(0,2))label.children[0].onkeydown({key:'Enter',preventDefault(){prevented++;}});
+ assert.equal(prevented,2);assert.equal(h.run('spellingDrafts.size'),0);
 });

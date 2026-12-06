@@ -1,4 +1,5 @@
 import { ApiError } from './validation.mjs';
+import { creditExhaustion } from './provider.mjs';
 
 const MAX_WAV_BYTES = 2 * 1024 * 1024;
 const unavailable = () => new ApiError(502, 'dictation_unavailable', 'WordLab could not create a recording.');
@@ -7,12 +8,15 @@ export const AUDIO_MODEL = 'gpt-realtime-2.1-mini';
 export const AUDIO_VOICE = 'marin';
 const uncertain = () => new ApiError(502,'dictation_uncertain','The recording could not be confirmed. Retry manually to create a new recording.');
 function providerFailure(status, code, dispatched = false) {
-  if (status === 401 || status === 403 || ['invalid_api_key','authentication_error','permission_denied'].includes(code)) return new ApiError(401,'provider_auth','The audio provider rejected this key. Replace or reconnect the key.');
-  if (['credit_balance_exhausted','insufficient_quota','billing_hard_limit_reached','billing_not_active'].includes(code)) return new ApiError(400,'provider_request','The audio provider rejected the request or account. Check the key, account balance, and input.');
-  if (dispatched) return uncertain();
-  if (code === 'rate_limit_exceeded') return new ApiError(429,'dictation_rate_limit','Marin audio is busy. Try again later.');
-  if (status >= 400 && status < 500) return new ApiError(status,'provider_request','The audio provider rejected the request or account. Check the key, account balance, and input.');
-  return unavailable();
+  let error;
+  if (status === 401 || status === 403 || ['invalid_api_key','authentication_error','permission_denied'].includes(code)) error=new ApiError(401,'provider_auth','The audio provider rejected this key. Replace or reconnect the key.');
+  else if (creditExhaustion({code}) && [0,400,402,429].includes(status)) error=dispatched?uncertain():new ApiError(503,'provider_credits','Direct OpenAI credits are exhausted. Add credits or connect an OpenRouter backup key.');
+  else if(dispatched)error=uncertain();
+  else if(code==='rate_limit_exceeded')error=new ApiError(429,'dictation_rate_limit','Marin audio is busy. Try again later.');
+  else if(status>=400 && status<500)error=new ApiError(status,'provider_request','The audio provider rejected the request or account. Check the key, account balance, and input.');
+  else error=unavailable();
+  error.rejected=!dispatched && (status>=400 && status<500 || ['provider_credits','provider_auth','dictation_rate_limit'].includes(error.code));
+  return error;
 }
 
 export function finishStreamedWav(bytes) {
@@ -55,7 +59,7 @@ export function hasSpeechSignal(bytes) {
   return false;
 }
 
-export async function synthesizeDictation(key, sentence, fetchRequest = fetch) {
+export async function synthesizeDictation(key, sentence, fetchRequest = fetch, onUsage = () => {}) {
   if (typeof sentence !== 'string' || !sentence.length || sentence.length > 600) throw new ApiError(400,'invalid_input','Audio text must contain 1-600 characters.');
   let socket, dispatched=false, settled=false, size=0, phase='created', eventBytes=0;
   const chunks=[];
@@ -100,6 +104,7 @@ export async function synthesizeDictation(key, sentence, fetchRequest = fetch) {
           if(size>MAX_WAV_BYTES-44)throw Error('Audio too large');
           chunks.push(Uint8Array.from(binary,c=>c.charCodeAt(0)));
         } else if(data.type==='response.done') {
+          if(phase==='audio')onUsage(data.response?.usage);
           if(phase!=='audio' || data.response?.status!=='completed' || size<2 || size%2)throw Error('Incomplete audio');
           const bytes=pcmWav(chunks,size);
           if(!hasSpeechSignal(bytes))throw Error('Silent audio');
@@ -134,7 +139,7 @@ export async function synthesizeDictation(key, sentence, fetchRequest = fetch) {
   });
 }
 
-function pcmWav(chunks,size) {
+export function pcmWav(chunks,size) {
   const bytes = new Uint8Array(44+size), view = new DataView(bytes.buffer);
   for (const [at,text] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']]) bytes.set(new TextEncoder().encode(text),at);
   view.setUint32(4,36+size,true); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);

@@ -246,7 +246,7 @@ test('word-list OpenAI failures are bounded, classified and never automatically 
   [()=>new Response('x'.repeat(512*1024+1)),'extraction_output'],
   [()=>new Response('x'.repeat(16384+1),{status:429}),'extraction_provider']
  ]) {
-  const f=fixture();let calls=0;f.service.connectionFetcher=async()=>{calls++;return make();};
+  const f=fixture({OPENROUTER_API_KEY:undefined});let calls=0;f.service.connectionFetcher=async()=>{calls++;return make();};
   const result=await f.call('POST','/teacher/wordlist',{consent:true,text:'cat'});
   assert.equal(result.data.error.code,expected);assert.equal(calls,1);assert.equal(f.service.wordListInFlight.size,0);
   assert(!JSON.stringify(result.data).includes('private-provider-detail'));
@@ -394,7 +394,7 @@ function fixture(vars = {}, fetcher = async ({ words }) => ({ records: words.map
       assert(alarm >= clock);
       clock = alarm;
       alarm = undefined;
-      await new VocabularyService(storage, env, {now: () => clock, fetcher, speechFetcher}).processAudioQueue();
+      await new VocabularyService(storage, env, {now: () => clock, fetcher, speechFetcher,routerSpeechFetcher:service.routerSpeechFetcher}).processAudioQueue();
     } };
 }
 
@@ -1611,4 +1611,93 @@ test('operator published generation accepts validated spelling prompts longer th
  const published=await f.call('POST','/admin/publish',{pack,visibility:'public',mode:'spelling'});
  assert.equal(published.status,200);await f.runAudioAlarm();assert.equal(received,expected);
  assert.equal((await f.call('GET','/packs/'+pack.id+'/audio/1/0-s',undefined,'')).status,200);
+});
+
+const usageFixture={input_tokens:20,input_tokens_details:{cached_tokens:0,cache_write_tokens:0},output_tokens:10,total_tokens:30};
+test('usage routes isolate teachers, settings, routing and no-request direct reset',async()=>{
+ const f=fixture(encryptionEnv),one=await invited(f),two=await invited(f,'usage-two');
+ assert.equal((await f.call('GET','/teacher/usage',undefined,'')).status,401);
+ const student=await f.createClass('usage-student');assert.equal((await f.call('GET','/teacher/usage',undefined,student)).status,403);
+ const saved=await f.call('PUT','/teacher/usage',{manualBalanceUsd:2,fallbackEnabled:false,expiresOn:'2027-01-01'},one.token);
+ assert.equal(saved.status,200);assert.equal(saved.data.settings.manualBalanceUsd,2);
+ assert.equal((await f.call('GET','/teacher/usage',undefined,two.token)).data.settings.manualBalanceUsd,null);
+ assert.equal((await f.call('PUT','/teacher/usage',{owner:two.teacher.id},one.token)).status,400);
+ assert.equal((await f.call('GET','/teacher/usage/'+two.teacher.id,undefined,one.token)).status,404);
+ let calls=0;f.service.connectionFetcher=async()=>{calls++;throw Error('no probe');};
+ const reset=await f.call('POST','/teacher/usage/direct',undefined,one.token);assert.equal(reset.status,200);assert.equal(calls,0);
+});
+test('credit fallback uses Router Responses once, persists across restart, and resets only direct key or explicit action',async()=>{
+ const f=fixture(encryptionEnv),seen=[];
+ f.service.connectionFetcher=async(url,init)=>{
+  const body=JSON.parse(init.body);seen.push([url,init.headers.Authorization,body]);
+  if(seen.length===1)return Response.json({error:{code:'credit_balance_exhausted'}},{status:429});
+  return Response.json({model:body.model,status:'completed',usage:{...usageFixture,cost:0.000007},output:[{type:'message',status:'completed',content:[{type:'output_text',text:'{"words":[{"word":"cat","uncertain":false}],"tooMany":false}'}]}]});
+ };
+ const input={consent:true,text:'cat'};assert.equal((await f.call('POST','/teacher/wordlist',input)).status,200);
+ assert.deepEqual(seen.map(v=>v[0]),['https://api.openai.com/v1/responses','https://openrouter.ai/api/v1/responses']);
+ assert.equal(seen[1][1],'Bearer fake-router');assert.equal(seen[1][2].model,'openai/gpt-6-luna');assert.equal(seen[1][2].text.format.strict,true);
+ let detail=(await f.call('GET','/teacher/usage')).data;assert.equal(detail.routing.activeProvider,'openrouter');assert.equal(detail.periods.total.requests,2);assert.equal(detail.periods.total.unknownRequests,0);
+ const restarted=new VocabularyService(f.service.storage,f.env,{now:f.service.now});
+ const identity=await restarted.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});assert.equal(restarted.aiRouteState(identity).directExhausted,true);
+ assert.equal((await f.call('POST','/teacher/wordlist',input)).status,200);assert.equal(seen.at(-1)[0],'https://openrouter.ai/api/v1/responses');
+ await f.call('PUT','/teacher/keys',{openrouter:'new-backup-router-key'});assert.equal((await f.call('GET','/teacher/usage')).data.routing.directExhausted,true);
+ await f.call('PUT','/teacher/usage',{fallbackEnabled:false});assert.equal((await f.call('GET','/teacher/usage')).data.routing.reason,'backup_disabled');
+ const count=seen.length;assert.equal((await f.call('POST','/teacher/wordlist',input)).status,503);assert.equal(seen.length,count);
+ await f.call('PUT','/teacher/usage',{fallbackEnabled:true});
+ f.service.save('audioBlocked:openai:gpt-realtime-2.1-mini:marin:operator',{revision:0,code:'provider_credits',message:'Direct credits exhausted'});
+ await f.call('POST','/teacher/usage/direct');assert.equal((await f.call('GET','/teacher/usage')).data.routing.activeProvider,'openai');assert.equal(seen.length,count);
+ assert.equal(f.service.saved('audioBlocked:openai:gpt-realtime-2.1-mini:marin:operator'),null);
+ f.service.markOpenAIExhausted(await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true}));
+ await f.call('PUT','/teacher/keys',{openai:'replacement-direct-openai-key'});assert.equal((await f.call('GET','/teacher/usage')).data.routing.directExhausted,false);
+});
+test('fallback never borrows owner Router credentials and only known credit rejections switch',async()=>{
+ const f=fixture(encryptionEnv),one=await invited(f);await f.call('PUT','/teacher/keys',{openai:'teacher-direct-openai-key'},one.token);
+ let calls=0;f.service.connectionFetcher=async()=>{calls++;return Response.json({error:{code:'insufficient_quota'}},{status:429});};
+ const result=await f.call('POST','/teacher/wordlist',{consent:true,text:'cat'},one.token);assert.equal(result.status,503);assert.equal(calls,1);
+ const state=(await f.call('GET','/teacher/usage',undefined,one.token)).data.routing;assert.equal(state.reason,'backup_key_required');
+ assert.equal((await f.call('GET','/teacher/usage')).data.periods.total.requests,0);
+ for(const [status,error] of [[429,{code:'rate_limit_exceeded'}],[401,{code:'invalid_api_key'}],[429,{code:'project_spend_limit_exceeded',type:'insufficient_quota'}],[500,{code:'credit_balance_exhausted'}]]) {
+  const g=fixture();let requests=0;g.service.connectionFetcher=async()=>{requests++;return Response.json({error},{status});};
+  await g.call('POST','/teacher/wordlist',{consent:true,text:'cat'});assert.equal(requests,1);assert.equal((await g.call('GET','/teacher/usage')).data.routing.directExhausted,false);
+ }
+});
+test('vocabulary pipeline receipts each actual attempt and uses safe one-time credit fallback',async()=>{
+ const seen=[];const f=fixture({},async({target,words})=>{seen.push(target);return seen.length===1?{records:[],creditsExhausted:true,rejected:true,errorCode:'provider_credits'}:{records:words.map(draft),usage:{...usageFixture,cost:0.000009},tokens:30};});
+ const created=await f.call('POST','/generate',{words:['textile']});const result=await f.call('POST','/jobs/'+created.data.id+'/step');assert.equal(result.data.status,'complete');
+ assert.deepEqual(seen.map(v=>v.provider),['openai','openrouter']);
+ const detail=(await f.call('GET','/teacher/usage')).data;assert.equal(detail.byFeature.vocabulary.requests,2);assert.equal(detail.periods.total.unknownRequests,0);
+});
+test('canceled text and changed-key extraction still retain actual paid usage receipts',async()=>{
+ let started,release;const ready=new Promise(resolve=>started=resolve);
+ const f=fixture({},async({words})=>{started();await new Promise(resolve=>release=resolve);return {records:words.map(draft),usage:usageFixture,tokens:30};});
+ const job=await f.call('POST','/generate',{words:['textile']});const pending=f.call('POST','/jobs/'+job.data.id+'/step');await ready;await f.call('POST','/jobs/'+job.data.id+'/cancel');release();await pending;
+ const detail=(await f.call('GET','/teacher/usage')).data;assert.equal(detail.periods.total.requests,1);assert.equal(detail.periods.total.unknownRequests,0);
+ const g=fixture(encryptionEnv);g.service.connectionFetcher=async()=>{const record=g.service.accounts.ownerRecord();record.revision++;g.service.accounts.write(record);return Response.json({model:'gpt-6-luna',status:'completed',usage:usageFixture,output:[]});};
+ assert.equal((await g.call('POST','/teacher/wordlist',{consent:true,text:'cat'})).status,409);assert.equal((await g.call('GET','/teacher/usage')).data.periods.total.unknownRequests,0);
+});
+test('audio credit fallback tracks both attempts, preserves Alloy identity, and cached playback adds no receipt',async()=>{
+ let direct=0,router=0;
+ const f=fixture(encryptionEnv,undefined,async()=>{direct++;const error=new ApiError(503,'provider_credits','No credits');error.rejected=true;throw error;});
+ f.service.routerSpeechFetcher=async(key,text,fetcher,onUsage)=>{router++;assert.equal(key,'fake-router');onUsage({prompt_tokens:20,completion_tokens:10,total_tokens:30,cost:0.00001});return audioFixture();};
+ const pack=privatePack('usage-audio');await f.call('POST','/teacher/sets',{pack,expectedVersion:0});await f.runAudioAlarm();
+ const saved=(await f.call('GET','/teacher/sets/'+pack.id)).data;assert.equal(saved.audioStatus.ready,1,JSON.stringify(saved.audioStatus));assert.equal(saved.audioStatus.recordings[0].provider,'openrouter');assert.equal(saved.audioStatus.recordings[0].voice,'alloy');
+ assert.equal(direct,1);assert.equal(router,1);assert.equal((await f.call('GET','/teacher/usage')).data.byFeature.audio.requests,2);
+ const second={...pack,id:'usage-audio-two'};await f.call('POST','/teacher/sets',{pack:second,expectedVersion:0});await f.runAudioAlarm();assert.equal(router,1);assert.equal((await f.call('GET','/teacher/usage')).data.byFeature.audio.requests,2);
+});
+test('audio usage survives quality failure without automatic alternate dispatch',async()=>{
+ const f=fixture(encryptionEnv,undefined,async(key,text,fetcher,onUsage)=>{onUsage({...usageFixture,output_token_details:{text_tokens:10,audio_tokens:0},input_token_details:{text_tokens:20,audio_tokens:0,cached_tokens:0,cached_tokens_details:{text_tokens:0,audio_tokens:0}}});throw new ApiError(502,'dictation_uncertain','Audio uncertain');});
+ let router=0;f.service.routerSpeechFetcher=async()=>{router++;return audioFixture();};
+ const pack=privatePack('usage-quiet');await f.call('POST','/teacher/sets',{pack,expectedVersion:0});await f.runAudioAlarm();
+ assert.equal(router,0);const receipt=f.db.prepare('SELECT * FROM ai_usage').get();assert.equal(receipt.feature,'audio');assert.equal(receipt.error_code,'dictation_uncertain');assert(receipt.nano_usd>0);
+});
+
+test('owner deletion cannot resurrect environment OpenAI or Router keys for student requests',async()=>{
+ let calls=0;const f=fixture({STUDENT_AI_ENABLED:'true'},async()=>{calls++;return {records:[]};});
+ const student=await f.createClass('no-owner-key-resurrection');
+ assert.equal((await f.call('PUT','/teacher/keys',{openai:null})).status,200);
+ const created=await f.call('POST','/generate',{words:['textile']},student);assert.equal(created.status,503);assert.equal(calls,0);
+ const config=await f.call('GET','/config');assert.equal(config.data.studentGenerationEnabled,false);
+ const identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);
+ await f.call('PUT','/teacher/keys',{openrouter:null});assert.equal(f.service.aiRouteState(false).activeProvider,'unavailable');
+ assert.equal((await f.call('POST','/generate',{words:['textile']},student)).status,503);assert.equal(calls,0);
 });

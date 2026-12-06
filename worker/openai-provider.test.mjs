@@ -26,7 +26,7 @@ test('Responses uses strict bounded spelling schema and completed exact model', 
   assert.deepEqual((await run({...output,model:'wrong'})).records,[]);
 });
 test('Responses billing 429 is unavailable, actual rate throttle is retryable', async () => {
-  for(const [code,expected] of [['credit_balance_exhausted','unavailable'],['insufficient_quota','unavailable'],['rate_limit_exceeded','rateLimited']]) {
+  for(const [code,expected] of [['credit_balance_exhausted','creditsExhausted'],['insufficient_quota','creditsExhausted'],['rate_limit_exceeded','rateLimited']]) {
     const result=await requestVocabulary({target:{provider:'openai',endpoint:'https://example.test',key:'x',model:'gpt-6-luna'},words:['cat'],settings,maxCompletionTokens:400,
       fetchRequest:async()=>Response.json({error:{code}},{status:429})});
     assert.equal(result[expected],true);
@@ -59,7 +59,7 @@ class Socket {
         const pcm=Buffer.alloc(this.scenario.large?2*1024*1024:4800);
         if(!this.scenario.silent)for(let i=0;i<pcm.length;i+=2)pcm.writeInt16LE(i%4?2000:-2000,i);
         this.emit({type:'response.output_audio.delta',delta:pcm.toString('base64')});
-        this.emit({type:'response.done',response:{status:this.scenario.status??'completed'}});
+        this.emit({type:'response.done',response:{status:this.scenario.status??'completed',usage:this.scenario.usage}});
       }
     });
   }
@@ -92,7 +92,7 @@ test('Realtime rejects identity before paid dispatch, interrupted or invalid out
   }
 });
 test('Realtime classifies handshake auth, balance and rate errors',async()=>{
-  for(const [status,code,expected] of [[401,'invalid_api_key','provider_auth'],[429,'credit_balance_exhausted','provider_request'],[429,'insufficient_quota','provider_request'],[429,'rate_limit_exceeded','dictation_rate_limit']]) {
+  for(const [status,code,expected] of [[401,'invalid_api_key','provider_auth'],[429,'credit_balance_exhausted','provider_credits'],[429,'insufficient_quota','provider_credits'],[429,'rate_limit_exceeded','dictation_rate_limit']]) {
     await assert.rejects(synthesizeDictation('x','Sentence.',async()=>Response.json({error:{code}},{status})),error=>error.code===expected);
   }
 });
@@ -108,9 +108,31 @@ test('Realtime deadline after dispatch is uncertain, cleans up and never replays
   assert.equal(socket.closed,true);assert.equal(socket.listeners.size,0);
 });
 test('Realtime socket known auth and billing are actionable; post-dispatch throttles are uncertain',async()=>{
-  for(const [code,expected] of [['invalid_api_key','provider_auth'],['credit_balance_exhausted','provider_request'],['rate_limit_exceeded','dictation_uncertain']]) {
+  for(const [code,expected] of [['invalid_api_key','provider_auth'],['credit_balance_exhausted','dictation_uncertain'],['rate_limit_exceeded','dictation_uncertain']]) {
     const socket=new Socket({error:code});
     await assert.rejects(synthesizeDictation('x','Sentence.',async()=>({status:101,webSocket:socket})),error=>error.code===expected);
     assert.equal(socket.sent.filter(event=>event.type==='response.create').length,1);
   }
+});
+
+test('Router Responses preserves schema and usage without free-model fallback',async()=>{
+ const target={provider:'openrouter',api:'responses',endpoint:'https://openrouter.ai/api/v1/responses',model:'openai/gpt-6-luna',key:'router-key'};
+ const usage={input_tokens:4,output_tokens:3,total_tokens:7,cost:0.000002};
+ let body;
+ const result=await requestVocabulary({target,words:['cat'],settings,purpose:'spelling',maxCompletionTokens:400,fetchRequest:async(url,init)=>{
+  body=JSON.parse(init.body);return Response.json({model:target.model,status:'incomplete',usage,output:[]});
+ }});
+ assert.deepEqual(result.usage,usage);assert.deepEqual(result.records,[]);assert.equal(body.model,target.model);assert.equal(body.text.format.strict,true);assert.equal(body.provider.require_parameters,true);assert.equal(body.provider.max_price,undefined);
+});
+test('explicit project limits cannot trigger credit fallback from broad error type',async()=>{
+ const result=await requestVocabulary({target:{provider:'openai',model:'gpt-6-luna',endpoint:'https://example.test',key:'x'},words:['cat'],settings,maxCompletionTokens:400,
+  fetchRequest:async()=>Response.json({error:{code:'project_spend_limit_exceeded',type:'insufficient_quota'}},{status:429})});
+ assert.notEqual(result.creditsExhausted,true);
+});
+test('Realtime reports usage before rejecting incomplete or quiet paid audio',async()=>{
+ for(const scenario of [{status:'incomplete'},{silent:true}]) {
+  const socket=new Socket({...scenario,usage:{input_tokens:4,output_tokens:8,total_tokens:12}}),receipts=[];
+  await assert.rejects(synthesizeDictation('x','Sentence.',async()=>({status:101,webSocket:socket}),usage=>receipts.push(usage)),error=>error.code==='dictation_uncertain');
+  assert.equal(receipts.length,1);assert.equal(receipts[0].total_tokens,12);
+ }
 });

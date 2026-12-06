@@ -133,7 +133,7 @@ test('dialog views show only controls for the named task',()=>{
  }
  assert.match(h.elements.get('teacher-title').textContent,/Administration/);
  const html=fs.readFileSync('src/page.html','utf8');
- assert.match(html,/Create student link/);assert.match(html,/OpenAI API key[^<]*sentences, vocabulary, Marin audio, and word extraction/);assert.doesNotMatch(html,/teacher-openrouter-key/);
+ assert.match(html,/Create student link/);assert.match(html,/OpenAI API key[^<]*sentences, vocabulary, Marin audio, and word extraction/);assert.match(html,/teacher-openrouter-key/);
  assert.doesNotMatch(html,/teacher-alternate-audio|Troy|Publish set/);
 });
 
@@ -190,4 +190,14 @@ test('a new owner student link requires recordings and still accepts intended me
  assert.match(h.elements.get('ai-publish-readiness').textContent,/Connect OpenAI/);
  h.run("ai.config.dictationEnabled=true;state.lists[0].audioStatus={recordings:[{key:'0-s',status:'ready'}]};state.lists[0].generationSettings.sense='a particular meaning';renderSharing()");
  assert.equal(h.elements.get('ai-publish').disabled,false);
+});
+
+
+test('usage view is a narrow teacher view and stays hidden from class or unsigned sessions',()=>{
+ const h=harness();h.run("renderTeacherView('usage')");
+ assert.equal(h.elements.get('teacher-usage').hidden,false);
+ for(const id of ['teacher-account','teacher-grade-defaults','teacher-job','teacher-private-audio','teacher-admin','teacher-operations'])assert.equal(h.elements.get(id).hidden,true,id);
+ h.run("entryPage='student';renderTeacherView('usage')");assert.equal(h.elements.get('teacher-usage').hidden,true);
+ h.run("entryPage='teacher';ai.role='class';renderTeacherView('usage')");assert.equal(h.elements.get('teacher-usage').hidden,true);
+ h.run("ai.role='teacher';ai.token='';renderTeacherView('usage')");assert.equal(h.elements.get('teacher-usage').hidden,true);
 });

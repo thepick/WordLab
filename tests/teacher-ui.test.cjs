@@ -36,15 +36,16 @@ test('teacher storage identity is stable and generation recovery is isolated', (
  assert.notEqual(h.run('generationStorageKey()'),first);
 });
 
-test('key settings send only explicit OpenAI changes and leave legacy credentials untouched', () => {
+test('key settings send only explicit direct or backup key changes', () => {
  const h = harness();
  h.elements.set('teacher-openai-key',{value:''});h.elements.set('teacher-delete-openai',{checked:false});
- h.elements.set('teacher-openrouter-key',{value:'legacy-router'});h.elements.set('teacher-delete-openrouter',{checked:true});
+ h.elements.set('teacher-openrouter-key',{value:''});h.elements.set('teacher-delete-openrouter',{checked:false});
  assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{});
  h.elements.get('teacher-openai-key').value=' sk-openai ';
  assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{openai:'sk-openai'});
  h.elements.get('teacher-delete-openai').checked=true;
  assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{openai:null});
+ h.elements.get('teacher-openrouter-key').value=' router-backup ';assert.equal(h.run('teacherKeyChanges().openrouter'),'router-backup');
 });
 
 test('a failed API key save keeps the entered OpenAI key available to retry',async()=>{
@@ -564,10 +565,10 @@ test('one OpenAI key controls sentences, vocabulary, Marin and file or image ext
  const page=fs.readFileSync('src/page.html','utf8');
  assert.match(page,/for="teacher-openai-key">OpenAI API key[^<]*sentences, vocabulary, Marin audio, and word extraction/);
  for(const id of ['teacher-openai-status','teacher-delete-openai'])assert(page.includes('id="'+id+'"'));
- for(const removed of ['teacher-openrouter-key','teacher-openrouter-status','teacher-delete-openrouter','teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
+ for(const removed of ['teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
  assert(page.includes('Each invited teacher needs their own OpenAI API key'));
- assert(page.includes('New recordings use Marin: word'));
- assert(!/Paul|OpenRouter|Gemini/.test(page));
+ assert(page.includes('New direct recordings use Marin; backup uses Alloy: word'));
+ assert(!/Paul|Gemini/.test(page));assert.match(page,/OpenRouter backup/);
 });
 
 test('profile rendering retains legacy key metadata without creating retired controls',()=>{
@@ -576,12 +577,80 @@ test('profile rendering retains legacy key metadata without creating retired con
  h.run('renderTeacherProfile(profile)');
  assert.equal(h.context.$('teacher-openai-status').textContent,'— key saved');
  assert.equal(h.run('ai.keys.groq && ai.keys.openrouter'),true);
- for(const id of ['teacher-openrouter-key','teacher-openrouter-status','teacher-delete-openrouter','teacher-groq-key','teacher-paid-text'])assert(!h.elements.has(id));
+ assert.equal(h.context.$('teacher-openrouter-status').textContent,'— key saved');
+ for(const id of ['teacher-groq-key','teacher-paid-text'])assert(!h.elements.has(id));
 });
 
 test('saved key testing shows only OpenAI for generation and extraction',async()=>{
  const h=harness();h.run("ai.token='fixture';ai.root='https://example.test';service=async()=>({openai:'connected',openrouter:'invalid',groq:'missing'});initTeacherAccounts()");
  await h.context.$('teacher-test-keys').onclick();
  assert.match(h.context.$('teacher-account-status').textContent,/OpenAI \(sentences, audio, and extraction\): connected/);
- assert(!/OpenRouter|Groq/.test(h.context.$('teacher-account-status').textContent));
+ assert.match(h.context.$('teacher-account-status').textContent,/OpenRouter backup/);assert(!h.context.$('teacher-account-status').textContent.includes('Groq'));
+});
+
+
+test('usage money formatting retains small costs and distinguishes unavailable estimates',()=>{
+ const h=harness();assert.equal(h.run('usageDollars(123456)'), '$0.000123');
+ assert.equal(h.run('usageDollars(1)'), '< $0.000001');
+ assert.equal(h.run('usageDollars(null)'), 'Unknown');
+ assert.equal(h.run('usageDollars(0)'), '$0.000000');
+});
+
+function usageFixture(){return {startedAt:1796515200000,pricingDate:'2026-12-06',periods:{today:{nanoUsd:123456,requests:2,unknownRequests:1,inputTokens:10,outputTokens:20},month:{nanoUsd:123456,requests:2,unknownRequests:1},total:{nanoUsd:123456,requests:2,unknownRequests:1}},byFeature:{extraction:{nanoUsd:123456,requests:2,unknownRequests:1}},byProvider:{openai:{nanoUsd:123456,requests:2,unknownRequests:1}},settings:{fallbackEnabled:true,manualBalanceUsd:5,expiresOn:'2027-01-01'},balance:{remainingNanoUsd:4999876544,unknownRequests:1,upperBound:true,expired:false},routing:{activeProvider:'openrouter',reason:'credits_exhausted',directExhausted:true,backupConfigured:true,audioPaused:true}};}
+
+test('usage rendering separates known estimates and unknown attempts with balance coverage warnings',()=>{
+ const h=harness();h.context.usage=usageFixture();h.run('renderTeacherUsage(usage)');
+ assert.match(h.context.$('teacher-usage-today').textContent,/\$0\.000123.*1 unknown/);
+ assert.match(h.context.$('teacher-usage-balance').textContent,/upper bound/i);
+ assert.match(h.context.$('teacher-usage-route').textContent,/OpenRouter.*credits.*exhausted/i);
+ assert.match(h.context.$('teacher-usage-route').textContent,/audio.*paused/i);assert.match(h.context.$('teacher-usage-route').textContent,/backup recordings use OpenAI Alloy/);
+ h.context.usage.periods.today.nanoUsd=null;h.run('renderTeacherUsage(usage)');
+ assert.match(h.context.$('teacher-usage-today').textContent,/Unknown/);
+});
+
+test('usage requests use the signed-in teacher route and ignore a response after account switching',async()=>{
+ const h=harness();h.context.result=usageFixture();
+ h.run("ai.role='teacher';ai.root='https://example.test';ai.token='teacher-a';let calls=[];service=async(path,options)=>{calls.push({path,options});return result};");
+ await h.run('loadTeacherUsage()');
+ assert.equal(h.run('calls[0].path'),'/teacher/usage');assert.equal(h.run('calls[0].options.token'),'teacher-a');
+ h.run("let release;service=()=>new Promise(resolve=>release=resolve);let pending=loadTeacherUsage();ai.token='teacher-b';$('teacher-usage-status').textContent='New account';release(result)");
+ await h.run('pending');assert.equal(h.context.$('teacher-usage-status').textContent,'New account');
+});
+
+test('usage routing mutations refresh their own profile through authenticated teacher endpoints',async()=>{
+ const h=harness();h.context.result=usageFixture();
+ h.run("ai.role='teacher';ai.root='https://example.test';ai.token='teacher-a';refreshTeacher=()=>{};renderSetWorkspace=()=>{};let calls=[];service=async(path,options)=>{calls.push({path,options});return path==='/teacher/profile'?{teacher:{id:'teacher-a',name:'Teacher',username:'teacher'},config:{generationEnabled:true},keys:{openai:true,openrouter:true}}:result};initTeacherAccounts();$('teacher-fallback-enabled').checked=false;");
+ await h.context.$('teacher-usage-settings').onsubmit({preventDefault(){}});
+ assert.equal(h.run('calls[0].path'),'/teacher/usage');assert.equal(h.run('calls[0].options.method'),'PUT');
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[0].options.body)')),{fallbackEnabled:false});
+ assert.equal(h.run('calls[1].path'),'/teacher/profile');
+ await h.context.$('teacher-usage-direct').onclick();assert.equal(h.run('calls[2].path'),'/teacher/usage/direct');assert.equal(h.run('calls[2].options.method'),'POST');
+ assert.equal(h.run('calls[2].options.body'),undefined);assert.equal(h.run('calls[3].path'),'/teacher/profile');
+});
+
+test('usage panel includes disclosure, official billing links, and optional checkpoint inputs',()=>{
+ const page=fs.readFileSync('src/page.html','utf8');
+ for(const text of ['AI usage &amp; backup','Today (UTC)','This month (UTC)','Since tracking began','not backfilled','Other apps','not your actual account balance','https://platform.openai.com/settings/organization/billing/overview','https://platform.openai.com/usage'])assert(page.includes(text),text);
+ for(const id of ['teacher-usage','teacher-usage-settings','teacher-usage-checkpoint','teacher-balance-usd','teacher-balance-expiry','teacher-usage-direct'])assert(page.includes('id="'+id+'"'));
+});
+
+
+test('entirely unknown attempts are not displayed as zero-dollar usage',()=>{
+ const h=harness();h.context.row={nanoUsd:0,requests:2,unknownRequests:2,inputTokens:0,outputTokens:0};
+ assert.match(h.run('usageAggregate(row)'),/^Unknown/);assert(!h.run('usageAggregate(row)').includes('$0'));
+});
+
+test('manual checkpoint validates precision and bounds before dispatch and does not change backup settings',async()=>{
+ const h=harness();h.context.result=usageFixture();
+ h.run("ai.role='teacher';ai.root='https://example.test';ai.token='teacher-a';let calls=[];service=async(path,options)=>{calls.push({path,options});return result};initTeacherAccounts();");
+ for(const invalid of ['-1','1.001','1000000.01','NaN']) {
+  h.context.$('teacher-balance-usd').value=invalid;await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
+  assert.equal(h.run('calls.length'),0);
+ }
+ h.context.$('teacher-balance-usd').value='5.25';h.context.$('teacher-balance-expiry').value='2027-01-01';
+ await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[0].options.body)')),{manualBalanceUsd:5.25,expiresOn:'2027-01-01'});
+ h.context.$('teacher-balance-usd').value='';h.context.$('teacher-balance-expiry').value='';
+ await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[1].options.body)')),{manualBalanceUsd:null,expiresOn:null});
 });

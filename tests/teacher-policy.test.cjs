@@ -424,3 +424,33 @@ test('workspace menu stays within viewport edges when heading actions wrap',()=>
  assert.equal(menu.style.left,'16px');assert.equal(menu.style.top,'16px');
  more.open=false;menu.style.left='unchanged';h.run('positionWorkspaceMenu()');assert.equal(menu.style.left,'unchanged');
 });
+
+
+test('enabling backup or retrying direct refreshes profile readiness and enables generation',async()=>{
+ for(const mutation of [{method:'PUT',body:{fallbackEnabled:true}},{path:'/teacher/usage/direct',method:'POST'}]) {
+  const h=harness();h.context.mutation=mutation;
+  h.run(`sharing={list,records};records[0].vocabulary=null;$('prepare-share-screen').hidden=false;
+   ai.config={generationEnabled:false,dictationEnabled:false};renderSetWorkspace();
+   refreshTeacher=()=>renderSetWorkspace();let calls=[];
+   $('teacher-openrouter-key').value='unsaved-backup';$('teacher-delete-openrouter').checked=true;
+   service=async(path,options)=>{calls.push({path,options});return path==='/teacher/profile'?
+    {teacher:{id:'teacher',name:'Teacher',username:'teacher'},keys:{openai:true,openrouter:true},config:{generationEnabled:true,dictationEnabled:true}}:
+    {settings:{fallbackEnabled:true},routing:{activeProvider:'openrouter',reason:'credits_exhausted'}};};`);
+  assert.equal(h.nodes.get('ai-generate').disabled,true);
+  await h.run('loadTeacherUsage(mutation)');
+  assert.equal(h.run('ai.config.generationEnabled'),true);assert.equal(h.nodes.get('ai-generate').disabled,false);
+  assert.equal(h.run('calls[1].path'),'/teacher/profile');assert.equal(h.run('calls[1].options.token'),'token');
+  assert.equal(h.nodes.get('teacher-openrouter-key').value,'unsaved-backup');assert.equal(h.nodes.get('teacher-delete-openrouter').checked,true);
+ }
+});
+
+test('a late routing profile refresh cannot enable generation or change inputs in another account',async()=>{
+ const h=harness();h.run(`sharing={list,records};ai.config={generationEnabled:false};let release;
+  service=async path=>path==='/teacher/profile'?new Promise(resolve=>release=resolve):{settings:{fallbackEnabled:true},routing:{}};
+  let pending=loadTeacherUsage({method:'PUT',body:{fallbackEnabled:true}});`);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.run('typeof release'),'function');
+ h.run(`ai.token='new-teacher';$('teacher-openrouter-key').value='new-account-draft';
+ release({teacher:{id:'old'},keys:{openai:true},config:{generationEnabled:true}});`);
+ await h.run('pending');assert.equal(h.run('ai.config.generationEnabled'),false);assert.equal(h.nodes.get('teacher-openrouter-key').value,'new-account-draft');
+});

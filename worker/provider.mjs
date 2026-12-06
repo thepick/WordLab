@@ -4,6 +4,11 @@ const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 export const OPENAI_MODEL = 'gpt-6-luna';
 const OPENAI = 'https://api.openai.com/v1/responses';
+export function responsesTarget(credentials, backup=false) {
+  const provider=backup?'openrouter':'openai',key=credentials?.[provider];
+  return key?{provider,api:'responses',model:backup?'openai/'+OPENAI_MODEL:OPENAI_MODEL,endpoint:backup?'https://openrouter.ai/api/v1/responses':OPENAI,key}:null;
+}
+export const creditExhaustion = error => ['credit_balance_exhausted','insufficient_quota'].includes(error?.code ?? error?.type);
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const OPENROUTER_MODELS = ['openai/gpt-oss-120b:free', 'openai/gpt-oss-20b:free'];
 const PROVIDER_TIMEOUT_MS = 25_000;
@@ -118,6 +123,7 @@ export async function requestVocabulary({
 }) {
   const router = target.provider === 'openrouter';
   const openai = target.provider === 'openai';
+  const responses = openai || target.api === 'responses';
   const structured = responseSchema(regeneration,purpose);
   const body = {
     model: target.model,
@@ -126,7 +132,7 @@ export async function requestVocabulary({
     max_completion_tokens: maxCompletionTokens,
     response_format: { type: 'json_schema', json_schema: { name: 'vocabulary_records', strict: true, schema: structured } }
   };
-  if (openai) {
+  if (responses) {
     body.input = body.messages;
     delete body.messages;
     delete body.max_completion_tokens;
@@ -135,6 +141,8 @@ export async function requestVocabulary({
     body.reasoning = {effort:'none'};
     body.text = {format:{type:'json_schema',name:'vocabulary_records',strict:true,schema:structured}};
     body.store = false;
+    if(openai)body.service_tier='default';
+    else body.provider={require_parameters:true,data_collection:'deny'};
   } else if (router) {
     delete body.max_completion_tokens;
     body.max_tokens = maxCompletionTokens;
@@ -151,58 +159,54 @@ export async function requestVocabulary({
   }
   let response;
   let retryInMs = 0;
-  let tokens;
+  let tokens, usage;
+  const signal=AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
   try {
     response = await fetchRequest(target.endpoint, {
-      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      method: 'POST', redirect: 'manual', signal,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + target.key },
       body: JSON.stringify(body)
     });
     retryInMs = throttle(response, now);
-    if (response.status === 429) {
-      if (openai) {
-        let error;
-        try { error = (await boundedJson(response)).error; } catch {}
-        if (error?.code !== 'rate_limit_exceeded' && error?.type !== 'rate_limit_exceeded') return {records:[],unavailable:true,retryInMs:0};
-      }
-      return { records: [], rateLimited: true, retryInMs: retryInMs || 60_000 };
+    if (!response.ok) {
+      let error;
+      try { const output=await boundedJson(response,signal,16384);error=output.error;usage=output.usage; } catch {}
+      if(openai && [400,402,429].includes(response.status) && creditExhaustion(error))return {records:[],creditsExhausted:true,rejected:true,usage,errorCode:'provider_credits',retryInMs:0};
+      if(response.status===429 && (!responses || (error?.code??error?.type)==='rate_limit_exceeded'))return {records:[],rateLimited:true,rejected:true,usage,errorCode:'provider_busy',retryInMs:retryInMs||60000};
+      return {records:[],unavailable:true,rejected:response.status>=400&&response.status<500,usage,errorCode:response.status===401||response.status===403?'provider_auth':'provider_request',retryInMs};
     }
-    if (!response.ok) return { records: [], unavailable: true, retryInMs };
-    const output = openai ? await boundedJson(response) : await response.json();
-    tokens = output.usage?.total_tokens;
-    if (openai) {
-      if (output.status !== 'completed' || output.model !== target.model || !Array.isArray(output.output)) return {records:[],tokens,retryInMs};
-      const parts = output.output.filter(item=>item.type==='message').flatMap(item=>item.content??[]);
-      if (parts.some(part=>part.type==='refusal')) return {records:[],tokens,retryInMs};
+    const output = responses ? await boundedJson(response,signal) : await response.json();
+    usage=output.usage;
+    tokens=usage?.total_tokens;
+    if (responses) {
+      if (output.status !== 'completed' || output.model !== target.model || !Array.isArray(output.output)) return {records:[],tokens,usage,retryInMs,errorCode:'provider_output'};
+      const parts = output.output.filter(item=>item?.type==='message').flatMap(item=>item.content??[]);
+      if (parts.some(part=>!part || part.type==='refusal')) return {records:[],tokens,usage,retryInMs,errorCode:'provider_output'};
       const result = JSON.parse(parts.filter(part=>part.type==='output_text').map(part=>part.text).join(''));
-      return {records:Array.isArray(result.records)?result.records:[],tokens,retryInMs};
+      return {records:Array.isArray(result.records)?result.records:[],tokens,usage,retryInMs};
     }
     const choice = output.choices?.[0];
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice.message?.content !== 'string') {
-      return { records: [], tokens, retryInMs };
+      return { records: [], tokens, usage, retryInMs };
     }
-    return { records: JSON.parse(choice.message.content).records, tokens, retryInMs };
+    return { records: JSON.parse(choice.message.content).records, tokens, usage, retryInMs };
   } catch {
-    return { records: [], tokens, retryInMs, unavailable: !response };
+    return { records: [], tokens, usage, retryInMs, unavailable: !response };
   }
 }
 
-async function boundedJson(response) {
-  const reader = response.body?.getReader();
-  if (!reader) throw Error('Missing response');
-  const chunks=[];
-  let size=0;
+export async function boundedJson(response,signal,limit=2*1024*1024) {
+  const reader=response.body?.getReader();
+  if(!reader)throw Error('Missing provider response');
+  const chunks=[];let size=0,rejectAbort;
+  const aborted=new Promise((_,reject)=>{rejectAbort=reject;});
+  const onAbort=()=>{rejectAbort(Error('Provider deadline exceeded'));reader.cancel().catch(()=>{});};
+  signal?.addEventListener('abort',onAbort,{once:true});
   try {
-    for (;;) {
-      const {done,value}=await reader.read();
-      if (done) break;
-      size+=value.byteLength;
-      if (size>2*1024*1024) {await reader.cancel();throw Error('Response too large');}
-      chunks.push(value);
-    }
-  } finally {reader.releaseLock();}
-  const bytes=new Uint8Array(size);
-  let offset=0;
-  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-  return JSON.parse(new TextDecoder().decode(bytes));
+    if(signal?.aborted)onAbort();
+    for(;;){const {done,value}=await Promise.race([reader.read(),aborted]);if(done)break;size+=value.byteLength;if(size>limit){reader.cancel().catch(()=>{});throw Error('Provider response too large');}chunks.push(value);}
+    const bytes=new Uint8Array(size);let offset=0;
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  } finally {signal?.removeEventListener('abort',onAbort);reader.releaseLock();}
 }

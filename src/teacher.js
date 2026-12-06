@@ -17,6 +17,7 @@ let workspaceAudioSnapshot = '';
 let audioStatusTimer;
 let privateAudioTimer;
 let restoringTeacherSets = false;
+let teacherUsageRequest = 0;
 let teacherLoginRequest = 0;
 const teacherSaves = new Map();
 let teacherPresets = GenerationSettings.presets();
@@ -153,22 +154,23 @@ function renderTeacherView(view) {
  if(view==='tools' && ai.role==='teacher' && ai.token)view='setup';
  const workspace = view === 'workspace';
  if(!workspace && $('teacher-job-actions').parentElement!==$('teacher-job'))$('teacher-job').append($('teacher-job-actions'));
- const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
+ const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',usage:'AI usage & backup',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
  const list=selectedList();
  $('teacher-view-nav').hidden=entryPage!=='offline' || ai.role!=='teacher' || !ai.token;
- for (const name of ['setup','presets','prepare','share','administration']) {
+ for (const name of ['setup','usage','presets','prepare','share','administration']) {
   const button=$('teacher-nav-'+name);button.setAttribute?.('aria-pressed',String(name===view));
   button.disabled=['prepare','share'].includes(name) && !list;
   if(name==='administration')button.hidden=!ai.teacher?.isAdmin;
  }
  $('teacher-dialog').dataset.view=view;
  $('teacher-settings-menu').hidden=view!=='settings';
- $('teacher-settings-back').hidden=entryPage!=='teacher' || !ai.token || !['setup','presets','administration'].includes(view);
+ $('teacher-settings-back').hidden=entryPage!=='teacher' || !ai.token || !['setup','usage','presets','administration'].includes(view);
  $('settings-administration').hidden=!ai.teacher?.isAdmin;
  $('teacher-title').textContent=(titles[view] || titles.tools)+(['prepare','share'].includes(view)&&list?' · '+list.name:'');
  $('teacher-connect').hidden=!!ai.token;
  $('teacher-account').hidden=view!=='setup' || !ai.token;
  $('teacher-grade-defaults').hidden=view!=='presets' || !ai.token;
+ $('teacher-usage').hidden=view!=='usage' || ai.role!=='teacher' || !ai.token || entryPage==='student';
  $('teacher-private-audio').hidden=!(workspace || ['prepare','share'].includes(view)) || !ai.token || !list;
  $('teacher-job').hidden=!(workspace || ['prepare','tools'].includes(view)) || !ai.token;
  $('teacher-drafting-info').hidden=!(workspace || view==='prepare') || !ai.token || !!ai.config.generationEnabled;
@@ -418,7 +420,7 @@ function spellingAudioControls(row,list) {
   const label=document.createElement('label');label.textContent=labelText;label.append(input);form.append(label);
  }
  pronunciation.placeholder='For example: dee-moat or demote,';
- const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid OpenAI Marin audio. Unchanged recordings are reused.';
+ const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid audio: direct Marin or backup Alloy. Unchanged recordings are reused.';
  const accepted=document.createElement('p');accepted.className='hint audio-spelling-note';accepted.textContent='Accepted spelling stays: ';const spellingWord=document.createElement('strong');spellingWord.textContent=row.word;accepted.append(spellingWord);
  const result=document.createElement('p');result.setAttribute('role','status');
  const saveAudio=document.createElement('button');saveAudio.type='submit';saveAudio.textContent='Save & rebuild recording';
@@ -645,7 +647,7 @@ async function flushWorkspaceWords() {
  return !edit.error;
 }
 function initTeacherViewNavigation() {
- for (const view of ['setup','presets','prepare','share','administration']) $('teacher-nav-'+view).onclick=()=>showTeacherTools(view);
+ for (const view of ['setup','usage','presets','prepare','share','administration']) $('teacher-nav-'+view).onclick=()=>showTeacherTools(view);
 }
 function teacherStorageKey() {
  return 'spell.teacher:' + encodeURIComponent(ai.root) + ':' + encodeURIComponent(ai.teacher.id);
@@ -694,24 +696,30 @@ async function loadTeacherWorkspace() {
 }
 
 function teacherKeyChanges() {
- const value = $('teacher-openai-key').value.trim();
- if ($('teacher-delete-openai').checked) return {openai:null};
- return value ? {openai:value} : {};
+ const body={};
+ for(const provider of ['openai','openrouter']) {
+  const value=$('teacher-'+provider+'-key').value.trim();
+  if($('teacher-delete-'+provider).checked)body[provider]=null;
+  else if(value)body[provider]=value;
+ }
+ return body;
 }
 
-function renderTeacherProfile(profile) {
+function renderTeacherProfile(profile,{preserveKeyInputs=false}={}) {
  ai.teacher = profile.teacher;
  ai.config = profile.config;
  ai.keys = {...profile.keys};
  $('teacher-account-name').textContent = profile.teacher.name + ' · ' + profile.teacher.username;
- $('teacher-openai-status').textContent = profile.keys.openai ? '— key saved' : '— no key saved';
- $('teacher-openai-key').value = '';
- $('teacher-delete-openai').checked = false;
+ for(const provider of ['openai','openrouter']) {
+  $('teacher-'+provider+'-status').textContent=profile.keys[provider]?'— key saved':'— no key saved';
+  if(!preserveKeyInputs){$('teacher-'+provider+'-key').value='';$('teacher-delete-'+provider).checked=false;}
+ }
  if (profile.message || profile.reconnect?.length) $('teacher-account-status').textContent = profile.message || 'Reenter your '+profile.reconnect.join(' and ')+' key to reconnect.';
  refreshTeacher();
 }
 
 function resetTeacherWorkspace() {
+ ++teacherUsageRequest;clearTeacherUsage();
  if(typeof resetLibraryRuntime==='function')resetLibraryRuntime();
  if(typeof resetWordListUpload==='function')resetWordListUpload();
  resetMediaUI();
@@ -968,7 +976,72 @@ async function refreshTeacherAccounts() {
  }
 }
 
+function usageDollars(nanoUsd) {
+ if(typeof nanoUsd!=='number' || !Number.isFinite(nanoUsd) || nanoUsd<0)return 'Unknown';
+ if(nanoUsd>0 && nanoUsd<1000)return '< $0.000001';
+ return '$'+(nanoUsd/1e9).toFixed(6);
+}
+function usageAggregate(row) {
+ if(!row)return 'Unknown';
+ const cost=row.nanoUsd===0 && row.requests>0 && row.unknownRequests>=row.requests?'Unknown':usageDollars(row.nanoUsd);
+ return cost+' estimated known cost · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unknown-cost attempts';
+}
+function clearTeacherUsage() {
+ for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
+ for(const id of ['teacher-usage-features','teacher-usage-providers'])$(id).replaceChildren();
+ $('teacher-balance-usd').value='';$('teacher-balance-expiry').value='';$('teacher-fallback-enabled').checked=true;
+}
+function renderTeacherUsage(usage) {
+ for(const period of ['today','month','total'])$('teacher-usage-'+period).textContent=usageAggregate(usage.periods?.[period]);
+ const started=Number.isFinite(usage.startedAt)?new Date(usage.startedAt).toISOString().slice(0,10):'unknown';
+ $('teacher-usage-coverage').textContent='Tracking began '+started+' (UTC). Pricing date: '+(usage.pricingDate || 'unknown')+'. Unknown-cost attempts are not included in known costs; missing receipts and unsupported pricing are never counted as free.';
+ for(const [name,key] of [['features','byFeature'],['providers','byProvider']]) {
+  const host=$('teacher-usage-'+name);host.replaceChildren();
+  for(const [label,row] of Object.entries(usage[key] || {})){const item=document.createElement('li');item.textContent=label+': '+usageAggregate(row);host.append(item);}
+ }
+ const route=usage.routing || {};
+ const reasons={direct:'direct OpenAI first',credits_exhausted:'direct OpenAI credits are exhausted',backup_disabled:'automatic backup is disabled',backup_key_required:'add your own OpenRouter backup key',openai_key_required:'add your own direct OpenAI key'};
+ const provider={openai:'Direct OpenAI',openrouter:'OpenAI models through OpenRouter',unavailable:'Unavailable'};
+ $('teacher-usage-route').textContent='Current route: '+(provider[route.activeProvider] || 'Unknown')+' — '+(reasons[route.reason] || 'route not reported')+'. New direct recordings use Marin; backup recordings use OpenAI Alloy through OpenRouter. Existing clips retain their recorded voice.'+(route.audioPaused?' New audio is paused. Existing recordings still play.':'');
+ $('teacher-fallback-enabled').checked=usage.settings?.fallbackEnabled!==false;
+ $('teacher-balance-usd').value=usage.settings?.manualBalanceUsd ?? '';
+ $('teacher-balance-expiry').value=usage.settings?.expiresOn || '';
+ const balance=usage.balance;
+ $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unknown-cost attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
+ $('teacher-usage-direct').disabled=!route.directExhausted;
+}
+async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {
+ if(ai.role!=='teacher' || !ai.token || entryPage==='student')return;
+ const {root,token}=ai,request=++teacherUsageRequest;
+ const directDisabled=$('teacher-usage-direct').disabled;
+ const current=()=>ai.root===root && ai.token===token && teacherUsageRequest===request;
+ const controls=['teacher-usage-refresh','teacher-usage-save','teacher-checkpoint-save','teacher-usage-direct','teacher-fallback-enabled','teacher-balance-usd','teacher-balance-expiry'];
+ for(const id of controls)$(id).disabled=true;
+ $('teacher-usage-status').textContent=method==='GET'?'Loading your WordLab usage…':'Saving…';
+ try {
+  const usage=await service(path,{root,token,method,...(body?{body}:{})});
+  if(!current())return;
+  if(path==='/teacher/usage/direct' || method==='PUT' && Object.hasOwn(body || {},'fallbackEnabled')) {
+   const profile=await service('/teacher/profile',{root,token});
+   if(!current())return;
+   renderTeacherProfile(profile,{preserveKeyInputs:true});renderSetWorkspace();
+  }
+  renderTeacherUsage(usage);$('teacher-usage-status').textContent=method==='GET'?'WordLab usage refreshed. No provider billing request was made.':'Saved. No paid probe was made.';
+ }catch(error){if(current()){$('teacher-usage-status').textContent='Could not load or save usage. '+error.message;$('teacher-usage-direct').disabled=directDisabled;}}
+ finally{if(current())for(const id of controls.filter(id=>id!=='teacher-usage-direct'))$(id).disabled=false;}
+}
+
 function initTeacherAccounts() {
+ $('teacher-usage-refresh').onclick=()=>loadTeacherUsage();
+ $('teacher-usage-direct').onclick=()=>loadTeacherUsage({path:'/teacher/usage/direct',method:'POST'});
+ $('teacher-usage-keys').onclick=()=>showTeacherTools('setup');
+ $('teacher-usage-settings').onsubmit=async event=>{event.preventDefault();await loadTeacherUsage({method:'PUT',body:{fallbackEnabled:$('teacher-fallback-enabled').checked}});};
+ $('teacher-usage-checkpoint').onsubmit=async event=>{
+  event.preventDefault();const value=$('teacher-balance-usd').value.trim(),amount=value===''?null:Number(value);
+  if(amount!==null && (!Number.isFinite(amount) || amount<0 || amount>1000000 || !/^\d+(?:\.\d{1,2})?$/.test(value))){$('teacher-usage-status').textContent='Enter USD from 0 to 1,000,000 with at most two decimal places, or leave it blank.';return;}
+  await loadTeacherUsage({method:'PUT',body:{manualBalanceUsd:amount,expiresOn:$('teacher-balance-expiry').value || null}});
+ };
+
  $('teacher-test-keys').onclick = teacherAction(async ()=>{
   const {root,token} = ai; $('teacher-test-keys').disabled = true;
   $('teacher-account-status').textContent = 'Testing saved keys without generating speech or text…';
@@ -976,7 +1049,7 @@ function initTeacherAccounts() {
    const result = await service('/teacher/testkeys',{root,token,method:'POST'});
    if (ai.token !== token) return;
    const labels = {connected:'connected',missing:'no key saved',invalid:'key rejected — reenter it',unavailable:'could not verify — retry later'};
-   $('teacher-account-status').textContent = 'OpenAI (sentences, audio, and extraction): '+(labels[result.openai] || 'could not verify')+'.';
+   $('teacher-account-status').textContent = 'OpenAI (sentences, audio, and extraction): '+(labels[result.openai] || 'could not verify')+'. OpenRouter backup: '+(labels[result.openrouter] || 'could not verify')+'.';
   } finally { $('teacher-test-keys').disabled = !ai.token; }
  });
  $('teacher-keys-form').onsubmit = async event => {
@@ -1100,6 +1173,7 @@ function refreshTeacher() {
  $('teacher-open-invitations').hidden = !administrator;
  $('teacher-open-drafting').disabled = !teacher || !canDraft || !selectedList();
  $('teacher-account').hidden = !teacher || !signedIn;
+ $('tools-open-usage').hidden = !teacher || !signedIn || entryPage==='student';
  refreshTeacherLogin();
  if (entryPage === 'teacher') {
   const toolsTitle = 'API keys';
@@ -1306,7 +1380,7 @@ function renderSharing() {
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
  $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use Tools → Recover saved sets. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
-    (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid Marin recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
+    (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
     'Review and approve the remaining vocabulary drafts before sharing.' : !approved.length ?
      'Add and approve vocabulary, or choose Spelling to share this word list.' : mode === 'mixed' ?
@@ -1419,6 +1493,7 @@ async function showTeacherTools(view = 'tools') {
   }
   $('workspace-title').focus();
  } else dialog.showModal();
+ if(view==='usage')await loadTeacherUsage();
  if(view==='presets') {
   writeGenerationForm('preset',presetForGrade(Number($('preset-grade').value)||5));
   try { await loadTeacherPreferences(); } catch(error) { if(sharing===current)$('preset-status').textContent='Could not load saved defaults. Built-in defaults are available. '+error.message; }
@@ -1525,7 +1600,7 @@ function initTeacher() {
  $('tools-open-presets').onclick=()=>showTeacherTools('presets');
  $('workspace-fix-keys').onclick=()=>showTeacherTools('setup');
  $('teacher-settings-back').onclick=()=>showTeacherTools('settings');
- for(const [id,view] of [['settings-connections','setup'],['settings-presets','presets'],['settings-administration','administration']])
+ for(const [id,view] of [['settings-connections','setup'],['settings-usage','usage'],['settings-presets','presets'],['settings-administration','administration']])
   $(id).onclick=teacherAction(async()=>{await showTeacherTools(view);if(view==='administration')await refreshTeacherAccounts();});
  $('teacher-dialog').addEventListener('close',()=>{
   if(!$('prepare-share-screen').hidden && ai.token && $('teacher-dialog').dataset.view!=='workspace') {
@@ -1563,6 +1638,7 @@ function initTeacher() {
  });
  $('teacher-open-drafting').onclick = ()=>showTeacherTools('workspace');
  $('teacher-open-connections').onclick = ()=>showTeacherTools('setup');
+ for(const id of ['teacher-open-usage','tools-open-usage'])$(id).onclick=()=>showTeacherTools('usage');
  $('teacher-open-presets').onclick = ()=>showTeacherTools('presets');
  $('teacher-open-invitations').onclick = teacherAction(async ()=>{await showTeacherTools('administration');await refreshTeacherAccounts();});
  $('open-teacher').onclick = () => showTeacherTools(ai.role==='teacher'?'setup':'tools');
@@ -1684,7 +1760,7 @@ function initTeacher() {
   resetTeacherWorkspace(); KEY = entryPage === 'teacher' ? 'spell.teacher.signed-out' : 'spell.state';
   $('ai-context').value = ''; $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden = true;
   $('ai-usage-result').textContent = '';
-  for (const id of ['teacher-openai-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
+  for (const id of ['teacher-openai-status','teacher-openrouter-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
   $('teacher-login-kind').value = invitationToken() ? 'teacher' : 'owner';
   teacherStatus('Signed out.'); refreshTeacher();
   if (entryPage === 'teacher') showTeacherEntry();

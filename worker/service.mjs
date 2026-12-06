@@ -2,13 +2,15 @@ import {
   ApiError, DEFAULT_SETTINGS, MAX_WORD_LENGTH, MAX_WORDS, cacheEligible, cacheKey, dictationText, generatedRecords, integer,
   normalizedWords, parseSettings, parseDefinitions, requireInput, shape, shortId, validatePack, validatedRecord, vocabularyWord, wordKey
 } from './validation.mjs';
-import { GROQ_MODELS, providerChoices, requestVocabulary, tokenBudget } from './provider.mjs';
-import { hasSpeechSignal, synthesizeDictation } from './dictation.mjs';
+import { GROQ_MODELS, providerChoices, requestVocabulary, tokenBudget, responsesTarget } from './provider.mjs';
+import { hasSpeechSignal, synthesizeDictation, AUDIO_PROVIDER, AUDIO_MODEL, AUDIO_VOICE } from './dictation.mjs';
 import Learning from '../src/learning.js';
 import Dictation from '../src/dictation.js';
 import { ImageService } from './media.mjs';
 import { TeacherAccounts } from './accounts.mjs';
 import { extractWordList } from './word-list.mjs';
+import { UsageTracker } from './usage.mjs';
+import { synthesizeRouterDictation } from './router-audio.mjs';
 
 const DAY = 86_400_000;
 const HOUR = 3600_000;
@@ -124,7 +126,7 @@ function secureEquals(first, second) {
 }
 
 export class VocabularyService {
-  constructor(storage, env, { now = Date.now, fetcher = requestVocabulary, speechFetcher = synthesizeDictation, connectionFetcher = (...args) => fetch(...args) } = {}) {
+  constructor(storage, env, { now = Date.now, fetcher = requestVocabulary, speechFetcher = synthesizeDictation, routerSpeechFetcher = synthesizeRouterDictation, connectionFetcher = (...args) => fetch(...args) } = {}) {
     this.storage = storage;
     this.sql = storage.sql;
     this.atomic = (work) => storage.transactionSync(work);
@@ -132,6 +134,7 @@ export class VocabularyService {
     this.now = now;
     this.fetcher = fetcher;
     this.speechFetcher = speechFetcher;
+    this.routerSpeechFetcher = routerSpeechFetcher;
     this.connectionFetcher = connectionFetcher;
     this.audioInFlight = new Map();
     this.wordListInFlight = new Set();
@@ -139,6 +142,7 @@ export class VocabularyService {
       .filter((origin) => /^https?:\/\/[^/]+$/i.test(origin)));
     for (const statement of schema) this.sql.exec(statement);
     this.accounts = new TeacherAccounts(this);
+    this.usageTracker = new UsageTracker(this);
     this.media = new ImageService(this);
     this.atomic(() => {
       const {legacyDemoPackId, demoPackId} = Dictation;
@@ -173,7 +177,63 @@ export class VocabularyService {
       && (teacher || this.env.STUDENT_AI_ENABLED === 'true');
   }
 
+  aiIdentity(identity) {
+    if(identity && typeof identity==='object' && identity.role==='teacher')return identity;
+    const record=this.accounts.read('operator')??this.accounts.ownerRecord();
+    return {role:'teacher',teacherId:'operator',isAdmin:true,openaiRevision:record.openaiRevision??0,
+      // A stored owner override never resurrects the environment key for student requests.
+      credentials:{openai:Object.hasOwn(record.keys,'openai')?undefined:this.env.OPENAI_API_KEY,
+        openrouter:Object.hasOwn(record.keys,'openrouter')?undefined:this.env.OPENROUTER_API_KEY}};
+  }
+
+  aiRouteState(identity) {
+    identity=this.aiIdentity(identity);
+    const exhausted=this.saved('openaiExhausted:'+identity.teacherId);
+    const directExhausted=exhausted?.revision===(identity.openaiRevision??0);
+    const backupConfigured=!!identity.credentials?.openrouter;
+    const enabled=this.usageTracker.getSettings(identity).fallbackEnabled;
+    const activeProvider=directExhausted ? enabled && backupConfigured ? 'openrouter':'unavailable' : identity.credentials?.openai ? 'openai':'unavailable';
+    return {directExhausted,activeProvider,reason:directExhausted ? !enabled ? 'backup_disabled' : !backupConfigured ? 'backup_key_required':'credits_exhausted' : identity.credentials?.openai ? 'direct':'openai_key_required',backupConfigured,audioPaused:activeProvider==='unavailable'};
+  }
+
+  textTarget(identity) {
+    identity=this.aiIdentity(identity);
+    const route=this.aiRouteState(identity);
+    return route.activeProvider==='unavailable'?null:responsesTarget(identity.credentials,route.activeProvider==='openrouter');
+  }
+
+  markOpenAIExhausted(identity) {
+    identity=this.aiIdentity(identity);
+    if((this.accounts.read(identity.teacherId)?.openaiRevision??0)!==(identity.openaiRevision??0))return;
+    this.save('openaiExhausted:'+identity.teacherId,{revision:identity.openaiRevision??0,at:this.now()});
+  }
+
+  usageDetail(identity) {
+    return {...this.usageTracker.summary(identity),routing:this.aiRouteState(identity)};
+  }
+
+  async withTextProvider(identity,feature,operation,initialTarget,onFallback=()=>true) {
+    const owner=this.aiIdentity(identity);
+    let target=initialTarget??this.textTarget(owner);
+    if(!target)fail(503,'provider_key_required',this.aiRouteState(owner).directExhausted ? 'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add OpenAI credits and choose Try direct OpenAI.' : 'Connect your OpenAI key before generating content.');
+    for(let attempt=0;attempt<2;attempt++) {
+      if(!this.accounts.unchanged(owner))fail(409,'account_changed','Provider settings changed. Reload before generating content.');
+      const receipt=['openai','openrouter'].includes(target.provider)?this.usageTracker.begin(owner,feature,target.provider,target.model):null;
+      let result;
+      try {result=await operation(target);}
+      catch(error){if(receipt)this.usageTracker.finish(receipt,{errorCode:error.code??'provider_connection',rejected:error.rejected===true});throw error;}
+      if(receipt)this.usageTracker.finish(receipt,{usage:result.usage,errorCode:result.errorCode,rejected:result.rejected===true});
+      if(target.provider==='openai' && result.creditsExhausted && result.rejected===true) {
+        this.markOpenAIExhausted(owner);
+        const backup=this.textTarget(owner);
+        if(!attempt && this.accounts.unchanged(owner) && backup?.provider==='openrouter' && onFallback(backup)) {target=backup;continue;}
+      }
+      return {...result,target};
+    }
+  }
+
   providers(teacher) {
+    if(this.env.OPENAI_ENABLED==='true'){const target=this.textTarget(teacher);return target?[target]:[];}
     if (teacher && typeof teacher === 'object' && teacher.role === 'teacher' && (!teacher.isAdmin || teacher.personalKeys)) {
       if (!this.accounts.unchanged(teacher)) return [];
       return providerChoices({...this.env,GROQ_API_KEY:teacher.credentials.groq,OPENAI_API_KEY:teacher.credentials.openai,
@@ -185,7 +245,7 @@ export class VocabularyService {
   }
 
   dictationEnabled() {
-    return this.env.AUDIO_ENABLED === 'true' && !!this.env.OPENAI_API_KEY;
+    return this.env.AUDIO_ENABLED === 'true' && !!this.accounts.audioTarget(this.aiIdentity(null));
   }
 
   publicConfig() {
@@ -405,7 +465,7 @@ export class VocabularyService {
       const cached = entries.length - uncached;
       const owner = 'session:' + identity.sid + ':';
       if (uncached) {
-        if (!this.enabled(teacher) || !this.providers(teacher ? identity : false).length) fail(503, 'generation_offline', 'AI generation is unavailable. Connect your provider key or import approved content.');
+        if (!this.enabled(teacher) || !this.providers(teacher ? identity : false).length) fail(503, 'generation_offline', teacher && this.aiRouteState(identity).directExhausted ? 'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.' : 'AI generation is unavailable. Connect your provider key or import approved content.');
         const active = jobs.find((job) => !terminal(job));
         if (active) {
           if (active.fingerprint === fingerprint) return { detail: this.jobDetail(active), existing: true };
@@ -484,7 +544,7 @@ export class VocabularyService {
         return { detail: this.defer(job, 'Classroom access to this job has expired or changed.') };
       }
       if (!this.enabled(teacher) || !this.providers(teacher ? identity : false).length) {
-        return { detail: this.defer(job, 'AI generation is unavailable. Your completed words are saved.') };
+        return { detail: this.defer(job, teacher && this.aiRouteState(identity).directExhausted ? 'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.' : 'AI generation is unavailable. Your completed words are saved.') };
       }
       const batch = this.rows("SELECT position, word, attempts FROM job_words WHERE job = ? AND status = 'pending' ORDER BY attempts, position LIMIT ?", id, job.batchSize);
       if (!batch.length) {
@@ -554,10 +614,14 @@ export class VocabularyService {
     const { job: reservedJob, lease, batch, words, target, day, budget, now, prefix, providerOffset } = reservation;
     let result;
     try {
-      result = await this.fetcher({
-        target, words, settings: reservedJob.settings, regeneration: reservedJob.regeneration,definitions:reservedJob.definitions,purpose:reservedJob.purpose,
+      result = await this.withTextProvider(identity,reservedJob.purpose==='spelling'?'sentences':'vocabulary',attemptTarget=>this.fetcher({
+        target:attemptTarget, words, settings: reservedJob.settings, regeneration: reservedJob.regeneration,definitions:reservedJob.definitions,purpose:reservedJob.purpose,
         maxCompletionTokens: budget.maxCompletionTokens, now
-      });
+      }),target,()=>this.atomic(()=>{
+        if(!this.one('SELECT id FROM leases WHERE id = ?',lease) || this.readJob(id,identity).status==='cancelled' || this.meter(day,prefix+'calls')>=LIMITS.calls || this.meter(day,prefix+'openRouterCalls')>=LIMITS.openRouterCalls)return false;
+        this.sql.exec('UPDATE leases SET expires = ? WHERE id = ?',this.now()+LEASE,lease);
+        this.charge(day,prefix+'calls',1);this.charge(day,prefix+'openRouterCalls',1);return true;
+      }));
     } catch {
       result = { records: [], unavailable: true };
     }
@@ -574,13 +638,14 @@ export class VocabularyService {
         if (!this.accounts.current(identity)) return this.jobDetail(job);
         return this.defer(job,'Teacher access or provider settings changed. Reload and retry.');
       }
-      const used = integer(result.tokens, 1, 1_000_000) ? result.tokens : result.rateLimited ? 0 : budget.reservedTokens;
+      const used = integer(result.tokens, 1, 1_000_000) ? result.tokens : result.rateLimited || result.rejected ? 0 : budget.reservedTokens;
       this.charge(day, prefix + 'tokens', used - budget.reservedTokens);
       if (result.retryInMs) {
         const retryAt = now + result.retryInMs;
-        this.sql.exec('INSERT INTO provider_delay VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET until = MAX(until, excluded.until)', prefix + target.model, retryAt);
+        this.sql.exec('INSERT INTO provider_delay VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET until = MAX(until, excluded.until)', prefix + (result.target?.model??target.model), retryAt);
       }
       if (job.status === 'cancelled') return this.jobDetail(job);
+      if(result.creditsExhausted)return this.defer(job,'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.');
       if (result.rateLimited) {
         job.providerOffset = providerOffset;
         job.batchSize = Math.max(5, Math.ceil(batch.length / 2));
@@ -921,13 +986,25 @@ export class VocabularyService {
     if (pathname === '/api/access' && method === 'POST') return json(await this.login(request, false));
     const imageResponse=await this.media.route(request);
     if(imageResponse)return imageResponse;
-    const teacherRoute = pathname.match(/^\/api\/teacher\/(login|accept|profile|keys|testkeys|preferences|sets|wordlist|library)(?:\/([^/]{1,288})(?:\/(retry|audio)(?:\/(\d{1,3}-(?:s|[ve]\d)))?)?)?$/);
+    const teacherRoute = pathname.match(/^\/api\/teacher\/(login|accept|profile|keys|testkeys|preferences|sets|wordlist|library|usage)(?:\/([^/]{1,288})(?:\/(retry|audio)(?:\/(\d{1,3}-(?:s|[ve]\d)))?)?)?$/);
     if (teacherRoute) {
       let [,action,id,operation,prompt] = teacherRoute;
       if (id) { try { id = decodeURIComponent(id); } catch { notFound(); } if (!shortId(id)) notFound(); }
       if (['login','accept'].includes(action) && method === 'POST' && !id) return json(await this.accounts.access(request,await bodyOf(request,2048),action === 'accept'));
       const identity = await this.principal(request);
       if (identity.role !== 'teacher') fail(403,'forbidden','Teacher access is required.');
+      if(action==='usage' && !id && ['GET','PUT'].includes(method)) {
+        if(method==='PUT'){const input=await bodyOf(request,2048);this.atomic(()=>{if(!this.accounts.unchanged(identity))fail(409,'account_changed','Your account changed. Reload before updating usage settings.');this.usageTracker.saveSettings(identity,input);});}
+        return Response.json(this.usageDetail(identity),{headers:{'Cache-Control':'no-store'}});
+      }
+      if(action==='usage' && id==='direct' && method==='POST') {
+        if(!this.accounts.unchanged(identity))fail(409,'account_changed','Your account changed. Reload before resetting the provider.');
+        this.save('openaiExhausted:'+identity.teacherId,null);
+        const block='audioBlocked:'+ [AUDIO_PROVIDER,AUDIO_MODEL,AUDIO_VOICE,identity.teacherId].join(':');
+        if(this.saved(block)?.code==='provider_credits')this.save(block,null);
+        return Response.json(this.usageDetail(identity),{headers:{'Cache-Control':'no-store'}});
+      }
+
       if(action==='library' && !id && ['GET','PUT'].includes(method))return Response.json(method==='GET'?this.accounts.getLibrary(identity):this.accounts.saveLibrary(identity,await bodyOf(request,1048576)),{headers:{'Cache-Control':'no-store'}});
       if (action === 'wordlist' && method === 'POST' && !id) return json(await extractWordList(this,identity,await bodyOf(request,1500000)));
       if (action === 'profile' && method === 'GET' && !id) return json(this.accounts.profile(identity));

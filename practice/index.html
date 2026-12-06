@@ -929,7 +929,7 @@ label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),sel
 <div id="teacher-workspace-actions" class="section" hidden>
  <p id="setup-set-summary" class="hint" role="status"></p>
  <div class="actions"><button type="button" id="teacher-open-publishing" disabled>Prepare &amp; share</button><button id="teacher-open-drafting" type="button" class="secondary" hidden>Prepare vocabulary</button></div>
- <details id="teacher-settings-disclosure"><summary>Teacher settings</summary><div class="actions"><button id="teacher-open-connections" type="button" class="ghost">API keys</button><button id="teacher-open-presets" type="button" class="ghost">Grade defaults</button><button id="teacher-open-invitations" type="button" class="ghost" hidden>Administration</button></div></details>
+ <details id="teacher-settings-disclosure"><summary>Teacher settings</summary><div class="actions"><button id="teacher-open-connections" type="button" class="ghost">API keys</button><button id="teacher-open-usage" type="button" class="ghost">AI usage &amp; backup</button><button id="teacher-open-presets" type="button" class="ghost">Grade defaults</button><button id="teacher-open-invitations" type="button" class="ghost" hidden>Administration</button></div></details>
 </div></section>
 <section id="prepare-share-screen" class="screen panel" hidden aria-labelledby="workspace-title">
  <header class="row between workspace-heading"><div><p id="workspace-set-name" class="subhead"></p><h1 id="workspace-title" tabindex="-1">Prepare &amp; share</h1></div><div class="actions"><details id="workspace-more"><summary aria-label="More set actions">•••</summary><div id="workspace-menu" class="stack"><details id="workspace-audio-details"><summary>Recording details</summary><div id="workspace-audio-slot"></div></details><button id="workspace-preview-draft" type="button" class="ghost">Preview private draft (device voice)</button><button id="workspace-back" type="button" class="ghost">Back to sets</button><button id="workspace-teacher-settings" type="button" class="ghost">Teacher settings</button></div></details><button id="workspace-export-set" type="button" class="ghost"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg> Export Set</button></div></header>
@@ -939,13 +939,13 @@ label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),sel
  <section id="workspace-terms-section" class="workspace-section workspace-words" aria-labelledby="workspace-words-title">
   <h2 id="workspace-words-title" tabindex="-1">Terms</h2><details id="workspace-words-editor" open><summary>Edit terms <span id="workspace-words-summary" class="hint"></span></summary>
   <div class="stack"><div><label for="workspace-name">Set name</label><input id="workspace-name" type="text" maxlength="80" autocomplete="off" required></div>
-   <div><label for="workspace-words">Words to practice</label><textarea id="workspace-words" rows="7" spellcheck="false" aria-describedby="workspace-words-help" required></textarea><p id="workspace-words-help" class="hint">Up to 200 words or phrases, one per line. Word changes save automatically and prepare paid Marin recordings. Unchanged recordings are reused.</p></div></div>
+   <div><label for="workspace-words">Words to practice</label><textarea id="workspace-words" rows="7" spellcheck="false" aria-describedby="workspace-words-help" required></textarea><p id="workspace-words-help" class="hint">Up to 200 words or phrases, one per line. Word changes save automatically and prepare paid AI recordings. Unchanged recordings are reused.</p></div></div>
   <div class="workspace-save-status"><p id="workspace-word-status" class="status" role="status"></p><button id="workspace-save-retry" type="button" class="secondary" hidden>Retry saving</button></div>
   </details>
   <div class="actions"><button id="workspace-import-terms" type="button" class="ghost">Import Set</button><button id="workspace-export-images" type="button" class="ghost">Export Set</button></div>
  </section>
  <section id="workspace-audio" class="workspace-section stack" aria-labelledby="workspace-audio-title">
-  <h2 id="workspace-audio-title" tabindex="-1">Review recordings</h2><p class="audio-subtitle">New recordings use Marin: word → sentence → word</p><div class="audio-toolbar"><label class="audio-search" for="workspace-audio-search"><span class="sr">Find a term</span><input id="workspace-audio-search" type="search" placeholder="Find a term" autocomplete="off"></label><div class="audio-filter-buttons" aria-label="Filter recordings"><button id="workspace-audio-all" type="button" aria-pressed="true">All terms</button><button id="workspace-audio-attention" type="button" aria-pressed="false">Needs attention</button></div><select id="workspace-audio-filter" hidden aria-label="Filter recordings"><option value="all">All terms</option><option value="attention">Needs attention</option></select></div>
+  <h2 id="workspace-audio-title" tabindex="-1">Review recordings</h2><p class="audio-subtitle">New direct recordings use Marin; backup uses Alloy: word → sentence → word</p><div class="audio-toolbar"><label class="audio-search" for="workspace-audio-search"><span class="sr">Find a term</span><input id="workspace-audio-search" type="search" placeholder="Find a term" autocomplete="off"></label><div class="audio-filter-buttons" aria-label="Filter recordings"><button id="workspace-audio-all" type="button" aria-pressed="true">All terms</button><button id="workspace-audio-attention" type="button" aria-pressed="false">Needs attention</button></div><select id="workspace-audio-filter" hidden aria-label="Filter recordings"><option value="all">All terms</option><option value="attention">Needs attention</option></select></div>
   <p id="audio-word-summary" class="hint" role="status"></p>
   <div class="actions"><button id="workspace-prepare-spelling" type="button">Prepare missing sentences and audio</button><button id="workspace-retry-audio" type="button" class="secondary" hidden>Retry failed recordings</button><button id="workspace-fix-keys" type="button" class="secondary" hidden>Connect OpenAI for recordings</button></div>
   <p id="workspace-audio-progress" class="status" role="status"></p><div id="workspace-audio-job-actions"></div><div id="workspace-audio-list" class="audio-list"></div><p id="workspace-audio-empty" class="hint" role="status" hidden></p>
@@ -966,7 +966,7 @@ label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),sel
 <dialog id="tools-dialog" class="tools-dialog" aria-labelledby="tools-title"><div class="tools-panel">
  <div class="row between tools-heading"><div><h1 id="tools-title">Tools</h1><p class="subhead">Back up your work and adjust practice preferences.</p></div><button id="close-tools" class="ghost" aria-label="Close tools">Close</button></div>
  <section class="tool-section"><h2>Backup and restore</h2><p class="hint">Create a saved copy of your word lists before clearing browser data.</p><div class="actions"><button id="export-images" type="button" class="secondary">Export Set</button><button id="terms-template-guide" type="button" class="ghost">Download CSV import template</button><button id="export-json" class="secondary">Export full backup</button><button id="import-json" class="secondary">Import backup</button><button id="library-export-recovery" type="button" class="ghost small">Export device recovery data</button></div><fieldset class="transfer-components"><legend>Include when exporting or restoring a backup</legend><label class="checkline"><input id="backup-audio" type="checkbox" checked> Audio</label><label class="checkline"><input id="backup-images" type="checkbox" checked> Images</label></fieldset><input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" hidden><button id="images-offline" type="button" class="ghost">Save selected set images for offline use</button><p id="images-offline-status" class="hint" role="status"></p><p class="hint">Backups with audio or images download as ZIP files. Older JSON backups still work. Only existing recordings are included; exporting does not generate paid audio.</p><p id="backup-status" class="status" role="status"></p></section>
- <section id="tools-api-keys" class="tool-section" hidden><h2>API keys</h2><p class="hint">Manage your OpenAI key for sentences, vocabulary, Marin audio, and extracting words from files or images.</p><div class="actions"><button id="open-teacher" type="button" class="secondary">API keys</button></div></section>
+ <section id="tools-api-keys" class="tool-section" hidden><h2>API keys</h2><p class="hint">Manage your OpenAI key for sentences, vocabulary, Marin audio, and extracting words from files or images.</p><div class="actions"><button id="open-teacher" type="button" class="secondary">API keys</button><button id="tools-open-usage" type="button" class="secondary" hidden>AI usage &amp; backup</button></div></section>
  <section id="tools-teaching-options" class="tool-section"><h2>Teaching options</h2><p id="tools-teaching-help" class="hint">Defaults for local practice and new student links. Shared sets have their own rules in Prepare &amp; share.</p><div id="local-teaching-defaults" class="stack teaching-options">
   <label class="checkline"><input id="retype-toggle" type="checkbox"><span>Require a correct second attempt after a spelling error</span></label>
   <label class="checkline"><input id="allow-variants" type="checkbox"><span>Allow teacher-approved spelling variants in vocabulary and tests</span></label>
@@ -986,7 +986,7 @@ label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),sel
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build e30e99d2bd9f</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 7bb11d353ec1</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -1072,24 +1072,38 @@ label:not(.theme-control) > :is(input:not([type=checkbox]):not([type=radio]),sel
 </div></dialog>
 <dialog id="teacher-dialog" class="tools-dialog" aria-labelledby="teacher-title"><div class="tools-panel stack">
  <div class="row between teacher-dialog-heading"><h1 id="teacher-title">Online vocabulary tools</h1><div class="actions"><button type="button" id="teacher-settings-back" class="ghost" hidden>Back to settings</button><button type="button" id="teacher-logout" class="ghost" hidden>Sign out</button><button type="button" id="teacher-close" class="ghost" autofocus>Close</button></div></div>
- <nav id="teacher-view-nav" class="actions" aria-label="Teacher task navigation" hidden><button id="teacher-nav-setup" type="button" class="ghost" aria-pressed="false">API keys</button><button id="teacher-nav-presets" type="button" class="ghost" aria-pressed="false">Grade defaults</button><button id="teacher-nav-prepare" type="button" class="ghost" aria-pressed="false">Prepare vocabulary</button><button id="teacher-nav-share" type="button" class="ghost" aria-pressed="false">Student link</button><button id="teacher-nav-administration" type="button" class="ghost" aria-pressed="false">Administration</button></nav>
+ <nav id="teacher-view-nav" class="actions" aria-label="Teacher task navigation" hidden><button id="teacher-nav-setup" type="button" class="ghost" aria-pressed="false">API keys</button><button id="teacher-nav-usage" type="button" class="ghost" aria-pressed="false">AI usage &amp; backup</button><button id="teacher-nav-presets" type="button" class="ghost" aria-pressed="false">Grade defaults</button><button id="teacher-nav-prepare" type="button" class="ghost" aria-pressed="false">Prepare vocabulary</button><button id="teacher-nav-share" type="button" class="ghost" aria-pressed="false">Student link</button><button id="teacher-nav-administration" type="button" class="ghost" aria-pressed="false">Administration</button></nav>
  <form id="teacher-connect" class="stack"><div id="teacher-url-field"><label for="teacher-url">WordLab service URL</label><input type="url" id="teacher-url" placeholder="https://api.wordlab.mtomlinson.ca" required></div>
   <div><label for="teacher-login-kind">Sign-in method</label><select id="teacher-login-kind"><option value="owner" selected>Site owner</option><option value="teacher">Teacher account</option></select></div>
   <div id="teacher-username-field"><label for="teacher-username">Username</label><input id="teacher-username" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,39}" title="3–40 letters, numbers, underscores or hyphens" autocapitalize="none" spellcheck="false" required></div>
   <div id="teacher-name-field" hidden><label for="teacher-name">Display name</label><input id="teacher-name" autocomplete="name" maxlength="80"></div>
   <div><label id="teacher-secret-label" for="teacher-secret">Password</label><input id="teacher-secret" type="password" autocomplete="current-password" required></div><div class="actions"><button type="submit" id="teacher-login">Sign in</button><button type="submit" id="class-login" class="secondary" formnovalidate>Use class code</button></div></form>
  <p id="teacher-status" class="status" role="status"></p>
- <section id="teacher-settings-menu" class="stack" hidden aria-labelledby="teacher-title"><p class="hint">Manage API keys, grade defaults, and teacher access.</p><div class="actions"><button id="settings-connections" type="button" class="secondary">API keys</button><button id="settings-presets" type="button" class="secondary">Grade defaults</button><button id="settings-administration" type="button" class="ghost" hidden>Administration</button></div></section>
+ <section id="teacher-settings-menu" class="stack" hidden aria-labelledby="teacher-title"><p class="hint">Manage API keys, grade defaults, and teacher access.</p><div class="actions"><button id="settings-connections" type="button" class="secondary">API keys</button><button id="settings-usage" type="button" class="secondary">AI usage &amp; backup</button><button id="settings-presets" type="button" class="secondary">Grade defaults</button><button id="settings-administration" type="button" class="ghost" hidden>Administration</button></div></section>
 
  <section id="teacher-account" class="tool-section stack" hidden aria-labelledby="teacher-account-title">
   <h2 id="teacher-account-title">Your API keys</h2><p id="teacher-account-name" class="hint"></p>
   <p class="hint">Your keys pay for your AI requests. WordLab stores them encrypted on its server and uses them only for your work. Students replay saved recordings without AI requests.</p>
   <form id="teacher-keys-form" class="stack" autocomplete="off">
    <div><label for="teacher-openai-key">OpenAI API key · sentences, vocabulary, Marin audio, and word extraction <span id="teacher-openai-status"></span></label><input id="teacher-openai-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
-   <details id="teacher-key-options"><summary>Remove saved key</summary><div class="stack"><label class="checkline"><input id="teacher-delete-openai" type="checkbox"> Remove saved OpenAI key</label></div></details>
-   <p class="hint">Each invited teacher needs their own OpenAI API key for paid sentences, vocabulary, Marin recordings, and word extraction from files or images. The site owner can use the server-configured key. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
+   <div><label for="teacher-openrouter-key">OpenRouter backup key · OpenAI models only <span id="teacher-openrouter-status"></span></label><input id="teacher-openrouter-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved backup key"></div>
+   <details id="teacher-key-options"><summary>Remove saved keys</summary><div class="stack"><label class="checkline"><input id="teacher-delete-openai" type="checkbox"> Remove saved OpenAI key</label><label class="checkline"><input id="teacher-delete-openrouter" type="checkbox"> Remove saved OpenRouter backup key</label></div></details>
+   <p class="hint">Each invited teacher needs their own OpenAI API key for paid sentences, vocabulary, Marin recordings, and word extraction from files or images. The site owner can use the server-configured key. Direct OpenAI is used first. An optional OpenRouter backup uses your own credits only after a verified direct billing-exhaustion error. Rate limits do not switch providers. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
    <div class="actions"><button id="teacher-keys-save" type="submit">Save API keys</button><button id="teacher-test-keys" type="button" class="secondary">Test saved keys</button></div>
   </form><p id="teacher-account-status" class="status" role="status"></p>
+ </section>
+ <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-usage-title">
+  <h2 id="teacher-usage-title">AI usage &amp; backup</h2>
+  <p class="hint">Estimated WordLab costs in USD for this teacher only. Other apps and other users sharing your provider organization are not tracked. Prior usage is not backfilled. This is not your actual account balance or an automatic reading of your OpenAI grant.</p>
+  <div class="actions"><button id="teacher-usage-refresh" type="button" class="secondary">Refresh WordLab usage</button><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">OpenAI Billing</a><a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">OpenAI Usage</a></div>
+  <dl><dt>Today (UTC)</dt><dd id="teacher-usage-today"></dd><dt>This month (UTC)</dt><dd id="teacher-usage-month"></dd><dt>Since tracking began (UTC)</dt><dd id="teacher-usage-total"></dd></dl>
+  <p id="teacher-usage-coverage" class="hint"></p>
+  <details><summary>By feature and provider since tracking began</summary><h3>Feature</h3><ul id="teacher-usage-features"></ul><h3>Provider</h3><ul id="teacher-usage-providers"></ul></details>
+  <p id="teacher-usage-route" class="hint"></p>
+  <form id="teacher-usage-settings" class="stack"><label class="checkline"><input id="teacher-fallback-enabled" type="checkbox" checked> Automatically use OpenAI models through OpenRouter after verified direct credit exhaustion</label><p class="hint">Uses your saved OpenRouter backup key and balance: OpenAI GPT-6 Luna for sentences, vocabulary, and extraction; OpenAI Alloy for new backup recordings. Direct recordings use Marin. Ordinary rate limits, network failures, and invalid keys do not trigger backup. Existing recordings and student links stay unchanged.</p><button id="teacher-usage-save" type="submit">Save backup setting</button></form>
+  <div class="actions"><button id="teacher-usage-keys" type="button" class="secondary">Manage API keys</button><button id="teacher-usage-direct" type="button" class="ghost">Try direct OpenAI again</button></div><p class="hint">Trying direct again clears WordLab's saved exhaustion flag. It makes no paid probe; the next requested generation tries direct OpenAI.</p>
+  <details><summary>Optional manual Billing checkpoint</summary><form id="teacher-usage-checkpoint" class="stack"><p class="hint">Copy a remaining credit amount from Billing yourself. Saving records a new checkpoint; it does not read your account or prevent charges.</p><div><label for="teacher-balance-usd">Credit amount at checkpoint (USD, optional)</label><input id="teacher-balance-usd" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="No checkpoint"></div><div><label for="teacher-balance-expiry">Credit expiration date (optional)</label><input id="teacher-balance-expiry" type="date"></div><button id="teacher-checkpoint-save" type="submit">Save checkpoint</button></form></details>
+  <p id="teacher-usage-balance" class="hint"></p><p id="teacher-usage-status" class="status" role="status"></p>
  </section>
  <section id="teacher-grade-defaults" class="stack" hidden aria-labelledby="teacher-title"><p class="hint">Reading complexity defaults for new sets, not curriculum requirements. Saving a grade never changes existing sets or generates AI content.</p><div><label for="preset-grade">Grade to edit</label><select id="preset-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select></div><form id="preset-form" class="stack"><div><label for="preset-readingLevel">Reading grade</label><input id="preset-readingLevel" type="number" min="1" max="12" required></div><details id="preset-advanced"><summary>More vocabulary defaults</summary><div class="stack"><div class="settings teacher-fields"><div><label for="preset-practiceSentences">Practice sentences per word</label><input id="preset-practiceSentences" type="number" min="1" max="5" required></div><div><label for="preset-exampleSentences">Examples per word</label><input id="preset-exampleSentences" type="number" min="1" max="2" required></div></div><div><label for="preset-dialect">Spelling dialect</label><select id="preset-dialect"><option value="original">Keep original spelling</option><option value="american">American English</option><option value="british">British English</option><option value="canadian">Canadian English</option></select></div><div class="settings teacher-checkboxes"><label class="checkline"><input id="preset-esl" type="checkbox"> Use plain English in definitions</label><label class="checkline"><input id="preset-distractors" type="checkbox"> Write incorrect choices for tests</label><label class="checkline"><input id="preset-explanations" type="checkbox"> Explain the answers</label><label class="checkline"><input id="preset-reuseApproved" type="checkbox"> Reuse matching approved vocabulary</label></div><p class="hint">Textbook context and intended meaning are always blank in reusable defaults. Add them to an individual set.</p></div></details><button id="preset-save" type="submit">Save this grade’s defaults</button></form><p id="preset-status" class="status" role="status"></p></section>
  <div id="teacher-drafting-info" class="stack" hidden>
@@ -7655,6 +7669,7 @@ let workspaceAudioSnapshot = '';
 let audioStatusTimer;
 let privateAudioTimer;
 let restoringTeacherSets = false;
+let teacherUsageRequest = 0;
 let teacherLoginRequest = 0;
 const teacherSaves = new Map();
 let teacherPresets = GenerationSettings.presets();
@@ -7791,22 +7806,23 @@ function renderTeacherView(view) {
  if(view==='tools' && ai.role==='teacher' && ai.token)view='setup';
  const workspace = view === 'workspace';
  if(!workspace && $('teacher-job-actions').parentElement!==$('teacher-job'))$('teacher-job').append($('teacher-job-actions'));
- const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
+ const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',usage:'AI usage & backup',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
  const list=selectedList();
  $('teacher-view-nav').hidden=entryPage!=='offline' || ai.role!=='teacher' || !ai.token;
- for (const name of ['setup','presets','prepare','share','administration']) {
+ for (const name of ['setup','usage','presets','prepare','share','administration']) {
   const button=$('teacher-nav-'+name);button.setAttribute?.('aria-pressed',String(name===view));
   button.disabled=['prepare','share'].includes(name) && !list;
   if(name==='administration')button.hidden=!ai.teacher?.isAdmin;
  }
  $('teacher-dialog').dataset.view=view;
  $('teacher-settings-menu').hidden=view!=='settings';
- $('teacher-settings-back').hidden=entryPage!=='teacher' || !ai.token || !['setup','presets','administration'].includes(view);
+ $('teacher-settings-back').hidden=entryPage!=='teacher' || !ai.token || !['setup','usage','presets','administration'].includes(view);
  $('settings-administration').hidden=!ai.teacher?.isAdmin;
  $('teacher-title').textContent=(titles[view] || titles.tools)+(['prepare','share'].includes(view)&&list?' · '+list.name:'');
  $('teacher-connect').hidden=!!ai.token;
  $('teacher-account').hidden=view!=='setup' || !ai.token;
  $('teacher-grade-defaults').hidden=view!=='presets' || !ai.token;
+ $('teacher-usage').hidden=view!=='usage' || ai.role!=='teacher' || !ai.token || entryPage==='student';
  $('teacher-private-audio').hidden=!(workspace || ['prepare','share'].includes(view)) || !ai.token || !list;
  $('teacher-job').hidden=!(workspace || ['prepare','tools'].includes(view)) || !ai.token;
  $('teacher-drafting-info').hidden=!(workspace || view==='prepare') || !ai.token || !!ai.config.generationEnabled;
@@ -8056,7 +8072,7 @@ function spellingAudioControls(row,list) {
   const label=document.createElement('label');label.textContent=labelText;label.append(input);form.append(label);
  }
  pronunciation.placeholder='For example: dee-moat or demote,';
- const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid OpenAI Marin audio. Unchanged recordings are reused.';
+ const help=document.createElement('p');help.className='hint audio-cost-note';help.textContent='Rebuilding uses paid audio: direct Marin or backup Alloy. Unchanged recordings are reused.';
  const accepted=document.createElement('p');accepted.className='hint audio-spelling-note';accepted.textContent='Accepted spelling stays: ';const spellingWord=document.createElement('strong');spellingWord.textContent=row.word;accepted.append(spellingWord);
  const result=document.createElement('p');result.setAttribute('role','status');
  const saveAudio=document.createElement('button');saveAudio.type='submit';saveAudio.textContent='Save & rebuild recording';
@@ -8283,7 +8299,7 @@ async function flushWorkspaceWords() {
  return !edit.error;
 }
 function initTeacherViewNavigation() {
- for (const view of ['setup','presets','prepare','share','administration']) $('teacher-nav-'+view).onclick=()=>showTeacherTools(view);
+ for (const view of ['setup','usage','presets','prepare','share','administration']) $('teacher-nav-'+view).onclick=()=>showTeacherTools(view);
 }
 function teacherStorageKey() {
  return 'spell.teacher:' + encodeURIComponent(ai.root) + ':' + encodeURIComponent(ai.teacher.id);
@@ -8332,24 +8348,30 @@ async function loadTeacherWorkspace() {
 }
 
 function teacherKeyChanges() {
- const value = $('teacher-openai-key').value.trim();
- if ($('teacher-delete-openai').checked) return {openai:null};
- return value ? {openai:value} : {};
+ const body={};
+ for(const provider of ['openai','openrouter']) {
+  const value=$('teacher-'+provider+'-key').value.trim();
+  if($('teacher-delete-'+provider).checked)body[provider]=null;
+  else if(value)body[provider]=value;
+ }
+ return body;
 }
 
-function renderTeacherProfile(profile) {
+function renderTeacherProfile(profile,{preserveKeyInputs=false}={}) {
  ai.teacher = profile.teacher;
  ai.config = profile.config;
  ai.keys = {...profile.keys};
  $('teacher-account-name').textContent = profile.teacher.name + ' · ' + profile.teacher.username;
- $('teacher-openai-status').textContent = profile.keys.openai ? '— key saved' : '— no key saved';
- $('teacher-openai-key').value = '';
- $('teacher-delete-openai').checked = false;
+ for(const provider of ['openai','openrouter']) {
+  $('teacher-'+provider+'-status').textContent=profile.keys[provider]?'— key saved':'— no key saved';
+  if(!preserveKeyInputs){$('teacher-'+provider+'-key').value='';$('teacher-delete-'+provider).checked=false;}
+ }
  if (profile.message || profile.reconnect?.length) $('teacher-account-status').textContent = profile.message || 'Reenter your '+profile.reconnect.join(' and ')+' key to reconnect.';
  refreshTeacher();
 }
 
 function resetTeacherWorkspace() {
+ ++teacherUsageRequest;clearTeacherUsage();
  if(typeof resetLibraryRuntime==='function')resetLibraryRuntime();
  if(typeof resetWordListUpload==='function')resetWordListUpload();
  resetMediaUI();
@@ -8606,7 +8628,72 @@ async function refreshTeacherAccounts() {
  }
 }
 
+function usageDollars(nanoUsd) {
+ if(typeof nanoUsd!=='number' || !Number.isFinite(nanoUsd) || nanoUsd<0)return 'Unknown';
+ if(nanoUsd>0 && nanoUsd<1000)return '< $0.000001';
+ return '$'+(nanoUsd/1e9).toFixed(6);
+}
+function usageAggregate(row) {
+ if(!row)return 'Unknown';
+ const cost=row.nanoUsd===0 && row.requests>0 && row.unknownRequests>=row.requests?'Unknown':usageDollars(row.nanoUsd);
+ return cost+' estimated known cost · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unknown-cost attempts';
+}
+function clearTeacherUsage() {
+ for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
+ for(const id of ['teacher-usage-features','teacher-usage-providers'])$(id).replaceChildren();
+ $('teacher-balance-usd').value='';$('teacher-balance-expiry').value='';$('teacher-fallback-enabled').checked=true;
+}
+function renderTeacherUsage(usage) {
+ for(const period of ['today','month','total'])$('teacher-usage-'+period).textContent=usageAggregate(usage.periods?.[period]);
+ const started=Number.isFinite(usage.startedAt)?new Date(usage.startedAt).toISOString().slice(0,10):'unknown';
+ $('teacher-usage-coverage').textContent='Tracking began '+started+' (UTC). Pricing date: '+(usage.pricingDate || 'unknown')+'. Unknown-cost attempts are not included in known costs; missing receipts and unsupported pricing are never counted as free.';
+ for(const [name,key] of [['features','byFeature'],['providers','byProvider']]) {
+  const host=$('teacher-usage-'+name);host.replaceChildren();
+  for(const [label,row] of Object.entries(usage[key] || {})){const item=document.createElement('li');item.textContent=label+': '+usageAggregate(row);host.append(item);}
+ }
+ const route=usage.routing || {};
+ const reasons={direct:'direct OpenAI first',credits_exhausted:'direct OpenAI credits are exhausted',backup_disabled:'automatic backup is disabled',backup_key_required:'add your own OpenRouter backup key',openai_key_required:'add your own direct OpenAI key'};
+ const provider={openai:'Direct OpenAI',openrouter:'OpenAI models through OpenRouter',unavailable:'Unavailable'};
+ $('teacher-usage-route').textContent='Current route: '+(provider[route.activeProvider] || 'Unknown')+' — '+(reasons[route.reason] || 'route not reported')+'. New direct recordings use Marin; backup recordings use OpenAI Alloy through OpenRouter. Existing clips retain their recorded voice.'+(route.audioPaused?' New audio is paused. Existing recordings still play.':'');
+ $('teacher-fallback-enabled').checked=usage.settings?.fallbackEnabled!==false;
+ $('teacher-balance-usd').value=usage.settings?.manualBalanceUsd ?? '';
+ $('teacher-balance-expiry').value=usage.settings?.expiresOn || '';
+ const balance=usage.balance;
+ $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unknown-cost attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
+ $('teacher-usage-direct').disabled=!route.directExhausted;
+}
+async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {
+ if(ai.role!=='teacher' || !ai.token || entryPage==='student')return;
+ const {root,token}=ai,request=++teacherUsageRequest;
+ const directDisabled=$('teacher-usage-direct').disabled;
+ const current=()=>ai.root===root && ai.token===token && teacherUsageRequest===request;
+ const controls=['teacher-usage-refresh','teacher-usage-save','teacher-checkpoint-save','teacher-usage-direct','teacher-fallback-enabled','teacher-balance-usd','teacher-balance-expiry'];
+ for(const id of controls)$(id).disabled=true;
+ $('teacher-usage-status').textContent=method==='GET'?'Loading your WordLab usage…':'Saving…';
+ try {
+  const usage=await service(path,{root,token,method,...(body?{body}:{})});
+  if(!current())return;
+  if(path==='/teacher/usage/direct' || method==='PUT' && Object.hasOwn(body || {},'fallbackEnabled')) {
+   const profile=await service('/teacher/profile',{root,token});
+   if(!current())return;
+   renderTeacherProfile(profile,{preserveKeyInputs:true});renderSetWorkspace();
+  }
+  renderTeacherUsage(usage);$('teacher-usage-status').textContent=method==='GET'?'WordLab usage refreshed. No provider billing request was made.':'Saved. No paid probe was made.';
+ }catch(error){if(current()){$('teacher-usage-status').textContent='Could not load or save usage. '+error.message;$('teacher-usage-direct').disabled=directDisabled;}}
+ finally{if(current())for(const id of controls.filter(id=>id!=='teacher-usage-direct'))$(id).disabled=false;}
+}
+
 function initTeacherAccounts() {
+ $('teacher-usage-refresh').onclick=()=>loadTeacherUsage();
+ $('teacher-usage-direct').onclick=()=>loadTeacherUsage({path:'/teacher/usage/direct',method:'POST'});
+ $('teacher-usage-keys').onclick=()=>showTeacherTools('setup');
+ $('teacher-usage-settings').onsubmit=async event=>{event.preventDefault();await loadTeacherUsage({method:'PUT',body:{fallbackEnabled:$('teacher-fallback-enabled').checked}});};
+ $('teacher-usage-checkpoint').onsubmit=async event=>{
+  event.preventDefault();const value=$('teacher-balance-usd').value.trim(),amount=value===''?null:Number(value);
+  if(amount!==null && (!Number.isFinite(amount) || amount<0 || amount>1000000 || !/^\d+(?:\.\d{1,2})?$/.test(value))){$('teacher-usage-status').textContent='Enter USD from 0 to 1,000,000 with at most two decimal places, or leave it blank.';return;}
+  await loadTeacherUsage({method:'PUT',body:{manualBalanceUsd:amount,expiresOn:$('teacher-balance-expiry').value || null}});
+ };
+
  $('teacher-test-keys').onclick = teacherAction(async ()=>{
   const {root,token} = ai; $('teacher-test-keys').disabled = true;
   $('teacher-account-status').textContent = 'Testing saved keys without generating speech or text…';
@@ -8614,7 +8701,7 @@ function initTeacherAccounts() {
    const result = await service('/teacher/testkeys',{root,token,method:'POST'});
    if (ai.token !== token) return;
    const labels = {connected:'connected',missing:'no key saved',invalid:'key rejected — reenter it',unavailable:'could not verify — retry later'};
-   $('teacher-account-status').textContent = 'OpenAI (sentences, audio, and extraction): '+(labels[result.openai] || 'could not verify')+'.';
+   $('teacher-account-status').textContent = 'OpenAI (sentences, audio, and extraction): '+(labels[result.openai] || 'could not verify')+'. OpenRouter backup: '+(labels[result.openrouter] || 'could not verify')+'.';
   } finally { $('teacher-test-keys').disabled = !ai.token; }
  });
  $('teacher-keys-form').onsubmit = async event => {
@@ -8738,6 +8825,7 @@ function refreshTeacher() {
  $('teacher-open-invitations').hidden = !administrator;
  $('teacher-open-drafting').disabled = !teacher || !canDraft || !selectedList();
  $('teacher-account').hidden = !teacher || !signedIn;
+ $('tools-open-usage').hidden = !teacher || !signedIn || entryPage==='student';
  refreshTeacherLogin();
  if (entryPage === 'teacher') {
   const toolsTitle = 'API keys';
@@ -8944,7 +9032,7 @@ function renderSharing() {
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
  $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use Tools → Recover saved sets. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
-    (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid Marin recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
+    (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
     'Review and approve the remaining vocabulary drafts before sharing.' : !approved.length ?
      'Add and approve vocabulary, or choose Spelling to share this word list.' : mode === 'mixed' ?
@@ -9057,6 +9145,7 @@ async function showTeacherTools(view = 'tools') {
   }
   $('workspace-title').focus();
  } else dialog.showModal();
+ if(view==='usage')await loadTeacherUsage();
  if(view==='presets') {
   writeGenerationForm('preset',presetForGrade(Number($('preset-grade').value)||5));
   try { await loadTeacherPreferences(); } catch(error) { if(sharing===current)$('preset-status').textContent='Could not load saved defaults. Built-in defaults are available. '+error.message; }
@@ -9163,7 +9252,7 @@ function initTeacher() {
  $('tools-open-presets').onclick=()=>showTeacherTools('presets');
  $('workspace-fix-keys').onclick=()=>showTeacherTools('setup');
  $('teacher-settings-back').onclick=()=>showTeacherTools('settings');
- for(const [id,view] of [['settings-connections','setup'],['settings-presets','presets'],['settings-administration','administration']])
+ for(const [id,view] of [['settings-connections','setup'],['settings-usage','usage'],['settings-presets','presets'],['settings-administration','administration']])
   $(id).onclick=teacherAction(async()=>{await showTeacherTools(view);if(view==='administration')await refreshTeacherAccounts();});
  $('teacher-dialog').addEventListener('close',()=>{
   if(!$('prepare-share-screen').hidden && ai.token && $('teacher-dialog').dataset.view!=='workspace') {
@@ -9201,6 +9290,7 @@ function initTeacher() {
  });
  $('teacher-open-drafting').onclick = ()=>showTeacherTools('workspace');
  $('teacher-open-connections').onclick = ()=>showTeacherTools('setup');
+ for(const id of ['teacher-open-usage','tools-open-usage'])$(id).onclick=()=>showTeacherTools('usage');
  $('teacher-open-presets').onclick = ()=>showTeacherTools('presets');
  $('teacher-open-invitations').onclick = teacherAction(async ()=>{await showTeacherTools('administration');await refreshTeacherAccounts();});
  $('open-teacher').onclick = () => showTeacherTools(ai.role==='teacher'?'setup':'tools');
@@ -9322,7 +9412,7 @@ function initTeacher() {
   resetTeacherWorkspace(); KEY = entryPage === 'teacher' ? 'spell.teacher.signed-out' : 'spell.state';
   $('ai-context').value = ''; $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden = true;
   $('ai-usage-result').textContent = '';
-  for (const id of ['teacher-openai-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
+  for (const id of ['teacher-openai-status','teacher-openrouter-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
   $('teacher-login-kind').value = invitationToken() ? 'teacher' : 'owner';
   teacherStatus('Signed out.'); refreshTeacher();
   if (entryPage === 'teacher') showTeacherEntry();

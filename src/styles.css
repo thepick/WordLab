@@ -274,6 +274,7 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 #workspace-name { max-width: 36rem; }
 #workspace-words { min-height: 12rem; }
 #workspace-words-help { max-width: 65ch; margin: .5rem 0 0; line-height: 1.5; }
+.workspace-term-transfer-actions { padding-block-end: 1rem; }
 .workspace-save-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .65rem; }
 .workspace-save-status .status, #audio-word-summary { margin: 0; }
 #audio-word-summary { padding-top: .4rem; }

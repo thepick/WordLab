@@ -8,14 +8,14 @@ test('the inline Copy action copies the published link and recovers clipboard de
  h.run("sharing={list,records};$('shared-retype').checked=true;ai.published='https://site.test/practice/#pack=pack';ai.publishedListId=list.id;ai.publishedUpdatedAt=list.updatedAt;ai.publishedMode='spelling';ai.publishedHints=true;ai.publishedRetype=true;ai.publishedVariants=false;let copied='';copy=async text=>{copied=text;return true};renderSharing()");
  assert.equal(h.nodes.get('ai-share').hidden,false);assert.equal(h.nodes.get('ai-publish').hidden,true);
  await h.nodes.get('ai-share').onclick();assert.equal(h.run('copied'),'https://site.test/practice/#pack=pack');
- assert.match(h.nodes.get('ai-publish-status').textContent,/copied/);
+ assert.equal(h.nodes.get('ai-share-label').textContent,'Copied');assert.equal(h.context.$('ai-publish-status').textContent,'');assert.match(h.nodes.get('ai-copy-status').textContent,/copied/);
  h.run("copy=async()=>{throw Error('Denied')}");await h.nodes.get('ai-share').onclick();
- assert.equal(h.nodes.get('ai-student-link').selected,true);assert.match(h.nodes.get('ai-publish-status').textContent,/copy it manually/);
+ assert.equal(h.nodes.get('ai-student-link').selected,true);assert.equal(h.nodes.get('ai-share-label').textContent,'Copy failed');assert.equal(h.context.$('ai-publish-status').textContent,'');assert.match(h.nodes.get('ai-copy-status').textContent,/copy it manually/);
 });
 
 test('late Copy completion cannot announce an old account link in a new workspace',async()=>{
  const h=harness();h.run("sharing={list,records};ai.published='https://site.test/#pack=pack';ai.publishedListId=list.id;let release;copy=()=>new Promise(resolve=>release=resolve);$('ai-share').disabled=false;let copying=$('ai-share').onclick();ai.token='other-account';$('ai-publish-status').textContent='New account';release(true)");
- await h.run('copying');assert.equal(h.nodes.get('ai-publish-status').textContent,'New account');
+ await h.run('copying');assert.equal(h.context.$('ai-publish-status').textContent,'New account');assert.equal(h.context.$('ai-copy-status').textContent,'');assert.equal(h.context.$('ai-share-label').textContent,'');
 });
 
 test('a sharing blocker opens its exact approved word even when another word is a draft',async()=>{
@@ -106,7 +106,7 @@ test('a rule change while saving prevents a publish request for stale author cho
  await new Promise(resolve=>setImmediate(resolve));
  h.nodes.get('shared-variants').checked=true;h.run('release()');await pending;
  assert.equal(h.run('calls'),0);
- assert.match(h.nodes.get('ai-publish-status').textContent,/rules changed/i);
+ assert.match(h.context.$('ai-publish-status').textContent,/rules changed/i);
 });
 
 test('a rule change after a publish request starts never exposes its stale link as current',async()=>{
@@ -117,7 +117,7 @@ test('a rule change after a publish request starts never exposes its stale link 
  h.nodes.get('shared-retype').checked=false;h.run('release()');await pending;
  assert.equal(h.run('body.retypeOnMiss'),true);
  assert.equal(h.nodes.get('ai-link-actions').hidden,true);
- assert.match(h.nodes.get('ai-publish-status').textContent,/rules changed/i);
+ assert.match(h.context.$('ai-publish-status').textContent,/rules changed/i);
 });
 
 test('new link defaults are captured when opening the link view, and spelling keeps the variants snapshot',async()=>{
@@ -268,7 +268,7 @@ test('a copy failure leaves a ready visible link and Copy action without republi
  await h.nodes.get('ai-publish').onclick();
  assert.equal(h.run('posts'),1);assert.equal(h.nodes.get('ai-link-actions').hidden,false);
  assert.equal(h.nodes.get('ai-publish').textContent,'Copy student link');
- assert.match(h.nodes.get('ai-publish-status').textContent,/Student link ready/);
+ assert.match(h.context.$('ai-publish-status').textContent,/Student link ready/);
  assert.match(h.nodes.get('ai-student-link').value,/#pack=pack/);
 });
 
@@ -384,7 +384,7 @@ test('spelling links require saved sentences but existing links remain copyable'
  assert.equal(h.nodes.get('ai-publish').disabled,true);
  assert.match(h.nodes.get('ai-publish-readiness').textContent,/spelling sentence for every word/);
  await h.nodes.get('ai-publish').onclick();assert.equal(h.run('posts'),0);
- assert.match(h.nodes.get('ai-publish-status').textContent,/spelling sentence for every word/);
+ assert.match(h.context.$('ai-publish-status').textContent,/spelling sentence for every word/);
  h.run("ai.published='https://service.test/practice/#pack=pack';ai.publishedListId=list.id;ai.publishedMode='spelling';ai.publishedHints=true;ai.publishedRetype=$('shared-retype').checked;ai.publishedVariants=$('shared-variants').checked;ai.publishedUpdatedAt=list.updatedAt;let copies=0;copy=async()=>{copies++;return true};renderSharing()");
  assert.equal(h.nodes.get('ai-publish').disabled,false);await h.nodes.get('ai-publish').onclick();assert.equal(h.run('copies'),1);
 });
@@ -453,4 +453,11 @@ test('a late routing profile refresh cannot enable generation or change inputs i
  h.run(`ai.token='new-teacher';$('teacher-openrouter-key').value='new-account-draft';
  release({teacher:{id:'old'},keys:{openai:true},config:{generationEnabled:true}});`);
  await h.run('pending');assert.equal(h.run('ai.config.generationEnabled'),false);assert.equal(h.nodes.get('teacher-openrouter-key').value,'new-account-draft');
+});
+
+test('copy feedback resets without changing publication messages or following a different set',async()=>{
+ const h=harness();h.run("sharing={list,records};ai.published='https://site.test/#pack=pack';ai.publishedListId=list.id;$('ai-share').disabled=false;$('ai-publish-status').textContent='Private changes are ready to publish.';copy=async()=>true");
+ const timers=[];h.context.setTimeout=fn=>{timers.push(fn);return timers.length};
+ await h.nodes.get('ai-share').onclick();assert.equal(h.nodes.get('ai-share-label').textContent,'Copied');assert.equal(h.context.$('ai-publish-status').textContent,'Private changes are ready to publish.');timers.shift()();assert.equal(h.nodes.get('ai-share-label').textContent,'Copy link');assert.equal(h.nodes.get('ai-copy-status').textContent,'');
+ await h.nodes.get('ai-share').onclick();h.run('renderSharing()');assert.equal(h.nodes.get('ai-share-label').textContent,'Copy link');assert.equal(h.nodes.get('ai-copy-status').textContent,'');h.run("ai.token='other-account';$('ai-share-label').textContent='New account'");timers.shift()();assert.equal(h.nodes.get('ai-share-label').textContent,'New account');
 });

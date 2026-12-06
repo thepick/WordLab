@@ -6,6 +6,7 @@ const ONLINE_CONFIG = document.body.dataset.entry !== 'offline' && ['localhost',
 let ai = {root: '', token: '', role: '', config: {}, job: null, listId: '', published: '', generation: 0};
 let sharing = {list:null, records:null};
 let publishing = false;
+let studentLinkCopyTimer;
 let pendingGeneration = null;
 let workspaceEdit = null;
 let workspaceSaveTimer;
@@ -234,7 +235,7 @@ function renderWorkspaceOverview() {
  $('workspace-publication-note').textContent=overview.note;
 }
 function selectWorkspaceSection(id) {
- for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title'],['share','teacher-publishing-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
+ for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
  $('workspace-terms-section').hidden=id!=='workspace-words-title';
  $('workspace-audio').hidden=id==='workspace-words-title';
 }
@@ -1405,7 +1406,12 @@ function renderSharingBlockers(info,mode) {
  }
 }
 
+function resetStudentLinkCopy() {
+ clearTimeout(studentLinkCopyTimer);
+ $('ai-share-label').textContent='Copy link';$('ai-share').ariaLabel='Copy student link';$('ai-copy-status').textContent='';
+}
 function renderSharing() {
+ resetStudentLinkCopy();
  const mode = $('shared-mode').value;
  $('shared-practice-summary').textContent='· '+($('shared-hints').checked?'Hints on':'Hints off')+' · '+($('shared-retype').checked?'Corrections on':'Corrections off');
  const info = sharing.records && SharedReview.sharingContent(sharing.records, mode);
@@ -1667,7 +1673,7 @@ function initTeacher() {
   $('prepare-share-screen').style.setProperty('--workspace-offset',($('workspace-controls').getBoundingClientRect().height+16)+'px');
  }).observe($('workspace-controls'));
  $('workspace-export-set').onclick=()=>$('export-set').click();
- for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title'],['share','teacher-publishing-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);if(name==='share')$('teacher-publishing-title').scrollIntoView?.({block:'start'});};
+ for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
  $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{
@@ -1958,7 +1964,11 @@ function initTeacher() {
   let copied=false;
   try {copied=await copy(link);} catch(error) {}
   if(state!==owner || ai.token!==token || sharing.list!==list || ai.published!==link)return;
-  $('ai-publish-status').textContent=copied?'Student link copied.':'Copy did not work. The student link is selected; copy it manually.';
+  clearTimeout(studentLinkCopyTimer);
+  $('ai-share-label').textContent=copied?'Copied':'Copy failed';
+  $('ai-share').ariaLabel=copied?'Copied student link':'Copy failed. Copy student link manually';
+  $('ai-copy-status').textContent=copied?'Student link copied.':'Copy did not work. The student link is selected; copy it manually.';
+  studentLinkCopyTimer=setTimeout(()=>{if(state===owner && ai.token===token && sharing.list===list && ai.published===link)resetStudentLinkCopy();},2000);
   if(!copied){$('ai-student-link').focus();$('ai-student-link').select();}
  });
  $('ai-prepare-audio').onclick = async () => {

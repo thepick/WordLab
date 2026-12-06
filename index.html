@@ -316,6 +316,7 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 #workspace-name { max-width: 36rem; }
 #workspace-words { min-height: 12rem; }
 #workspace-words-help { max-width: 65ch; margin: .5rem 0 0; line-height: 1.5; }
+.workspace-term-transfer-actions { padding-block-end: 1rem; }
 .workspace-save-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .65rem; }
 .workspace-save-status .status, #audio-word-summary { margin: 0; }
 #audio-word-summary { padding-top: .4rem; }
@@ -984,7 +985,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 <section id="prepare-share-screen" class="screen panel" hidden aria-labelledby="workspace-title">
  <header class="row between workspace-heading"><div><p id="workspace-set-name" class="subhead"></p><h1 id="workspace-title" tabindex="-1">Prepare &amp; share</h1></div><div class="actions"><details id="workspace-more"><summary aria-label="More set actions">•••</summary><div id="workspace-menu" class="stack"><details id="workspace-audio-details"><summary>Recording details</summary><div id="workspace-audio-slot"></div></details><button id="workspace-preview-draft" type="button" class="ghost">Preview private draft (device voice)</button><button id="workspace-back" type="button" class="ghost">Back to sets</button><button id="workspace-teacher-settings" type="button" class="ghost">Teacher settings</button></div></details><button id="workspace-export-set" type="button" class="ghost"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg> Export Set</button></div></header>
  <div id="workspace-controls" class="workspace-controls"><div id="workspace-summary"><div class="workspace-status-strip" role="status"><span id="workspace-save-state"></span><span id="workspace-audio-state"></span><span id="workspace-link-state"></span></div><p id="workspace-publication-note" class="hint"></p></div>
- <nav class="workspace-sections" aria-label="Set preparation"><a id="workspace-nav-terms" href="#workspace-words-title">Terms</a><a id="workspace-nav-audio" href="#workspace-audio-title">Audio</a><a id="workspace-nav-share" href="#teacher-publishing-title">Share</a></nav></div>
+ <nav class="workspace-sections" aria-label="Set preparation"><a id="workspace-nav-terms" href="#workspace-words-title">Terms</a><a id="workspace-nav-audio" href="#workspace-audio-title">Audio</a></nav></div>
  <div class="workspace-content"><div class="workspace-main">
  <section id="workspace-terms-section" class="workspace-section workspace-words" aria-labelledby="workspace-words-title">
   <h2 id="workspace-words-title" tabindex="-1">Terms</h2><details id="workspace-words-editor" open><summary>Edit terms <span id="workspace-words-summary" class="hint"></span></summary>
@@ -992,7 +993,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="workspace-words">Words to practice</label><textarea id="workspace-words" rows="7" spellcheck="false" aria-describedby="workspace-words-help" required></textarea><p id="workspace-words-help" class="hint">Up to 200 words or phrases, one per line. Word changes save automatically and prepare paid AI recordings. Unchanged recordings are reused.</p></div></div>
   <div class="workspace-save-status"><p id="workspace-word-status" class="status" role="status"></p><button id="workspace-save-retry" type="button" class="secondary" hidden>Retry saving</button></div>
   </details>
-  <div class="actions"><button id="workspace-import-terms" type="button" class="ghost">Import Set</button><button id="workspace-export-images" type="button" class="ghost">Export Set</button></div>
+  <div class="actions workspace-term-transfer-actions"><button id="workspace-import-terms" type="button" class="ghost">Import Set</button><button id="workspace-export-images" type="button" class="ghost">Export Set</button></div>
  </section>
  <section id="workspace-audio" class="workspace-section stack" aria-labelledby="workspace-audio-title">
   <h2 id="workspace-audio-title" tabindex="-1">Review recordings</h2><p class="audio-subtitle">New direct recordings use Marin; backup uses Alloy: word → sentence → word</p><div class="audio-toolbar"><label class="audio-search" for="workspace-audio-search"><span class="sr">Find a term</span><input id="workspace-audio-search" type="search" placeholder="Find a term" autocomplete="off"></label><div class="audio-filter-buttons" aria-label="Filter recordings"><button id="workspace-audio-all" type="button" aria-pressed="true">All terms</button><button id="workspace-audio-attention" type="button" aria-pressed="false">Needs attention</button></div><select id="workspace-audio-filter" hidden aria-label="Filter recordings"><option value="all">All terms</option><option value="attention">Needs attention</option></select></div>
@@ -1036,7 +1037,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 084d513724c3</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 89ca8651ac93</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -1193,7 +1194,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   <div id="ai-link-actions" class="section stack" hidden>
    <div id="ai-share-audio" class="stack" hidden><p id="ai-audio-status" class="hint" role="status"></p><div class="actions"><button type="button" id="ai-prepare-audio" class="secondary" hidden>Retry practice audio</button></div></div>
    <div><label for="ai-student-link">Current student link</label><div class="student-link-row"><input id="ai-student-link" type="url" readonly></div></div>
-   <div class="student-link-buttons"><button type="button" id="ai-share" class="secondary" aria-label="Copy student link" disabled><span aria-hidden="true">⧉</span> Copy link</button><button type="button" id="ai-qr" class="secondary" disabled><span aria-hidden="true">▦</span> QR code</button></div><p id="student-link-reassurance" class="hint">Updating keeps the same link.</p>
+   <div class="student-link-buttons"><button type="button" id="ai-share" class="secondary" aria-label="Copy student link" disabled><span aria-hidden="true">⧉</span> <span id="ai-share-label">Copy link</span></button><button type="button" id="ai-qr" class="secondary" disabled><span aria-hidden="true">▦</span> QR code</button></div><span id="ai-copy-status" class="sr" role="status"></span><p id="student-link-reassurance" class="hint">Updating keeps the same link.</p>
    <div id="ai-qr-result" hidden></div>
   </div>
   <details id="share-details"><summary>More sharing options</summary>  <details id="shared-practice-options"><summary>Practice options <span id="shared-practice-summary" class="hint"></span></summary><div class="stack">  <label id="shared-hints-row" class="checkline"><input id="shared-hints" type="checkbox" checked> Allow hints during practice</label>
@@ -7967,6 +7968,7 @@ const ONLINE_CONFIG = document.body.dataset.entry !== 'offline' && ['localhost',
 let ai = {root: '', token: '', role: '', config: {}, job: null, listId: '', published: '', generation: 0};
 let sharing = {list:null, records:null};
 let publishing = false;
+let studentLinkCopyTimer;
 let pendingGeneration = null;
 let workspaceEdit = null;
 let workspaceSaveTimer;
@@ -8195,7 +8197,7 @@ function renderWorkspaceOverview() {
  $('workspace-publication-note').textContent=overview.note;
 }
 function selectWorkspaceSection(id) {
- for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title'],['share','teacher-publishing-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
+ for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
  $('workspace-terms-section').hidden=id!=='workspace-words-title';
  $('workspace-audio').hidden=id==='workspace-words-title';
 }
@@ -9366,7 +9368,12 @@ function renderSharingBlockers(info,mode) {
  }
 }
 
+function resetStudentLinkCopy() {
+ clearTimeout(studentLinkCopyTimer);
+ $('ai-share-label').textContent='Copy link';$('ai-share').ariaLabel='Copy student link';$('ai-copy-status').textContent='';
+}
 function renderSharing() {
+ resetStudentLinkCopy();
  const mode = $('shared-mode').value;
  $('shared-practice-summary').textContent='· '+($('shared-hints').checked?'Hints on':'Hints off')+' · '+($('shared-retype').checked?'Corrections on':'Corrections off');
  const info = sharing.records && SharedReview.sharingContent(sharing.records, mode);
@@ -9628,7 +9635,7 @@ function initTeacher() {
   $('prepare-share-screen').style.setProperty('--workspace-offset',($('workspace-controls').getBoundingClientRect().height+16)+'px');
  }).observe($('workspace-controls'));
  $('workspace-export-set').onclick=()=>$('export-set').click();
- for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title'],['share','teacher-publishing-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);if(name==='share')$('teacher-publishing-title').scrollIntoView?.({block:'start'});};
+ for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
  $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{
@@ -9919,7 +9926,11 @@ function initTeacher() {
   let copied=false;
   try {copied=await copy(link);} catch(error) {}
   if(state!==owner || ai.token!==token || sharing.list!==list || ai.published!==link)return;
-  $('ai-publish-status').textContent=copied?'Student link copied.':'Copy did not work. The student link is selected; copy it manually.';
+  clearTimeout(studentLinkCopyTimer);
+  $('ai-share-label').textContent=copied?'Copied':'Copy failed';
+  $('ai-share').ariaLabel=copied?'Copied student link':'Copy failed. Copy student link manually';
+  $('ai-copy-status').textContent=copied?'Student link copied.':'Copy did not work. The student link is selected; copy it manually.';
+  studentLinkCopyTimer=setTimeout(()=>{if(state===owner && ai.token===token && sharing.list===list && ai.published===link)resetStudentLinkCopy();},2000);
   if(!copied){$('ai-student-link').focus();$('ai-student-link').select();}
  });
  $('ai-prepare-audio').onclick = async () => {

@@ -882,7 +882,13 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 #library-context-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0 0 8px; }
 #library-context-menu [role=menuitem] { width:100%; text-align:left; margin-top:3px; }
 
-#teacher-sidebar .library-folder-row:is(.is-drop-before,.is-drop-after)::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--accent); border-radius:2px; pointer-events:none; }
-#teacher-sidebar .library-folder-row.is-drop-before::after { top:-4px; }
-#teacher-sidebar .library-folder-row.is-drop-after::after { bottom:-4px; }
+#teacher-sidebar .library-row:is(.is-drop-before,.is-drop-after)::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--accent); border-radius:2px; pointer-events:none; }
+#teacher-sidebar .library-row.is-drop-before::after { top:-4px; }
+#teacher-sidebar .library-row.is-drop-after::after { bottom:-4px; }
 #library-color-value { width:96px; height:44px; padding:4px; }
+
+.settings-hub { gap:0; }
+.settings-group { padding:14px 0; border-top:1px solid var(--line); }
+.settings-group h2 { margin:0 0 5px; font-size:1.05rem; }
+.settings-group > .hint { margin:0 0 10px; }
+.settings-group .actions { gap:8px; }

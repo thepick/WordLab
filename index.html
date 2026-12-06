@@ -924,10 +924,16 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 #library-context-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0 0 8px; }
 #library-context-menu [role=menuitem] { width:100%; text-align:left; margin-top:3px; }
 
-#teacher-sidebar .library-folder-row:is(.is-drop-before,.is-drop-after)::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--accent); border-radius:2px; pointer-events:none; }
-#teacher-sidebar .library-folder-row.is-drop-before::after { top:-4px; }
-#teacher-sidebar .library-folder-row.is-drop-after::after { bottom:-4px; }
+#teacher-sidebar .library-row:is(.is-drop-before,.is-drop-after)::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--accent); border-radius:2px; pointer-events:none; }
+#teacher-sidebar .library-row.is-drop-before::after { top:-4px; }
+#teacher-sidebar .library-row.is-drop-after::after { bottom:-4px; }
 #library-color-value { width:96px; height:44px; padding:4px; }
+
+.settings-hub { gap:0; }
+.settings-group { padding:14px 0; border-top:1px solid var(--line); }
+.settings-group h2 { margin:0 0 5px; font-size:1.05rem; }
+.settings-group > .hint { margin:0 0 10px; }
+.settings-group .actions { gap:8px; }
 
 </style></head><body data-entry="teacher">
 <div class="app"><header class="topbar"><div class="brand"><img class="brand-icon" src="data:image/x-icon;base64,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" width="32" height="32" alt=""><span>WordLab</span></div><div class="topbar-actions"><label class="theme-control" for="theme-select"><span>Theme</span><select id="theme-select"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button id="teacher-global-settings" type="button" class="ghost" hidden><span aria-hidden="true">⚙</span> Teacher settings</button></div><div id="storage-warning" class="notice" hidden role="status">Your progress will not be saved in this browser.</div></header><div class="teacher-shell"><aside id="teacher-sidebar" hidden aria-label="Set library"><details id="teacher-library-disclosure" open><summary>My sets</summary><div id="teacher-library-search-slot"></div><div id="teacher-library-actions" class="stack"></div><div id="teacher-library-slot"></div></details><div id="teacher-library-footer"></div></aside><div id="library-resizer" hidden role="separator" tabindex="0" aria-label="Resize set library" aria-orientation="vertical" aria-controls="teacher-sidebar" title="Drag to resize the library, or use the Left and Right arrow keys"></div><main><p id="local-preview-notice" class="notice" role="status" hidden>Draft preview uses this device’s voice. Use recording previews in the teacher workspace to check saved recordings. This preview makes no AI requests.</p>
@@ -945,7 +951,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 <section id="setup-screen" class="screen panel" hidden><div class="row between setup-heading"><div><h1 id="setup-title" tabindex="-1">Spelling &amp; vocabulary</h1><p id="setup-intro" class="subhead">Create a list to get started. Give it a name and add one word or phrase per line.</p></div><div class="actions"><button id="open-tools" class="secondary">Tools</button><button id="teacher-workspace-logout" type="button" class="ghost" hidden>Sign out</button></div></div><div id="setup-status" class="status" role="status" aria-live="polite"></div>
 <section id="library-browser" class="library-browser" aria-label="My sets and folders" hidden>
  <label class="sr" for="library-search">Search all sets and folders</label><input id="library-search" type="search" placeholder="Search sets and folders" autocomplete="off">
- <details id="library-management"><summary>Library actions</summary><div class="stack"><button id="library-new-folder" type="button" class="ghost small">＋ New folder</button><p id="library-current-set" class="hint"></p><div id="library-folder-actions" class="stack" hidden><p id="library-current-folder" class="hint"></p><div class="actions"><button id="library-new-subfolder" type="button" class="ghost small">New subfolder</button><button id="library-rename-folder" type="button" class="ghost small">Rename folder</button><button id="library-move-folder" type="button" class="ghost small">Move folder</button><button id="library-folder-up" type="button" class="ghost small">Move folder up</button><button id="library-folder-down" type="button" class="ghost small">Move folder down</button><button id="library-delete-folder" type="button" class="danger small">Delete empty folder</button></div></div><button id="library-select-sets" type="button" class="ghost small" aria-pressed="false">Select sets</button><div class="actions"><button id="library-move-selected" type="button" class="secondary small" disabled>Move selected</button><button id="library-delete-selected" type="button" class="danger small" disabled>Delete selected</button><button id="library-reload" type="button" class="ghost small">Reload folders</button></div><nav id="library-navigation" aria-label="Library views"></nav><nav id="library-breadcrumbs" class="library-breadcrumbs" aria-label="Folder path"></nav></div></details>
+ <details id="library-management"><summary>Library actions</summary><div class="stack"><button id="library-new-folder" type="button" class="ghost small">＋ New folder</button><p id="library-current-set" class="hint"></p><div id="library-set-actions" class="actions" hidden><button id="library-set-up" type="button" class="ghost small">Move set up</button><button id="library-set-down" type="button" class="ghost small">Move set down</button></div><div id="library-folder-actions" class="stack" hidden><p id="library-current-folder" class="hint"></p><div class="actions"><button id="library-new-subfolder" type="button" class="ghost small">New subfolder</button><button id="library-rename-folder" type="button" class="ghost small">Rename folder</button><button id="library-move-folder" type="button" class="ghost small">Move folder</button><button id="library-folder-up" type="button" class="ghost small">Move folder up</button><button id="library-folder-down" type="button" class="ghost small">Move folder down</button><button id="library-delete-folder" type="button" class="danger small">Delete empty folder</button></div></div><button id="library-select-sets" type="button" class="ghost small" aria-pressed="false">Select sets</button><div class="actions"><button id="library-move-selected" type="button" class="secondary small" disabled>Move selected</button><button id="library-delete-selected" type="button" class="danger small" disabled>Delete selected</button><button id="library-reload" type="button" class="ghost small">Reload folders</button></div><nav id="library-navigation" aria-label="Library views"></nav><nav id="library-breadcrumbs" class="library-breadcrumbs" aria-label="Folder path"></nav></div></details>
  <div id="library-drop-root" class="library-drop-root hint" hidden aria-hidden="true">My sets · Drop here to move out of folders</div><ul id="library-items" class="library-items" aria-label="Sets and subfolders"></ul>
  <p id="library-status" class="status" role="status" aria-live="polite"></p>
  <div class="actions"><button id="library-retry" type="button" class="secondary small" hidden>Retry folder change</button><button id="library-dismiss" type="button" class="ghost small" hidden>Dismiss change</button><button id="library-save-restored" type="button" class="secondary small" hidden>Save restored organization to this account</button><button id="library-use-server" type="button" class="ghost small" hidden>Use server organization</button></div>
@@ -973,7 +979,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 <div id="teacher-workspace-actions" class="section" hidden>
  <p id="setup-set-summary" class="hint" role="status"></p>
  <div class="actions"><button type="button" id="teacher-open-publishing" disabled>Prepare &amp; share</button><button id="teacher-open-drafting" type="button" class="secondary" hidden>Prepare vocabulary</button></div>
- <details id="teacher-settings-disclosure"><summary>Teacher settings</summary><div class="actions"><button id="teacher-open-connections" type="button" class="ghost">API keys</button><button id="teacher-open-usage" type="button" class="ghost">AI usage &amp; backup</button><button id="teacher-open-presets" type="button" class="ghost">Grade defaults</button><button id="teacher-open-invitations" type="button" class="ghost" hidden>Administration</button></div></details>
+ <details id="teacher-settings-disclosure"><summary>Teacher settings</summary><div class="actions"><button id="teacher-open-connections" type="button" class="ghost">API keys</button><button id="teacher-open-usage" type="button" class="ghost">AI usage &amp; credits</button><button id="teacher-open-presets" type="button" class="ghost">Grade defaults</button><button id="teacher-open-invitations" type="button" class="ghost" hidden>Administration</button></div></details>
 </div></section>
 <section id="prepare-share-screen" class="screen panel" hidden aria-labelledby="workspace-title">
  <header class="row between workspace-heading"><div><p id="workspace-set-name" class="subhead"></p><h1 id="workspace-title" tabindex="-1">Prepare &amp; share</h1></div><div class="actions"><details id="workspace-more"><summary aria-label="More set actions">•••</summary><div id="workspace-menu" class="stack"><details id="workspace-audio-details"><summary>Recording details</summary><div id="workspace-audio-slot"></div></details><button id="workspace-preview-draft" type="button" class="ghost">Preview private draft (device voice)</button><button id="workspace-back" type="button" class="ghost">Back to sets</button><button id="workspace-teacher-settings" type="button" class="ghost">Teacher settings</button></div></details><button id="workspace-export-set" type="button" class="ghost"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg> Export Set</button></div></header>
@@ -1008,9 +1014,9 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  <p id="workspace-status" class="status" role="status"></p>
 </section>
 <dialog id="tools-dialog" class="tools-dialog" aria-labelledby="tools-title"><div class="tools-panel">
- <div class="row between tools-heading"><div><h1 id="tools-title">Tools</h1><p class="subhead">Back up your work and adjust practice preferences.</p></div><button id="close-tools" class="ghost" aria-label="Close tools">Close</button></div>
+ <div class="row between tools-heading"><div><h1 id="tools-title">Tools</h1><p id="tools-intro" class="subhead">Back up your work and adjust practice preferences.</p></div><button id="close-tools" class="ghost" aria-label="Close tools">Close</button></div>
  <section class="tool-section"><h2>Backup and restore</h2><p class="hint">Create a saved copy of your word lists before clearing browser data.</p><div class="actions"><button id="export-images" type="button" class="secondary">Export Set</button><button id="terms-template-guide" type="button" class="ghost">Download CSV import template</button><button id="export-json" class="secondary">Export full backup</button><button id="import-json" class="secondary">Import backup</button><button id="library-export-recovery" type="button" class="ghost small">Export device recovery data</button></div><fieldset class="transfer-components"><legend>Include when exporting or restoring a backup</legend><label class="checkline"><input id="backup-audio" type="checkbox" checked> Audio</label><label class="checkline"><input id="backup-images" type="checkbox" checked> Images</label></fieldset><input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" hidden><button id="images-offline" type="button" class="ghost">Save selected set images for offline use</button><p id="images-offline-status" class="hint" role="status"></p><p class="hint">Backups with audio or images download as ZIP files. Older JSON backups still work. Only existing recordings are included; exporting does not generate paid audio.</p><p id="backup-status" class="status" role="status"></p></section>
- <section id="tools-api-keys" class="tool-section" hidden><h2>API keys</h2><p class="hint">Manage your OpenAI key for sentences, vocabulary, Marin audio, and extracting words from files or images.</p><div class="actions"><button id="open-teacher" type="button" class="secondary">API keys</button><button id="tools-open-usage" type="button" class="secondary" hidden>AI usage &amp; backup</button></div></section>
+ <section id="tools-api-keys" class="tool-section" hidden><h2>API keys</h2><p class="hint">Manage your OpenAI key for sentences, vocabulary, Marin audio, and extracting words from files or images.</p><div class="actions"><button id="open-teacher" type="button" class="secondary">API keys</button><button id="tools-open-usage" type="button" class="secondary" hidden>AI usage &amp; credits</button></div></section>
  <section id="tools-teaching-options" class="tool-section"><h2>Teaching options</h2><p id="tools-teaching-help" class="hint">Defaults for local practice and new student links. Shared sets have their own rules in Prepare &amp; share.</p><div id="local-teaching-defaults" class="stack teaching-options">
   <label class="checkline"><input id="retype-toggle" type="checkbox"><span>Require a correct second attempt after a spelling error</span></label>
   <label class="checkline"><input id="allow-variants" type="checkbox"><span>Allow teacher-approved spelling variants in vocabulary and tests</span></label>
@@ -1030,7 +1036,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build eaa8cf1fb0bf</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 084d513724c3</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -1116,14 +1122,18 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 </div></dialog>
 <dialog id="teacher-dialog" class="tools-dialog" aria-labelledby="teacher-title"><div class="tools-panel stack">
  <div class="row between teacher-dialog-heading"><h1 id="teacher-title">Online vocabulary tools</h1><div class="actions"><button type="button" id="teacher-settings-back" class="ghost" hidden>Back to settings</button><button type="button" id="teacher-logout" class="ghost" hidden>Sign out</button><button type="button" id="teacher-close" class="ghost" autofocus>Close</button></div></div>
- <nav id="teacher-view-nav" class="actions" aria-label="Teacher task navigation" hidden><button id="teacher-nav-setup" type="button" class="ghost" aria-pressed="false">API keys</button><button id="teacher-nav-usage" type="button" class="ghost" aria-pressed="false">AI usage &amp; backup</button><button id="teacher-nav-presets" type="button" class="ghost" aria-pressed="false">Grade defaults</button><button id="teacher-nav-prepare" type="button" class="ghost" aria-pressed="false">Prepare vocabulary</button><button id="teacher-nav-share" type="button" class="ghost" aria-pressed="false">Student link</button><button id="teacher-nav-administration" type="button" class="ghost" aria-pressed="false">Administration</button></nav>
+ <nav id="teacher-view-nav" class="actions" aria-label="Teacher task navigation" hidden><button id="teacher-nav-setup" type="button" class="ghost" aria-pressed="false">API keys</button><button id="teacher-nav-usage" type="button" class="ghost" aria-pressed="false">AI usage &amp; credits</button><button id="teacher-nav-presets" type="button" class="ghost" aria-pressed="false">Grade defaults</button><button id="teacher-nav-prepare" type="button" class="ghost" aria-pressed="false">Prepare vocabulary</button><button id="teacher-nav-share" type="button" class="ghost" aria-pressed="false">Student link</button><button id="teacher-nav-administration" type="button" class="ghost" aria-pressed="false">Administration</button></nav>
  <form id="teacher-connect" class="stack"><div id="teacher-url-field"><label for="teacher-url">WordLab service URL</label><input type="url" id="teacher-url" placeholder="https://api.wordlab.mtomlinson.ca" required></div>
   <div><label for="teacher-login-kind">Sign-in method</label><select id="teacher-login-kind"><option value="owner" selected>Site owner</option><option value="teacher">Teacher account</option></select></div>
   <div id="teacher-username-field"><label for="teacher-username">Username</label><input id="teacher-username" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,39}" title="3–40 letters, numbers, underscores or hyphens" autocapitalize="none" spellcheck="false" required></div>
   <div id="teacher-name-field" hidden><label for="teacher-name">Display name</label><input id="teacher-name" autocomplete="name" maxlength="80"></div>
-  <div><label id="teacher-secret-label" for="teacher-secret">Password</label><input id="teacher-secret" type="password" autocomplete="current-password" required></div><div class="actions"><button type="submit" id="teacher-login">Sign in</button><button type="submit" id="class-login" class="secondary" formnovalidate>Use class code</button></div></form>
+  <div><label id="teacher-secret-label" for="teacher-secret">Password</label><input id="teacher-secret" type="password" autocomplete="current-password" required></div><label id="teacher-remember-field" class="checkline"><input id="teacher-remember" type="checkbox" checked><span>Keep me signed in on this device</span></label><div class="actions"><button type="submit" id="teacher-login">Sign in</button><button type="submit" id="class-login" class="secondary" formnovalidate>Use class code</button></div></form>
  <p id="teacher-status" class="status" role="status"></p>
- <section id="teacher-settings-menu" class="stack" hidden aria-labelledby="teacher-title"><p class="hint">Manage API keys, grade defaults, and teacher access.</p><div class="actions"><button id="settings-connections" type="button" class="secondary">API keys</button><button id="settings-usage" type="button" class="secondary">AI usage &amp; backup</button><button id="settings-presets" type="button" class="secondary">Grade defaults</button><button id="settings-administration" type="button" class="ghost" hidden>Administration</button></div></section>
+ <section id="teacher-settings-menu" class="stack settings-hub" hidden aria-labelledby="teacher-title"><p class="hint">Account, teaching defaults, and library care in one place.</p>
+ <section class="settings-group"><h2>Account &amp; AI</h2><p class="hint">Connect AI services and check spending or backup-provider settings.</p><div class="actions"><button id="settings-connections" type="button" class="secondary">API keys</button><button id="settings-usage" type="button" class="secondary">AI usage &amp; credits</button></div></section>
+ <section class="settings-group"><h2>Teaching</h2><p class="hint">Starting settings for new sets. Existing sets keep their own settings.</p><button id="settings-presets" type="button" class="secondary">Grade defaults</button></section>
+ <section class="settings-group"><h2>Data &amp; offline</h2><p class="hint">Export or restore a full backup, recover saved sets, or download the offline app.</p><button id="settings-data" type="button" class="secondary">Backups &amp; offline</button></section>
+ <section id="settings-administration-group" class="settings-group" hidden><h2>Administration</h2><p class="hint">Manage teacher invitations and classroom access.</p><button id="settings-administration" type="button" class="ghost" hidden>Administration</button></section></section>
 
  <section id="teacher-account" class="tool-section stack" hidden aria-labelledby="teacher-account-title">
   <h2 id="teacher-account-title">Your API keys</h2><p id="teacher-account-name" class="hint"></p>
@@ -1137,7 +1147,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   </form><p id="teacher-account-status" class="status" role="status"></p>
  </section>
  <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-usage-title">
-  <h2 id="teacher-usage-title">AI usage &amp; backup</h2>
+  <h2 id="teacher-usage-title">AI usage &amp; credits</h2>
   <p class="hint">Estimated WordLab costs in USD for this teacher only. Other apps and other users sharing your provider organization are not tracked. Prior usage is not backfilled. This is not your actual account balance or an automatic reading of your OpenAI grant.</p>
   <div class="actions"><button id="teacher-usage-refresh" type="button" class="secondary">Refresh WordLab usage</button><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">OpenAI Billing</a><a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">OpenAI Usage</a></div>
   <dl><dt>Today (UTC)</dt><dd id="teacher-usage-today"></dd><dt>This month (UTC)</dt><dd id="teacher-usage-month"></dd><dt>Since tracking began (UTC)</dt><dd id="teacher-usage-total"></dd></dl>
@@ -5398,7 +5408,7 @@ const Library = (() => {
  const empty = () => ({v:1,folders:[],placements:{}});
  const compare = (a,b) => a<b?-1:a>b?1:0;
  function validate(value) {
-  check(shape(value,['v','folders','placements',...(object(value) && Object.hasOwn(value,'folderOrder')?['folderOrder']:[])]) && value.v===1 && Array.isArray(value.folders) && value.folders.length<=500 && object(value.placements) && Object.keys(value.placements).length<=10000);
+  check(shape(value,['v','folders','placements',...(object(value) && Object.hasOwn(value,'folderOrder')?['folderOrder']:[]),...(object(value) && Object.hasOwn(value,'setOrder')?['setOrder']:[])]) && value.v===1 && Array.isArray(value.folders) && value.folders.length<=500 && object(value.placements) && Object.keys(value.placements).length<=10000);
   const seen=new Map(),siblings=new Set(),folders=[];
   for(const row of value.folders){
    check(shape(row,['id','parentId','name',...(object(row) && Object.hasOwn(row,'color')?['color']:[])]) && id(row.id) && row.id.startsWith('f_') && (row.parentId===null || id(row.parentId)) && typeof row.name==='string');
@@ -5418,6 +5428,7 @@ const Library = (() => {
   for(const key of Object.keys(value.placements).sort(compare)){check(id(key) && typeof value.placements[key]==='string' && seen.has(value.placements[key]),'A set refers to an unavailable folder.');Object.defineProperty(placements,key,{value:value.placements[key],enumerable:true,writable:true,configurable:true});}
   const result={v:1,folders:folders.sort((a,b)=>compare(a.id,b.id)),placements};
   if(Object.hasOwn(value,'folderOrder')){check(Array.isArray(value.folderOrder) && value.folderOrder.length<=folders.length && new Set(value.folderOrder).size===value.folderOrder.length && value.folderOrder.every(id=>seen.has(id)),'Folder order must contain unique, available folders.');result.folderOrder=[...value.folderOrder];}
+  if(Object.hasOwn(value,'setOrder')){check(Array.isArray(value.setOrder) && value.setOrder.length<=10000 && value.setOrder.every(id) && new Set(value.setOrder).size===value.setOrder.length,'Set order must contain unique, valid set IDs.');result.setOrder=[...value.setOrder];}
   return result;
  }
  function path(snapshot,folderId){
@@ -5427,9 +5438,15 @@ const Library = (() => {
   return out;
  }
  function apply(snapshot,operation){
-  const result=validate(snapshot),types={createFolder:['type','id','parentId','name'],renameFolder:['type','id','name'],moveFolder:['type','id','parentId'],deleteFolder:['type','id'],moveSets:['type','setIds','folderId'],reorderFolders:['type','parentId','folderIds'],setFolderColor:['type','id','color']};
+  const result=validate(snapshot),types={createFolder:['type','id','parentId','name'],renameFolder:['type','id','name'],moveFolder:['type','id','parentId'],deleteFolder:['type','id'],moveSets:['type','setIds','folderId'],reorderFolders:['type','parentId','folderIds'],setFolderColor:['type','id','color'],reorderSets:['type','folderId','setIds']};
   check(object(operation) && Object.hasOwn(types,operation.type) && shape(operation,types[operation.type]));
-  if(operation.type==='reorderFolders'){
+  if(operation.type==='reorderSets'){
+   check(operation.folderId===null || result.folders.some(folder=>folder.id===operation.folderId),'Choose an available destination folder.');
+   check(Array.isArray(operation.setIds) && operation.setIds.length>0 && operation.setIds.length<=10000 && operation.setIds.every(id) && new Set(operation.setIds).size===operation.setIds.length && operation.setIds.every(id=>folderOf(result,id)===operation.folderId),'Set order must contain unique sets from this folder.');
+   const ordered=new Set(operation.setIds),members=Object.keys(result.placements).filter(id=>result.placements[id]===operation.folderId);
+   check(operation.folderId===null || members.length===operation.setIds.length && members.every(id=>ordered.has(id)),'Set order must include every set in this folder.');
+   result.setOrder=[...(result.setOrder || []).filter(id=>!ordered.has(id)),...operation.setIds];
+  }else if(operation.type==='reorderFolders'){
    check(operation.parentId===null || result.folders.some(folder=>folder.id===operation.parentId),'Choose an available parent folder.');
    const siblings=new Set(result.folders.filter(folder=>folder.parentId===operation.parentId).map(folder=>folder.id));
    check(Array.isArray(operation.folderIds) && operation.folderIds.length===siblings.size && siblings.size>0 && new Set(operation.folderIds).size===siblings.size && operation.folderIds.every(id=>siblings.has(id)),'Folder order must include every sibling exactly once.');
@@ -5437,6 +5454,7 @@ const Library = (() => {
   }else if(operation.type==='moveSets'){
    check(Array.isArray(operation.setIds) && operation.setIds.length>0 && operation.setIds.length<=10000 && operation.setIds.every(id));
    check(operation.folderId===null || result.folders.some(f=>f.id===operation.folderId),'Choose an available destination folder.');
+   if(result.setOrder){const changed=new Set(operation.setIds.filter(id=>folderOf(result,id)!==operation.folderId));result.setOrder=result.setOrder.filter(id=>!changed.has(id));}
    for(const setId of new Set(operation.setIds)){if(operation.folderId===null)delete result.placements[setId];else Object.defineProperty(result.placements,setId,{value:operation.folderId,enumerable:true,writable:true,configurable:true});}
   }else if(operation.type==='createFolder')result.folders.push({id:operation.id,parentId:operation.parentId,name:operation.name});
   else{
@@ -5455,9 +5473,13 @@ const Library = (() => {
   const order=snapshot.folderOrder || [],ranks=new Map(order.map((id,index)=>[id,index])),collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
   return [...folders].sort((a,b)=>(ranks.get(a.id) ?? order.length)-(ranks.get(b.id) ?? order.length) || collator.compare(a.name,b.name) || compare(a.id,b.id));
  }
+ function sortSets(snapshot,lists,idOf=list=>list.id){
+  const order=snapshot.setOrder || [],ranks=new Map(order.map((id,index)=>[id,index])),collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  return [...lists].sort((a,b)=>(ranks.get(idOf(a)) ?? order.length)-(ranks.get(idOf(b)) ?? order.length) || collator.compare(a.name,b.name) || compare(a.id,b.id));
+ }
  const equal = (a,b) => JSON.stringify(validate(a))===JSON.stringify(validate(b));
  const folderOf=(snapshot,setId)=>Object.hasOwn(snapshot.placements,setId)?snapshot.placements[setId]:null;
- return {empty,validate,apply,path,equal,folderOf,sortFolders};
+ return {empty,validate,apply,path,equal,folderOf,sortFolders,sortSets};
 })();
 if(typeof module==='object' && module.exports)module.exports=Library;
 
@@ -5498,7 +5520,7 @@ function queueLibrary(work){
  runtime.chain=task.catch(()=>{});
  return task.finally(()=>{runtime.busy--;if(libraryActive(scope))renderLibrary();});
 }
-function loadTeacherLibrary(){
+function loadTeacherLibrary({rejectAuth=false}={}){
  if(!libraryEnabled() || libraryStandalone())return Promise.resolve(null);
  if(libraryRuntime.loading)return libraryRuntime.loading;
  const runtime=libraryRuntime;
@@ -5507,7 +5529,7 @@ function loadTeacherLibrary(){
    const response=libraryResponse(await service('/teacher/library',{root:scope.root,token:scope.token}));if(!libraryActive(scope))return null;
    if(state.library.authority==='restored'){runtime.restoredServer=response;libraryMessage('Organization restored on this device. Review it before saving to this account.');return state.library;}
    adoptLibrary(response);if(!runtime.proposal)libraryMessage('Folders are up to date.');return state.library;
-  }catch(error){if(libraryActive(scope)){runtime.ready=false;libraryMessage(error.status===404?'Folder organization requires the updated service. Cached folders are still available.':'Folders could not reload. '+error.message);}return null;}
+  }catch(error){if(libraryActive(scope)){runtime.ready=false;libraryMessage(error.status===404?'Folder organization requires the updated service. Cached folders are still available.':'Folders could not reload. '+error.message);}if(rejectAuth && (error.status===401 || error.status===403))throw error;return null;}
  });
  runtime.loading=task;return task.finally(()=>{if(runtime.loading===task)runtime.loading=null;});
 }
@@ -5630,6 +5652,8 @@ function initLibraryUI(){
   let next;if(event.key==='ArrowDown')next=(index+1)%items.length;else if(event.key==='ArrowUp')next=(index-1+items.length)%items.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=items.length-1;
   if(next!==undefined && items.length){event.preventDefault();items[next].focus();}else if(event.key==='Tab')closeLibraryContext(true);
  };
+ $('library-set-up').onclick=()=>shiftLibrarySet(listId,-1);
+ $('library-set-down').onclick=()=>shiftLibrarySet(listId,1);
  $('library-folder-up').onclick=()=>shiftLibraryFolder(libraryRuntime.folderId,-1);
  $('library-folder-down').onclick=()=>shiftLibraryFolder(libraryRuntime.folderId,1);
  $('library-color-cancel').onclick=()=>$('library-color-dialog').close();
@@ -5748,14 +5772,30 @@ async function saveLibraryFolderColor(color){
  if(await saveTeacherLibrary({type:'setFolderColor',id:draft.id,color}) && libraryActive(draft.scope)){$('library-color-dialog').close();renderLibrary();($('library-folder-toggle-'+draft.id) || $('library-search')).focus();}
  else if(libraryActive(draft.scope))$('library-color-error').textContent=libraryRuntime.message;
 }
+function libraryOrderedSets(folderId){return Library.sortSets(state.library.snapshot,state.lists.filter(list=>Library.folderOf(state.library.snapshot,librarySetId(list))===folderId),librarySetId);}
+async function shiftLibrarySet(id,direction){
+ if(!libraryMutable())return;const scope=libraryScope(),list=state.lists.find(list=>list.id===id);if(!list)return;
+ const folderId=Library.folderOf(state.library.snapshot,librarySetId(list)),ids=libraryOrderedSets(folderId).map(librarySetId),index=ids.indexOf(librarySetId(list)),next=index+direction;if(next<0 || next>=ids.length)return;
+ [ids[index],ids[next]]=[ids[next],ids[index]];
+ if(await saveTeacherLibrary({type:'reorderSets',folderId,setIds:ids}) && libraryActive(scope))renderLibrary();
+}
 async function shiftLibraryFolder(id,direction){
  if(!libraryMutable())return;const scope=libraryScope(),folder=state.library.snapshot.folders.find(folder=>folder.id===id);if(!folder)return;
  const ids=Library.sortFolders(state.library.snapshot,state.library.snapshot.folders.filter(row=>row.parentId===folder.parentId)).map(row=>row.id),index=ids.indexOf(id),next=index+direction;if(next<0 || next>=ids.length)return;
  [ids[index],ids[next]]=[ids[next],ids[index]];
  if(await saveTeacherLibrary({type:'reorderFolders',parentId:folder.parentId,folderIds:ids}) && libraryActive(scope))renderLibrary();
 }
-function libraryFolderReorderAt(x,y,drag){
- if(drag?.target.type!=='folder' || !libraryDragActive(drag))return null;
+function libraryReorderAt(x,y,drag){
+ if(!libraryDragActive(drag))return null;
+ if(drag.target.type==='sets'){
+  const row=document.elementFromPoint(x,y)?.closest('.library-tree-set');if(!row)return null;
+  const snapshot=state.library.snapshot,source=state.lists.find(list=>list.id===drag.target.localIds[0]),target=state.lists.find(list=>librarySetId(list)===row.getAttribute('data-library-set-id')),box=row.getBoundingClientRect(),position=y<box.top+box.height/2?'before':'after';
+  if(!source || !target || source.id===target.id || libraryRuntime.view==='all' && !libraryRuntime.query)return {row,position,operation:null};
+  const folderId=Library.folderOf(snapshot,librarySetId(source));if(Library.folderOf(snapshot,librarySetId(target))!==folderId)return {row,position,operation:null};
+  const ids=libraryOrderedSets(folderId).map(librarySetId).filter(id=>id!==librarySetId(source)),index=ids.indexOf(librarySetId(target))+(position==='after'?1:0);ids.splice(index,0,librarySetId(source));
+  return {row,position,operation:{type:'reorderSets',folderId,setIds:ids}};
+ }
+ if(drag.target.type!=='folder')return null;
  const row=document.elementFromPoint(x,y)?.closest('.library-folder-row');if(!row)return null;
  const box=row.getBoundingClientRect(),edge=Math.min(10,box.height/3),position=y<=box.top+edge?'before':y>=box.bottom-edge?'after':null;if(!position)return null;
  const snapshot=state.library.snapshot,source=snapshot.folders.find(folder=>folder.id===drag.target.id),target=snapshot.folders.find(folder=>folder.id===row.getAttribute('data-library-drop'));
@@ -5817,14 +5857,14 @@ function bindLibraryDrag(node,target,mutable){
   if(!drag.started && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
   event.preventDefault();drag.started=true;skipClick=true;showLibraryDragPreview(event.clientX,event.clientY);$('library-drop-root').hidden=false;node.classList.toggle('is-dragging',true);document.body?.classList.toggle('library-dragging',true);
   for(const row of libraryRuntime.dragHighlights)for(const name of ['is-drop-target','is-drop-before','is-drop-after'])row.classList.toggle(name,false);libraryRuntime.dragHighlights.clear();
-  const reorder=libraryFolderReorderAt(event.clientX,event.clientY,drag);
+  const reorder=libraryReorderAt(event.clientX,event.clientY,drag);
   if(reorder){if(reorder.operation){reorder.row.classList.toggle(reorder.position==='before'?'is-drop-before':'is-drop-after',true);libraryRuntime.dragHighlights.add(reorder.row);}return;}
   const row=libraryDropTarget(event.clientX,event.clientY);
   if(row && libraryDropAllowed(row.getAttribute('data-library-drop') || null,drag)){row.classList.toggle('is-drop-target',true);libraryRuntime.dragHighlights.add(row);}
  };
  node.onpointerup=async event=>{
   const drag=libraryRuntime.drag;if(drag?.node!==node || drag.pointerId!==event.pointerId)return;
-  const reorder=libraryFolderReorderAt(event.clientX,event.clientY,drag),row=libraryDropTarget(event.clientX,event.clientY),destination=row?.getAttribute('data-library-drop') || null,valid=reorder?!!reorder.operation:!!row && libraryDropAllowed(destination,drag);
+  const reorder=libraryReorderAt(event.clientX,event.clientY,drag),row=libraryDropTarget(event.clientX,event.clientY),destination=row?.getAttribute('data-library-drop') || null,valid=reorder?!!reorder.operation:!!row && libraryDropAllowed(destination,drag);
   if(drag.started){event.preventDefault();event.stopPropagation();}clearLibraryDrag();if(!valid)return;
   if((reorder?await saveTeacherLibrary(reorder.operation):await saveLibraryMove(drag.target,destination)) && libraryActive(drag.scope)){
    if(!reorder)for(const folder of Library.path(state.library.snapshot,destination))libraryRuntime.expandedFolderIds.add(folder.id);
@@ -5842,19 +5882,19 @@ function libraryViewRows(){
  const folders=snapshot.folders.filter(f=>matches(f.name) && (query || runtime.view==='folder' && f.parentId===runtime.folderId));
  const lists=state.lists.filter(l=>matches(l.name) && (query || runtime.view==='all' || runtime.view==='unfiled' && !Library.folderOf(snapshot,librarySetId(l)) || runtime.view==='folder' && (Library.folderOf(snapshot,librarySetId(l)) || null)===runtime.folderId));
  const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'}),compare=(a,b)=>collator.compare(a.name,b.name) || (a.id<b.id?-1:a.id>b.id?1:0);
- return {folders:Library.sortFolders(snapshot,folders),lists:lists.sort(compare)};
+ return {folders:Library.sortFolders(snapshot,folders),lists:!query && runtime.view!=='all'?Library.sortSets(snapshot,lists,librarySetId):lists.sort(compare)};
 }
 function libraryTreeRows(){
  const runtime=libraryRuntime,snapshot=state.library.snapshot,query=runtime.query.normalize('NFC').trim().toLowerCase();
  const matches=name=>!query || name.normalize('NFC').toLowerCase().includes(query);
  const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'}),compare=(a,b)=>collator.compare(a.name,b.name) || (a.id<b.id?-1:a.id>b.id?1:0);
- if(!query && runtime.view!=='folder')return {folders:[],lists:state.lists.filter(list=>runtime.view==='all' || !Library.folderOf(snapshot,librarySetId(list))).sort(compare)};
+ if(!query && runtime.view!=='folder')return {folders:[],lists:runtime.view==='all'?state.lists.slice().sort(compare):libraryOrderedSets(null)};
  const folders=new Map(),lists=new Map();
  for(const folder of snapshot.folders){if(!folders.has(folder.parentId))folders.set(folder.parentId,[]);folders.get(folder.parentId).push(folder);}
  for(const list of state.lists){const parentId=Library.folderOf(snapshot,librarySetId(list)) || null;if(!lists.has(parentId))lists.set(parentId,[]);lists.get(parentId).push(list);}
  const children=parentId=>({
   folders:Library.sortFolders(snapshot,folders.get(parentId)||[]).map(folder=>({folder,children:children(folder.id),expanded:!!query || runtime.expandedFolderIds.has(folder.id)})).filter(row=>matches(row.folder.name) || row.children.folders.length || row.children.lists.length),
-  lists:(lists.get(parentId)||[]).filter(list=>matches(list.name)).sort(compare)
+  lists:Library.sortSets(snapshot,(lists.get(parentId)||[]).filter(list=>matches(list.name)),librarySetId)
  });
  return children(null);
 }
@@ -5862,7 +5902,7 @@ function renderLibraryTree(host,mutable){
  const scope=libraryScope(),runtime=scope.runtime,snapshot=state.library.snapshot;
  const renderSets=(parent,lists)=>{
   for(const list of lists){
-   const row=libraryNode('li',undefined,'library-row library-tree-set'+(list.id===listId?' is-selected':''));
+   const row=libraryNode('li',undefined,'library-row library-tree-set'+(list.id===listId?' is-selected':''));row.setAttribute('data-library-set-id',librarySetId(list));
    if(runtime.selecting){const checkbox=libraryNode('input');checkbox.type='checkbox';checkbox.id='library-check-'+list.id;checkbox.checked=runtime.checkedLocalIds.has(list.id);checkbox.disabled=!!runtime.deleting;checkbox.setAttribute('aria-label','Select set '+libraryLabel(list));checkbox.onchange=()=>{checkbox.checked?runtime.checkedLocalIds.add(list.id):runtime.checkedLocalIds.delete(list.id);renderLibrary();$('library-check-'+list.id)?.focus();};row.append(checkbox);}
    const button=libraryButton(list.name,async()=>{
     if(!await selectLibrarySet(list.id,true) || !libraryActive(scope))return;
@@ -5913,6 +5953,8 @@ function renderLibrary(){
  $('library-move-selected').textContent=runtime.checkedLocalIds.size?'Move selected ('+runtime.checkedLocalIds.size+')':'Move selected set';
  const activeSet=state.lists.find(list=>list.id===listId),folder=snapshot.folders.find(folder=>folder.id===runtime.folderId);
  $('library-current-set').textContent=activeSet?'Selected set: '+activeSet.name:'';
+ $('library-set-actions').hidden=!activeSet || runtime.view==='all' || !!runtime.query;const setSiblings=activeSet?libraryOrderedSets(Library.folderOf(snapshot,librarySetId(activeSet))):[],setIndex=setSiblings.findIndex(list=>list.id===activeSet?.id);
+ $('library-set-up').disabled=!mutable || setIndex<=0;$('library-set-down').disabled=!mutable || setIndex<0 || setIndex===setSiblings.length-1;
  $('library-folder-actions').hidden=!folder;$('library-current-folder').textContent=folder?'Folder: '+folder.name:'';
  for(const id of ['library-new-subfolder','library-rename-folder','library-move-folder'])$(id).disabled=!mutable || !folder;
  $('library-delete-folder').disabled=!mutable || !folder || !libraryFolderEmpty(folder.id);
@@ -5968,7 +6010,7 @@ function libraryForBackup(envelope,lists){
  const library=cleanLibraryState(envelope),counts=new Map();
  for(const list of lists){const id=librarySetId(list);counts.set(id,(counts.get(id)||0)+1);}
  if([...counts.values()].some(count=>count!==1))throw Error('Duplicate canonical set IDs make folder organization ambiguous. Export these sets individually.');
- for(const id of Object.keys(library.snapshot.placements)){
+ for(const id of new Set([...Object.keys(library.snapshot.placements),...(library.snapshot.setOrder || [])])){
   if(!counts.has(id))throw Error('Some folder members are missing from this device. Export unsaved sets individually before recovering saved sets; keep browser data for recovery.');
   if(counts.get(id)!==1)throw Error('Duplicate canonical set IDs make the folder placement ambiguous. Export these sets individually.');
  }
@@ -7917,6 +7959,7 @@ function initDictation() {
  };
 }
 
+const TEACHER_SESSION_KEY='wordlab.teacher-session.v1';
 const CLASS_RECOVERY = 'class-generation-recovery';
 const GENERATION_KEY = 'spell.generation.v1';
 const ONLINE_CONFIG = document.body.dataset.entry !== 'offline' && ['localhost','127.0.0.1'].includes(location.hostname)
@@ -8073,7 +8116,7 @@ function renderTeacherView(view) {
  if(view==='tools' && ai.role==='teacher' && ai.token)view='setup';
  const workspace = view === 'workspace';
  if(!workspace && $('teacher-job-actions').parentElement!==$('teacher-job'))$('teacher-job').append($('teacher-job-actions'));
- const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',usage:'AI usage & backup',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
+ const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',usage:'AI usage & credits',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
  const list=selectedList();
  $('teacher-view-nav').hidden=entryPage!=='offline' || ai.role!=='teacher' || !ai.token;
  for (const name of ['setup','usage','presets','prepare','share','administration']) {
@@ -8084,7 +8127,7 @@ function renderTeacherView(view) {
  $('teacher-dialog').dataset.view=view;
  $('teacher-settings-menu').hidden=view!=='settings';
  $('teacher-settings-back').hidden=entryPage!=='teacher' || !ai.token || !['setup','usage','presets','administration'].includes(view);
- $('settings-administration').hidden=!ai.teacher?.isAdmin;
+ $('settings-administration').hidden=!ai.teacher?.isAdmin;$('settings-administration-group').hidden=!ai.teacher?.isAdmin;
  $('teacher-title').textContent=(titles[view] || titles.tools)+(['prepare','share'].includes(view)&&list?' · '+list.name:'');
  $('teacher-connect').hidden=!!ai.token;
  $('teacher-account').hidden=view!=='setup' || !ai.token;
@@ -8117,7 +8160,7 @@ function renderTeacherShell() {
  const sidebar=$('teacher-sidebar');
  if(!sidebar || entryPage!=='teacher')return;
  const visible=ai.role==='teacher' && !!ai.token && (!$('setup-screen').hidden || !$('prepare-share-screen').hidden);
- $('teacher-global-settings').hidden=!visible;sidebar.hidden=!visible;if($('library-resizer'))$('library-resizer').hidden=!visible;document.body.dataset.teacherShell=String(visible);
+ $('teacher-global-settings').hidden=!visible;$('open-tools').hidden=visible;$('teacher-settings-disclosure').hidden=visible;$('workspace-teacher-settings').hidden=visible;sidebar.hidden=!visible;if($('library-resizer'))$('library-resizer').hidden=!visible;document.body.dataset.teacherShell=String(visible);
  if(!visible)return;
  $('teacher-library-slot').append($('library-browser'));
  $('teacher-library-search-slot').append($('library-search'));
@@ -8568,6 +8611,44 @@ async function flushWorkspaceWords() {
 function initTeacherViewNavigation() {
  for (const view of ['setup','usage','presets','prepare','share','administration']) $('teacher-nav-'+view).onclick=()=>showTeacherTools(view);
 }
+function forgetTeacherSession(){try{localStorage.removeItem(TEACHER_SESSION_KEY);return true;}catch{return false;}}
+function validateTeacherSession(value){
+ const root=serviceOrigin(ONLINE_CONFIG);
+ if(!value || value.v!==1 || Object.keys(value).sort().join(',')!=='expiresAt,root,token,v' || value.root!==root || typeof value.token!=='string' || !/^[a-zA-Z0-9_+/.=\-]{1,4096}$/.test(value.token) || !Number.isSafeInteger(value.expiresAt) || value.expiresAt<=Date.now())throw Error('The saved sign-in expired or could not be verified. Please sign in again.');
+ return {...value,root};
+}
+function rememberTeacherSession(response,root){
+ if(entryPage!=='teacher')return true;forgetTeacherSession();if(!$('teacher-remember').checked)return true;
+ try{const saved=validateTeacherSession({v:1,root,token:response.token,expiresAt:response.expiresAt});localStorage.setItem(TEACHER_SESSION_KEY,JSON.stringify(saved));return true;}catch{return false;}
+}
+function hasSavedTeacherSession(){try{return entryPage==='teacher' && !ai.token && !invitationToken() && !!localStorage.getItem(TEACHER_SESSION_KEY);}catch{return false;}}
+async function restoreTeacherSession(){
+ if(entryPage!=='teacher' || invitationToken())return false;if(ai.token)return ai.role==='teacher';
+ let session;
+ try{const raw=localStorage.getItem(TEACHER_SESSION_KEY);if(!raw)return false;session=validateTeacherSession(JSON.parse(raw));}
+ catch{forgetTeacherSession();$('teacher-signin-status').textContent='Please sign in again.';return false;}
+ const request=++teacherLoginRequest,root=serviceOrigin(ONLINE_CONFIG);let verified=false;
+ showTeacherEntry();$('teacher-login').disabled=true;$('teacher-signin-status').textContent='Checking your saved sign-in…';
+ const current=()=>request===teacherLoginRequest && ai.token===session.token;
+ try{
+  const profile=await service('/teacher/profile',{root,token:session.token});
+  if(request!==teacherLoginRequest || ai.token)return false;
+  if(typeof profile.teacher?.id!=='string' || !profile.teacher.id){throw Object.assign(Error('The saved sign-in could not be verified.'),{status:401});}
+  resetTeacherWorkspace();ai={...ai,root,role:'teacher',token:session.token,teacher:profile.teacher,config:profile.config || {},job:null,listId:'',published:''};verified=true;KEY=teacherStorageKey();
+  await loadTeacherWorkspace();if(!current())return false;renderTeacherProfile(profile);
+  await restoreTeacherSets();if(!current())return false;
+  try{await loadTeacherPreferences();}catch(error){if(error.status===401 || error.status===403)throw error;}if(!current())return false;
+  if(typeof loadTeacherLibrary==='function')await loadTeacherLibrary({rejectAuth:true});if(!current())return false;
+  let reference=null;try{reference=JSON.parse(localStorage.getItem(generationStorageKey()) || 'null');}catch{}
+  try{await restoreTeacherGeneration(reference);}catch(error){if(error.status===401 || error.status===403)throw error;}if(!current())return false;
+  $('teacher-signin-status').textContent='';refreshTeacher();showTeacherEntry();return true;
+ }catch(error){
+  if(request!==teacherLoginRequest)return false;
+  if(error.status===401 || error.status===403){forgetTeacherSession();if(verified)$('teacher-logout').click();$('teacher-signin-status').textContent='Your saved sign-in is no longer valid. Please sign in again.';return false;}
+  if(verified && current()){refreshTeacher();showTeacherEntry();status('Signed in. Saved sets could not reload. Check your connection and try again.');return true;}
+  $('teacher-signin-status').textContent='Could not reconnect. Refresh to retry your saved sign-in, or sign in again.';return false;
+ }finally{if(request===teacherLoginRequest)$('teacher-login').disabled=false;}
+}
 function teacherStorageKey() {
  return 'spell.teacher:' + encodeURIComponent(ai.root) + ':' + encodeURIComponent(ai.teacher.id);
 }
@@ -8825,6 +8906,7 @@ function watchPrivateAudio() {
 
 function invitationToken() { return new URLSearchParams(location.hash.slice(1)).get('invite') || ''; }
 function refreshTeacherLogin() {
+ $('teacher-remember-field').hidden=entryPage!=='teacher';
  const invite = invitationToken();
  if (invite) $('teacher-login-kind').value = 'teacher';
  const owner = $('teacher-login-kind').value === 'owner' && !invite;
@@ -9520,6 +9602,7 @@ function initTeacher() {
  if(typeof ResizeObserver==='function')new ResizeObserver(positionWorkspaceMenu).observe($('workspace-menu'));
  $('workspace-teacher-settings').onclick=()=>showTeacherTools('settings');
  $('teacher-global-settings').onclick=()=>showTeacherTools('settings');
+ $('settings-data').onclick=()=>{$('teacher-dialog').close();openTools(true);};
  $('tools-open-presets').onclick=()=>showTeacherTools('presets');
  $('workspace-fix-keys').onclick=()=>showTeacherTools('setup');
  $('teacher-settings-back').onclick=()=>showTeacherTools('settings');
@@ -9629,6 +9712,7 @@ function initTeacher() {
   const password = $('teacher-secret').value;
   $('teacher-secret').value = '';
   if (!password) throw Error('Enter your password or class access code.');
+  if(role==='teacher' && entryPage==='teacher'){forgetTeacherSession();$('teacher-signin-status').textContent='';}
   const username = $('teacher-username').value.trim(), name = $('teacher-name').value.trim();
   $('teacher-login').disabled = true;
   let response;
@@ -9641,6 +9725,7 @@ function initTeacher() {
   } finally { if (request === teacherLoginRequest) $('teacher-login').disabled = false; }
   if (request !== teacherLoginRequest) return;
   if (role === 'teacher' && !response.teacher?.id) throw Error('The service did not identify this teacher. Update the service before signing in.');
+  const remembered=role!=='teacher' || rememberTeacherSession(response,root);
   resetTeacherWorkspace();
   ai = {...ai,root,role,token:response.token,teacher:response.teacher,config:response.config || {},job:null,listId:'',published:''};
   KEY = role === 'teacher' ? teacherStorageKey() : previousKey;
@@ -9673,10 +9758,11 @@ function initTeacher() {
   const shared = new URLSearchParams(location.hash.slice(1));
   if (entryPage === 'teacher' && !shared.has('pack')) showTeacherEntry();
   else if (shared.has('pack') && serviceOrigin(shared.get('service') || ONLINE_CONFIG) === root) { $('teacher-dialog').close(); await openSharedReview(); }
+  if(role==='teacher' && entryPage==='teacher' && !remembered)status('Signed in for this tab. This browser could not remember your sign-in.');
   if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences, vocabulary, paid Marin recordings, and extracting words from files or images.'); $('teacher-openai-key').focus(); }
  });
  $('teacher-logout').onclick = () => {
-  ++teacherLoginRequest;
+  ++teacherLoginRequest;if(entryPage==='teacher')forgetTeacherSession();$('teacher-signin-status').textContent='';
   if (ai.role === 'class') getStore().then(store=>store.remove(CLASS_RECOVERY)).catch(()=>{});
   const root = ai.root, generation = ai.generation + 1;
   ai = {root,token:'',role:'',config:{},job:null,listId:'',published:'',generation};
@@ -10456,6 +10542,7 @@ async function openSharedReview() {
   $('shared-study').hidden = true;
   sharedReview = null;
   sharedLoad++;
+  if(hasSavedTeacherSession() && await restoreTeacherSession())return;
   showLanding();
   return;
  }
@@ -10991,7 +11078,7 @@ function removeLocalSet(list){
  const keys=['lists','progress','history','learning','familiar','learningHistory','library'],previous=new Map(keys.map(key=>[key,{present:Object.hasOwn(state,key),value:state[key]}])),selection=state.settings.selected,previousListId=listId;
  for(const key of ['progress','history','learning','familiar'])if(state[key])state[key]=Object.assign(Object.create(null),state[key]);
  state.settings.selected=Object.assign(Object.create(null),selection);
- if(state.library){state.library={...state.library,snapshot:{...state.library.snapshot,placements:{...state.library.snapshot.placements}},pendingPlacements:state.library.pendingPlacements.filter(p=>p.localId!==list.id)};delete state.library.snapshot.placements[librarySetId(list)];}
+ if(state.library){state.library={...state.library,snapshot:{...state.library.snapshot,placements:{...state.library.snapshot.placements}},pendingPlacements:state.library.pendingPlacements.filter(p=>p.localId!==list.id)};delete state.library.snapshot.placements[librarySetId(list)];if(state.library.snapshot.setOrder)state.library.snapshot.setOrder=state.library.snapshot.setOrder.filter(id=>id!==librarySetId(list));}
  state.lists=state.lists.filter(row=>row.id!==list.id);delete state.settings.selected[list.id];clearListLearningData(state,list.id);
  if(listId===list.id)listId=state.lists[0]?.id || '';
  if(!save()){for(const [key,snapshot] of previous){if(snapshot.present)state[key]=snapshot.value;else delete state[key];}state.settings.selected=selection;listId=previousListId;return false;}
@@ -11048,26 +11135,38 @@ $('copy-list').onclick=()=>{
  copy(ws.map(csv).join('\r\n')).then(ok=>{if(listDraft===draft)editorStatus(ok?'Draft copied as CSV.':'Copy failed.');});
 };
 $('preview-voice').onclick=()=>speak('The quick brown fox jumps over the lazy dog.',state.settings.rate);
-$('open-tools').onclick=()=>{
+let toolsSettingsReturn=null;
+function openTools(fromSettings=false){
  const student=entryPage==='student', teacherPage=entryPage==='teacher';
- const signedInTeacher=!student&&ai.role==='teacher'&&!!ai.token;
- $('tools-api-keys').hidden=student;
- $('tools-grade-defaults').hidden=!signedInTeacher;
+ const signedInTeacher=!student&&ai.role==='teacher'&&!!ai.token,teacherSettings=teacherPage&&signedInTeacher;
+ toolsSettingsReturn=fromSettings&&teacherSettings?{owner:state,token:ai.token,root:ai.root}:null;
+ $('tools-title').textContent=teacherSettings?'Backups & offline':'Tools';
+ $('tools-intro').textContent=teacherSettings?'Protect your library and keep a copy available on this device.':'Back up your work and adjust practice preferences.';
+ $('close-tools').textContent=toolsSettingsReturn?'Back to settings':'Close';$('done-tools').textContent=toolsSettingsReturn?'Back to settings':'Close';$('close-tools').setAttribute('aria-label',toolsSettingsReturn?'Back to Teacher settings':'Close tools');
+ $('export-images').hidden=teacherSettings;$('terms-template-guide').hidden=teacherSettings;
+ $('tools-api-keys').hidden=student || teacherSettings;
+ $('tools-grade-defaults').hidden=!signedInTeacher || teacherSettings;
  $('tools-recovery').hidden=!signedInTeacher;
  $('tools-teaching-options').hidden=entryPage!=='offline';
  $('tools-advanced').hidden=entryPage!=='offline';
  $('local-audio-settings').hidden=teacherPage;
  $('tools-audio').open=false;
- $('tools-save-help').textContent=teacherPage?'Use Save on the API keys and grade defaults screens.':'Practice and audio preferences save automatically on this device.';
+ $('tools-save-help').textContent=teacherSettings?'These tools manage backup files and this device’s offline copy.':'Practice and audio preferences save automatically on this device.';
  $('local-teaching-defaults').hidden=!!sharedReview;
  for(const id of ['retype-toggle','allow-variants'])$(id).disabled=!!sharedReview;
  const savedRules=sharedReview?.practice;
  const assignedRules=typeof savedRules?.retypeOnMiss==='boolean'&&typeof savedRules?.allowVariants==='boolean';
  $('tools-teaching-help').textContent=sharedReview?(assignedRules?'This assignment uses its teacher’s saved rules. Local defaults cannot change them.':'This older link may use local teaching defaults. Ask the teacher to update the link to save its teaching rules.'):'Defaults for local practice and new student links. Shared sets have their own rules in Student link.';
  $('tools-dialog').showModal();
-};
-$('close-tools').onclick=()=>$('tools-dialog').close();
-$('done-tools').onclick=()=>$('tools-dialog').close();
+}
+function closeTools(){
+ const destination=toolsSettingsReturn;toolsSettingsReturn=null;$('tools-dialog').close();
+ if(destination && destination.owner===state && destination.token===ai.token && destination.root===ai.root && ai.role==='teacher')return showTeacherTools('settings');
+}
+$('open-tools').onclick=()=>openTools();
+$('close-tools').onclick=closeTools;$('done-tools').onclick=closeTools;
+$('tools-dialog').oncancel=event=>{if(toolsSettingsReturn){event.preventDefault();return closeTools();}};
+$('tools-dialog').addEventListener('close',()=>{if(!$('tools-dialog').open)toolsSettingsReturn=null;});
 ['round-size','retype-toggle','auto-advance','feedback-delay','voice-select','allow-variants'].forEach(id=>$(id).addEventListener('change',settingsChanged));
 $('speech-rate').oninput=()=>{$('rate-label').textContent=Number($('speech-rate').value).toFixed(2);state.settings.rate=Number($('speech-rate').value);save();};
 $('start-session').onclick=beginCoach;

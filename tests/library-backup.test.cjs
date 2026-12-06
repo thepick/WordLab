@@ -8,3 +8,7 @@ test('unfiled and aliased duplicate canonical IDs are rejected before restore',(
 test('backup retains folder order and colors without retaining server authority',()=>{
  const h=harness();h.run("state.library.snapshot.folderOrder=['f_unit'];state.library.snapshot.folders[0].color='#AA33FF'");const result=h.run('libraryForBackup(state.library,state.lists)');assert.deepEqual(Array.from(result.snapshot.folderOrder),['f_unit']);assert.equal(result.snapshot.folders[0].color,'#aa33ff');assert.equal(result.authority,'restored');assert.equal(result.revision,null);
 });
+
+test('set ranks survive backup and missing ranked members require recovery',()=>{
+ const h=harness();h.run("state.library.snapshot.setOrder=['server-id']");assert.equal(h.run("libraryForBackup(state.library,state.lists).snapshot.setOrder[0]"),'server-id');h.run("state.library.snapshot.setOrder.push('missing-set')");assert.throws(()=>h.run('libraryForBackup(state.library,state.lists)'),/missing|recover/i);
+});

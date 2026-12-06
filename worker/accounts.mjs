@@ -72,14 +72,14 @@ export class TeacherAccounts {
       let library;
       try{library=Library.validate(input.library);}catch(error){fail(400,'library_invalid',error.message);}
       const owned=new Set(this.s.rows('SELECT id FROM teacher_sets WHERE owner = ?',identity.teacherId).map(row=>row.id));
-      if(Object.keys(library.placements).some(id=>!owned.has(id)))fail(400,'library_invalid','A set is unavailable in this account. Reload saved sets and review the change.');
+      if([...Object.keys(library.placements),...(library.setOrder || [])].some(id=>!owned.has(id)))fail(400,'library_invalid','A set is unavailable in this account. Reload saved sets and review the change.');
       if(Library.equal(current.library,library))return current;
       return this.writeLibrary(identity,library,current.revision+1);
     });
   }
 
   removeSetPlacement(identity,setId) {
-    const current=this.getLibrary(identity);delete current.library.placements[setId];
+    const current=this.getLibrary(identity);delete current.library.placements[setId];if(current.library.setOrder)current.library.setOrder=current.library.setOrder.filter(id=>id!==setId);
     return this.writeLibrary(identity,current.library,current.revision+1);
   }
 

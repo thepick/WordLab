@@ -317,7 +317,7 @@ function removeLocalSet(list){
  const keys=['lists','progress','history','learning','familiar','learningHistory','library'],previous=new Map(keys.map(key=>[key,{present:Object.hasOwn(state,key),value:state[key]}])),selection=state.settings.selected,previousListId=listId;
  for(const key of ['progress','history','learning','familiar'])if(state[key])state[key]=Object.assign(Object.create(null),state[key]);
  state.settings.selected=Object.assign(Object.create(null),selection);
- if(state.library){state.library={...state.library,snapshot:{...state.library.snapshot,placements:{...state.library.snapshot.placements}},pendingPlacements:state.library.pendingPlacements.filter(p=>p.localId!==list.id)};delete state.library.snapshot.placements[librarySetId(list)];}
+ if(state.library){state.library={...state.library,snapshot:{...state.library.snapshot,placements:{...state.library.snapshot.placements}},pendingPlacements:state.library.pendingPlacements.filter(p=>p.localId!==list.id)};delete state.library.snapshot.placements[librarySetId(list)];if(state.library.snapshot.setOrder)state.library.snapshot.setOrder=state.library.snapshot.setOrder.filter(id=>id!==librarySetId(list));}
  state.lists=state.lists.filter(row=>row.id!==list.id);delete state.settings.selected[list.id];clearListLearningData(state,list.id);
  if(listId===list.id)listId=state.lists[0]?.id || '';
  if(!save()){for(const [key,snapshot] of previous){if(snapshot.present)state[key]=snapshot.value;else delete state[key];}state.settings.selected=selection;listId=previousListId;return false;}
@@ -374,26 +374,38 @@ $('copy-list').onclick=()=>{
  copy(ws.map(csv).join('\r\n')).then(ok=>{if(listDraft===draft)editorStatus(ok?'Draft copied as CSV.':'Copy failed.');});
 };
 $('preview-voice').onclick=()=>speak('The quick brown fox jumps over the lazy dog.',state.settings.rate);
-$('open-tools').onclick=()=>{
+let toolsSettingsReturn=null;
+function openTools(fromSettings=false){
  const student=entryPage==='student', teacherPage=entryPage==='teacher';
- const signedInTeacher=!student&&ai.role==='teacher'&&!!ai.token;
- $('tools-api-keys').hidden=student;
- $('tools-grade-defaults').hidden=!signedInTeacher;
+ const signedInTeacher=!student&&ai.role==='teacher'&&!!ai.token,teacherSettings=teacherPage&&signedInTeacher;
+ toolsSettingsReturn=fromSettings&&teacherSettings?{owner:state,token:ai.token,root:ai.root}:null;
+ $('tools-title').textContent=teacherSettings?'Backups & offline':'Tools';
+ $('tools-intro').textContent=teacherSettings?'Protect your library and keep a copy available on this device.':'Back up your work and adjust practice preferences.';
+ $('close-tools').textContent=toolsSettingsReturn?'Back to settings':'Close';$('done-tools').textContent=toolsSettingsReturn?'Back to settings':'Close';$('close-tools').setAttribute('aria-label',toolsSettingsReturn?'Back to Teacher settings':'Close tools');
+ $('export-images').hidden=teacherSettings;$('terms-template-guide').hidden=teacherSettings;
+ $('tools-api-keys').hidden=student || teacherSettings;
+ $('tools-grade-defaults').hidden=!signedInTeacher || teacherSettings;
  $('tools-recovery').hidden=!signedInTeacher;
  $('tools-teaching-options').hidden=entryPage!=='offline';
  $('tools-advanced').hidden=entryPage!=='offline';
  $('local-audio-settings').hidden=teacherPage;
  $('tools-audio').open=false;
- $('tools-save-help').textContent=teacherPage?'Use Save on the API keys and grade defaults screens.':'Practice and audio preferences save automatically on this device.';
+ $('tools-save-help').textContent=teacherSettings?'These tools manage backup files and this device’s offline copy.':'Practice and audio preferences save automatically on this device.';
  $('local-teaching-defaults').hidden=!!sharedReview;
  for(const id of ['retype-toggle','allow-variants'])$(id).disabled=!!sharedReview;
  const savedRules=sharedReview?.practice;
  const assignedRules=typeof savedRules?.retypeOnMiss==='boolean'&&typeof savedRules?.allowVariants==='boolean';
  $('tools-teaching-help').textContent=sharedReview?(assignedRules?'This assignment uses its teacher’s saved rules. Local defaults cannot change them.':'This older link may use local teaching defaults. Ask the teacher to update the link to save its teaching rules.'):'Defaults for local practice and new student links. Shared sets have their own rules in Student link.';
  $('tools-dialog').showModal();
-};
-$('close-tools').onclick=()=>$('tools-dialog').close();
-$('done-tools').onclick=()=>$('tools-dialog').close();
+}
+function closeTools(){
+ const destination=toolsSettingsReturn;toolsSettingsReturn=null;$('tools-dialog').close();
+ if(destination && destination.owner===state && destination.token===ai.token && destination.root===ai.root && ai.role==='teacher')return showTeacherTools('settings');
+}
+$('open-tools').onclick=()=>openTools();
+$('close-tools').onclick=closeTools;$('done-tools').onclick=closeTools;
+$('tools-dialog').oncancel=event=>{if(toolsSettingsReturn){event.preventDefault();return closeTools();}};
+$('tools-dialog').addEventListener('close',()=>{if(!$('tools-dialog').open)toolsSettingsReturn=null;});
 ['round-size','retype-toggle','auto-advance','feedback-delay','voice-select','allow-variants'].forEach(id=>$(id).addEventListener('change',settingsChanged));
 $('speech-rate').oninput=()=>{$('rate-label').textContent=Number($('speech-rate').value).toFixed(2);state.settings.rate=Number($('speech-rate').value);save();};
 $('start-session').onclick=beginCoach;

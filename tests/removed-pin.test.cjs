@@ -70,7 +70,7 @@ test('Tools hides local practice controls on teacher and student pages', () => {
   assert.equal(app.get('tools-recovery').hidden,true,entry);
   Object.assign(app.ai,{role:'teacher',token:'fixture-token'});
   app.get('open-tools').onclick();
-  assert.equal(app.get('tools-grade-defaults').hidden,entry === 'student',entry);
+  assert.equal(app.get('tools-grade-defaults').hidden,entry !== 'offline',entry);
   assert.equal(app.get('tools-recovery').hidden,entry === 'student',entry);
  }
 });

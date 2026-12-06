@@ -51,3 +51,12 @@ test('folder colors are validated, normalized, retained through edits and reset 
  for(const color of ['red','#fff','#12345678','url(javascript:x)',{},undefined])assert.throws(()=>Library.apply(tree(),{type:'setFolderColor',id:'f_unit',color}));
  const ordered=Library.apply(tree(),{type:'reorderFolders',parentId:'f_class',folderIds:['f_unit']});const deleted=Library.apply(ordered,{type:'deleteFolder',id:'f_unit'});assert.equal(deleted.folderOrder.includes('f_unit'),false);
 });
+
+test('set ordering is folder-scoped, preserves input, and ranks clear on cross-folder moves',()=>{
+ let t=tree();t.placements={a:'f_unit',b:'f_unit',c:'f_english',d:'f_english'};const original=JSON.stringify(t);
+ let ordered=Library.apply(t,{type:'reorderSets',folderId:'f_unit',setIds:['b','a']});ordered=Library.apply(ordered,{type:'reorderSets',folderId:'f_english',setIds:['d','c']});assert.equal(JSON.stringify(t),original);
+ const lists=[{id:'a',name:'A'},{id:'b',name:'B'},{id:'c',name:'C'},{id:'d',name:'D'}];assert.deepEqual(Library.sortSets(ordered,lists.slice(0,2)).map(row=>row.id),['b','a']);assert.deepEqual(Library.sortSets(ordered,lists.slice(2)).map(row=>row.id),['d','c']);
+ assert.throws(()=>Library.apply(t,{type:'reorderSets',folderId:'f_unit',setIds:['a']}));assert.throws(()=>Library.apply(t,{type:'reorderSets',folderId:'f_unit',setIds:['a','c']}));assert.throws(()=>Library.validate({...t,setOrder:['a','a']}));assert.throws(()=>Library.validate({...t,setOrder:['bad id']}));
+ const moved=Library.apply(ordered,{type:'moveSets',setIds:['b'],folderId:'f_english'});assert.equal(moved.setOrder.includes('b'),false);assert.deepEqual(Library.sortSets(moved,lists.filter(row=>['b','c','d'].includes(row.id))).map(row=>row.id),['d','c','b']);
+ const root=Library.apply(t,{type:'reorderSets',folderId:null,setIds:['root-b','root-a']});assert.deepEqual(root.setOrder,['root-b','root-a']);assert.throws(()=>Library.apply(t,{type:'reorderSets',folderId:null,setIds:['a']}));
+});

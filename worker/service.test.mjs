@@ -1801,3 +1801,9 @@ test('private library round-trips folder order and colors through the service wi
  const f=fixture(),library={v:1,folders:[{id:'f_english',parentId:null,name:'English',color:'#AA33FF'},{id:'f_tj',parentId:null,name:'TJ IP4/9'}],placements:{},folderOrder:['f_tj','f_english']};
  const saved=await f.call('PUT','/teacher/library',{expectedRevision:0,library});assert.equal(saved.status,200);const read=await f.call('GET','/teacher/library');assert.deepEqual(read.data.library.folderOrder,['f_tj','f_english']);assert.equal(read.data.library.folders.find(folder=>folder.id==='f_english').color,'#aa33ff');assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:0,library})).status,409);assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:1,library:{...library,folderOrder:['f_missing']}})).status,400);
 });
+
+test('private set order round trips with ownership, CAS, and deletion cleanup',async()=>{
+ const f=fixture();for(const id of ['rank-a','rank-b'])assert.equal((await f.call('POST','/teacher/sets',{pack:{kind:'spellingcoach-pack',v:1,id,version:1,name:id,words:[{word:'cat',vocabulary:null}]},expectedVersion:0})).status,200);
+ const library={v:1,folders:[{id:'f_unit',parentId:null,name:'Unit'}],placements:{'rank-a':'f_unit','rank-b':'f_unit'},setOrder:['rank-b','rank-a']};assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:0,library})).status,200);assert.deepEqual((await f.call('GET','/teacher/library')).data.library.setOrder,['rank-b','rank-a']);assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:1,library:{...library,setOrder:['foreign']}})).status,400);
+ const removed=await f.call('DELETE','/teacher/sets/rank-b');assert.equal(removed.status,200);assert.deepEqual(removed.data.library.library.setOrder,['rank-a']);assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:1,library})).status,409);
+});

@@ -168,8 +168,18 @@ test('folder color context targets its folder, persists, resets, and rejects a c
 
 test('cross-parent center drops still nest while busy drags cannot reorder',async()=>{
  const h=dragFixture();h.run("state.library.snapshot.folders.push({id:'f_tj',parentId:null,name:'TJ'});libraryRuntime.expandedFolderIds.add('f_class');renderLibrary()");const source=descendants(h.nodes.get('library-items')).find(n=>n.title==='Unit 4'),target=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row') && n.children.some(child=>child.title==='TJ'));target.closest=selector=>['[data-library-drop]','.library-folder-row'].includes(selector)?target:null;target.getBoundingClientRect=()=>({top:100,bottom:138,height:38});startDrag(source);h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20,119));await source.onpointerup(pointer(20,119));assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_unit').parentId"),'f_tj');
- startDrag(source);h.run('libraryRuntime.busy=1');assert.equal(h.run('libraryFolderReorderAt(20,102,libraryRuntime.drag)'),null);assert.equal(h.run("libraryDropAllowed('f_tj',libraryRuntime.drag)"),false);
+ startDrag(source);h.run('libraryRuntime.busy=1');assert.equal(h.run('libraryReorderAt(20,102,libraryRuntime.drag)'),null);assert.equal(h.run("libraryDropAllowed('f_tj',libraryRuntime.drag)"),false);
 });
 test('invalid folder color surfaces validation without writing to the service',async()=>{
  const h=harness();teacher(h);h.run("state.library.revision=0;openLibraryFolderColor('f_class');service=()=>{throw Error('Unexpected service write')}");await h.run("saveLibraryFolderColor('#fff')");assert.match(h.nodes.get('library-color-error').textContent,/valid folder color/i);assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_class').color"),undefined);
+});
+
+test('set drag reorders canonical IDs within a folder, persists projection and supports keyboard ordering',async()=>{
+ const h=dragFixture();h.run("state.lists[0].packId='server-a';delete state.library.snapshot.placements.a;state.library.snapshot.placements['server-a']='f_unit';state.library.snapshot.placements.b='f_unit';libraryRuntime.expandedFolderIds.add('f_class');libraryRuntime.expandedFolderIds.add('f_unit');renderLibrary()");
+ const all=descendants(h.nodes.get('library-items')),sourceRow=all.find(n=>n.attributes?.['data-library-set-id']==='b'),target=all.find(n=>n.attributes?.['data-library-set-id']==='server-a'),source=sourceRow.children.find(n=>n.className==='library-item-name ghost');target.closest=selector=>['[data-library-drop]','.library-tree-set'].includes(selector)?target:null;target.getBoundingClientRect=()=>({top:100,bottom:138,height:38});startDrag(source);h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20,102));await source.onpointerup(pointer(20,102));assert.equal(h.run("state.library.snapshot.setOrder.join(',')"),'b,server-a');assert.equal(h.run("libraryOrderedSets('f_unit').map(l=>l.id).join(',')"),'b,a');assert.equal(h.run("state.library.snapshot.placements.b"),'f_unit');
+ await h.run("shiftLibrarySet('b',1)");assert.equal(h.run("libraryOrderedSets('f_unit').map(l=>l.id).join(',')"),'a,b');h.run("libraryRuntime.view='all'");assert.equal(h.run("libraryTreeRows().lists.map(l=>l.id).join(',')"),'a,b');
+});
+
+test('session restoration can propagate library authorization failures without changing normal reload behavior',async()=>{
+ const h=harness();h.run("entryPage='teacher';ai={role:'teacher',token:'issued',root:'https://wordlab.test'}");h.c.service=async()=>{throw Object.assign(Error('Revoked'),{status:401})};assert.equal(await h.run('loadTeacherLibrary()'),null);await assert.rejects(h.run('loadTeacherLibrary({rejectAuth:true})'),error=>error.status===401);
 });

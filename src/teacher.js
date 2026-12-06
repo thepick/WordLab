@@ -1,3 +1,4 @@
+const TEACHER_SESSION_KEY='wordlab.teacher-session.v1';
 const CLASS_RECOVERY = 'class-generation-recovery';
 const GENERATION_KEY = 'spell.generation.v1';
 const ONLINE_CONFIG = document.body.dataset.entry !== 'offline' && ['localhost','127.0.0.1'].includes(location.hostname)
@@ -154,7 +155,7 @@ function renderTeacherView(view) {
  if(view==='tools' && ai.role==='teacher' && ai.token)view='setup';
  const workspace = view === 'workspace';
  if(!workspace && $('teacher-job-actions').parentElement!==$('teacher-job'))$('teacher-job').append($('teacher-job-actions'));
- const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',usage:'AI usage & backup',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
+ const titles={settings:'Teacher settings',workspace:'Prepare & share',setup:'API keys',usage:'AI usage & credits',presets:'Grade defaults',prepare:'Prepare vocabulary',share:'Student link',administration:'Administration',tools:'Online teacher tools'};
  const list=selectedList();
  $('teacher-view-nav').hidden=entryPage!=='offline' || ai.role!=='teacher' || !ai.token;
  for (const name of ['setup','usage','presets','prepare','share','administration']) {
@@ -165,7 +166,7 @@ function renderTeacherView(view) {
  $('teacher-dialog').dataset.view=view;
  $('teacher-settings-menu').hidden=view!=='settings';
  $('teacher-settings-back').hidden=entryPage!=='teacher' || !ai.token || !['setup','usage','presets','administration'].includes(view);
- $('settings-administration').hidden=!ai.teacher?.isAdmin;
+ $('settings-administration').hidden=!ai.teacher?.isAdmin;$('settings-administration-group').hidden=!ai.teacher?.isAdmin;
  $('teacher-title').textContent=(titles[view] || titles.tools)+(['prepare','share'].includes(view)&&list?' · '+list.name:'');
  $('teacher-connect').hidden=!!ai.token;
  $('teacher-account').hidden=view!=='setup' || !ai.token;
@@ -198,7 +199,7 @@ function renderTeacherShell() {
  const sidebar=$('teacher-sidebar');
  if(!sidebar || entryPage!=='teacher')return;
  const visible=ai.role==='teacher' && !!ai.token && (!$('setup-screen').hidden || !$('prepare-share-screen').hidden);
- $('teacher-global-settings').hidden=!visible;sidebar.hidden=!visible;if($('library-resizer'))$('library-resizer').hidden=!visible;document.body.dataset.teacherShell=String(visible);
+ $('teacher-global-settings').hidden=!visible;$('open-tools').hidden=visible;$('teacher-settings-disclosure').hidden=visible;$('workspace-teacher-settings').hidden=visible;sidebar.hidden=!visible;if($('library-resizer'))$('library-resizer').hidden=!visible;document.body.dataset.teacherShell=String(visible);
  if(!visible)return;
  $('teacher-library-slot').append($('library-browser'));
  $('teacher-library-search-slot').append($('library-search'));
@@ -649,6 +650,44 @@ async function flushWorkspaceWords() {
 function initTeacherViewNavigation() {
  for (const view of ['setup','usage','presets','prepare','share','administration']) $('teacher-nav-'+view).onclick=()=>showTeacherTools(view);
 }
+function forgetTeacherSession(){try{localStorage.removeItem(TEACHER_SESSION_KEY);return true;}catch{return false;}}
+function validateTeacherSession(value){
+ const root=serviceOrigin(ONLINE_CONFIG);
+ if(!value || value.v!==1 || Object.keys(value).sort().join(',')!=='expiresAt,root,token,v' || value.root!==root || typeof value.token!=='string' || !/^[a-zA-Z0-9_+/.=\-]{1,4096}$/.test(value.token) || !Number.isSafeInteger(value.expiresAt) || value.expiresAt<=Date.now())throw Error('The saved sign-in expired or could not be verified. Please sign in again.');
+ return {...value,root};
+}
+function rememberTeacherSession(response,root){
+ if(entryPage!=='teacher')return true;forgetTeacherSession();if(!$('teacher-remember').checked)return true;
+ try{const saved=validateTeacherSession({v:1,root,token:response.token,expiresAt:response.expiresAt});localStorage.setItem(TEACHER_SESSION_KEY,JSON.stringify(saved));return true;}catch{return false;}
+}
+function hasSavedTeacherSession(){try{return entryPage==='teacher' && !ai.token && !invitationToken() && !!localStorage.getItem(TEACHER_SESSION_KEY);}catch{return false;}}
+async function restoreTeacherSession(){
+ if(entryPage!=='teacher' || invitationToken())return false;if(ai.token)return ai.role==='teacher';
+ let session;
+ try{const raw=localStorage.getItem(TEACHER_SESSION_KEY);if(!raw)return false;session=validateTeacherSession(JSON.parse(raw));}
+ catch{forgetTeacherSession();$('teacher-signin-status').textContent='Please sign in again.';return false;}
+ const request=++teacherLoginRequest,root=serviceOrigin(ONLINE_CONFIG);let verified=false;
+ showTeacherEntry();$('teacher-login').disabled=true;$('teacher-signin-status').textContent='Checking your saved sign-in…';
+ const current=()=>request===teacherLoginRequest && ai.token===session.token;
+ try{
+  const profile=await service('/teacher/profile',{root,token:session.token});
+  if(request!==teacherLoginRequest || ai.token)return false;
+  if(typeof profile.teacher?.id!=='string' || !profile.teacher.id){throw Object.assign(Error('The saved sign-in could not be verified.'),{status:401});}
+  resetTeacherWorkspace();ai={...ai,root,role:'teacher',token:session.token,teacher:profile.teacher,config:profile.config || {},job:null,listId:'',published:''};verified=true;KEY=teacherStorageKey();
+  await loadTeacherWorkspace();if(!current())return false;renderTeacherProfile(profile);
+  await restoreTeacherSets();if(!current())return false;
+  try{await loadTeacherPreferences();}catch(error){if(error.status===401 || error.status===403)throw error;}if(!current())return false;
+  if(typeof loadTeacherLibrary==='function')await loadTeacherLibrary({rejectAuth:true});if(!current())return false;
+  let reference=null;try{reference=JSON.parse(localStorage.getItem(generationStorageKey()) || 'null');}catch{}
+  try{await restoreTeacherGeneration(reference);}catch(error){if(error.status===401 || error.status===403)throw error;}if(!current())return false;
+  $('teacher-signin-status').textContent='';refreshTeacher();showTeacherEntry();return true;
+ }catch(error){
+  if(request!==teacherLoginRequest)return false;
+  if(error.status===401 || error.status===403){forgetTeacherSession();if(verified)$('teacher-logout').click();$('teacher-signin-status').textContent='Your saved sign-in is no longer valid. Please sign in again.';return false;}
+  if(verified && current()){refreshTeacher();showTeacherEntry();status('Signed in. Saved sets could not reload. Check your connection and try again.');return true;}
+  $('teacher-signin-status').textContent='Could not reconnect. Refresh to retry your saved sign-in, or sign in again.';return false;
+ }finally{if(request===teacherLoginRequest)$('teacher-login').disabled=false;}
+}
 function teacherStorageKey() {
  return 'spell.teacher:' + encodeURIComponent(ai.root) + ':' + encodeURIComponent(ai.teacher.id);
 }
@@ -906,6 +945,7 @@ function watchPrivateAudio() {
 
 function invitationToken() { return new URLSearchParams(location.hash.slice(1)).get('invite') || ''; }
 function refreshTeacherLogin() {
+ $('teacher-remember-field').hidden=entryPage!=='teacher';
  const invite = invitationToken();
  if (invite) $('teacher-login-kind').value = 'teacher';
  const owner = $('teacher-login-kind').value === 'owner' && !invite;
@@ -1601,6 +1641,7 @@ function initTeacher() {
  if(typeof ResizeObserver==='function')new ResizeObserver(positionWorkspaceMenu).observe($('workspace-menu'));
  $('workspace-teacher-settings').onclick=()=>showTeacherTools('settings');
  $('teacher-global-settings').onclick=()=>showTeacherTools('settings');
+ $('settings-data').onclick=()=>{$('teacher-dialog').close();openTools(true);};
  $('tools-open-presets').onclick=()=>showTeacherTools('presets');
  $('workspace-fix-keys').onclick=()=>showTeacherTools('setup');
  $('teacher-settings-back').onclick=()=>showTeacherTools('settings');
@@ -1710,6 +1751,7 @@ function initTeacher() {
   const password = $('teacher-secret').value;
   $('teacher-secret').value = '';
   if (!password) throw Error('Enter your password or class access code.');
+  if(role==='teacher' && entryPage==='teacher'){forgetTeacherSession();$('teacher-signin-status').textContent='';}
   const username = $('teacher-username').value.trim(), name = $('teacher-name').value.trim();
   $('teacher-login').disabled = true;
   let response;
@@ -1722,6 +1764,7 @@ function initTeacher() {
   } finally { if (request === teacherLoginRequest) $('teacher-login').disabled = false; }
   if (request !== teacherLoginRequest) return;
   if (role === 'teacher' && !response.teacher?.id) throw Error('The service did not identify this teacher. Update the service before signing in.');
+  const remembered=role!=='teacher' || rememberTeacherSession(response,root);
   resetTeacherWorkspace();
   ai = {...ai,root,role,token:response.token,teacher:response.teacher,config:response.config || {},job:null,listId:'',published:''};
   KEY = role === 'teacher' ? teacherStorageKey() : previousKey;
@@ -1754,10 +1797,11 @@ function initTeacher() {
   const shared = new URLSearchParams(location.hash.slice(1));
   if (entryPage === 'teacher' && !shared.has('pack')) showTeacherEntry();
   else if (shared.has('pack') && serviceOrigin(shared.get('service') || ONLINE_CONFIG) === root) { $('teacher-dialog').close(); await openSharedReview(); }
+  if(role==='teacher' && entryPage==='teacher' && !remembered)status('Signed in for this tab. This browser could not remember your sign-in.');
   if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences, vocabulary, paid Marin recordings, and extracting words from files or images.'); $('teacher-openai-key').focus(); }
  });
  $('teacher-logout').onclick = () => {
-  ++teacherLoginRequest;
+  ++teacherLoginRequest;if(entryPage==='teacher')forgetTeacherSession();$('teacher-signin-status').textContent='';
   if (ai.role === 'class') getStore().then(store=>store.remove(CLASS_RECOVERY)).catch(()=>{});
   const root = ai.root, generation = ai.generation + 1;
   ai = {root,token:'',role:'',config:{},job:null,listId:'',published:'',generation};

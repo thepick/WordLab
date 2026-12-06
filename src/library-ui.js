@@ -35,7 +35,7 @@ function queueLibrary(work){
  runtime.chain=task.catch(()=>{});
  return task.finally(()=>{runtime.busy--;if(libraryActive(scope))renderLibrary();});
 }
-function loadTeacherLibrary(){
+function loadTeacherLibrary({rejectAuth=false}={}){
  if(!libraryEnabled() || libraryStandalone())return Promise.resolve(null);
  if(libraryRuntime.loading)return libraryRuntime.loading;
  const runtime=libraryRuntime;
@@ -44,7 +44,7 @@ function loadTeacherLibrary(){
    const response=libraryResponse(await service('/teacher/library',{root:scope.root,token:scope.token}));if(!libraryActive(scope))return null;
    if(state.library.authority==='restored'){runtime.restoredServer=response;libraryMessage('Organization restored on this device. Review it before saving to this account.');return state.library;}
    adoptLibrary(response);if(!runtime.proposal)libraryMessage('Folders are up to date.');return state.library;
-  }catch(error){if(libraryActive(scope)){runtime.ready=false;libraryMessage(error.status===404?'Folder organization requires the updated service. Cached folders are still available.':'Folders could not reload. '+error.message);}return null;}
+  }catch(error){if(libraryActive(scope)){runtime.ready=false;libraryMessage(error.status===404?'Folder organization requires the updated service. Cached folders are still available.':'Folders could not reload. '+error.message);}if(rejectAuth && (error.status===401 || error.status===403))throw error;return null;}
  });
  runtime.loading=task;return task.finally(()=>{if(runtime.loading===task)runtime.loading=null;});
 }
@@ -167,6 +167,8 @@ function initLibraryUI(){
   let next;if(event.key==='ArrowDown')next=(index+1)%items.length;else if(event.key==='ArrowUp')next=(index-1+items.length)%items.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=items.length-1;
   if(next!==undefined && items.length){event.preventDefault();items[next].focus();}else if(event.key==='Tab')closeLibraryContext(true);
  };
+ $('library-set-up').onclick=()=>shiftLibrarySet(listId,-1);
+ $('library-set-down').onclick=()=>shiftLibrarySet(listId,1);
  $('library-folder-up').onclick=()=>shiftLibraryFolder(libraryRuntime.folderId,-1);
  $('library-folder-down').onclick=()=>shiftLibraryFolder(libraryRuntime.folderId,1);
  $('library-color-cancel').onclick=()=>$('library-color-dialog').close();
@@ -285,14 +287,30 @@ async function saveLibraryFolderColor(color){
  if(await saveTeacherLibrary({type:'setFolderColor',id:draft.id,color}) && libraryActive(draft.scope)){$('library-color-dialog').close();renderLibrary();($('library-folder-toggle-'+draft.id) || $('library-search')).focus();}
  else if(libraryActive(draft.scope))$('library-color-error').textContent=libraryRuntime.message;
 }
+function libraryOrderedSets(folderId){return Library.sortSets(state.library.snapshot,state.lists.filter(list=>Library.folderOf(state.library.snapshot,librarySetId(list))===folderId),librarySetId);}
+async function shiftLibrarySet(id,direction){
+ if(!libraryMutable())return;const scope=libraryScope(),list=state.lists.find(list=>list.id===id);if(!list)return;
+ const folderId=Library.folderOf(state.library.snapshot,librarySetId(list)),ids=libraryOrderedSets(folderId).map(librarySetId),index=ids.indexOf(librarySetId(list)),next=index+direction;if(next<0 || next>=ids.length)return;
+ [ids[index],ids[next]]=[ids[next],ids[index]];
+ if(await saveTeacherLibrary({type:'reorderSets',folderId,setIds:ids}) && libraryActive(scope))renderLibrary();
+}
 async function shiftLibraryFolder(id,direction){
  if(!libraryMutable())return;const scope=libraryScope(),folder=state.library.snapshot.folders.find(folder=>folder.id===id);if(!folder)return;
  const ids=Library.sortFolders(state.library.snapshot,state.library.snapshot.folders.filter(row=>row.parentId===folder.parentId)).map(row=>row.id),index=ids.indexOf(id),next=index+direction;if(next<0 || next>=ids.length)return;
  [ids[index],ids[next]]=[ids[next],ids[index]];
  if(await saveTeacherLibrary({type:'reorderFolders',parentId:folder.parentId,folderIds:ids}) && libraryActive(scope))renderLibrary();
 }
-function libraryFolderReorderAt(x,y,drag){
- if(drag?.target.type!=='folder' || !libraryDragActive(drag))return null;
+function libraryReorderAt(x,y,drag){
+ if(!libraryDragActive(drag))return null;
+ if(drag.target.type==='sets'){
+  const row=document.elementFromPoint(x,y)?.closest('.library-tree-set');if(!row)return null;
+  const snapshot=state.library.snapshot,source=state.lists.find(list=>list.id===drag.target.localIds[0]),target=state.lists.find(list=>librarySetId(list)===row.getAttribute('data-library-set-id')),box=row.getBoundingClientRect(),position=y<box.top+box.height/2?'before':'after';
+  if(!source || !target || source.id===target.id || libraryRuntime.view==='all' && !libraryRuntime.query)return {row,position,operation:null};
+  const folderId=Library.folderOf(snapshot,librarySetId(source));if(Library.folderOf(snapshot,librarySetId(target))!==folderId)return {row,position,operation:null};
+  const ids=libraryOrderedSets(folderId).map(librarySetId).filter(id=>id!==librarySetId(source)),index=ids.indexOf(librarySetId(target))+(position==='after'?1:0);ids.splice(index,0,librarySetId(source));
+  return {row,position,operation:{type:'reorderSets',folderId,setIds:ids}};
+ }
+ if(drag.target.type!=='folder')return null;
  const row=document.elementFromPoint(x,y)?.closest('.library-folder-row');if(!row)return null;
  const box=row.getBoundingClientRect(),edge=Math.min(10,box.height/3),position=y<=box.top+edge?'before':y>=box.bottom-edge?'after':null;if(!position)return null;
  const snapshot=state.library.snapshot,source=snapshot.folders.find(folder=>folder.id===drag.target.id),target=snapshot.folders.find(folder=>folder.id===row.getAttribute('data-library-drop'));
@@ -354,14 +372,14 @@ function bindLibraryDrag(node,target,mutable){
   if(!drag.started && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
   event.preventDefault();drag.started=true;skipClick=true;showLibraryDragPreview(event.clientX,event.clientY);$('library-drop-root').hidden=false;node.classList.toggle('is-dragging',true);document.body?.classList.toggle('library-dragging',true);
   for(const row of libraryRuntime.dragHighlights)for(const name of ['is-drop-target','is-drop-before','is-drop-after'])row.classList.toggle(name,false);libraryRuntime.dragHighlights.clear();
-  const reorder=libraryFolderReorderAt(event.clientX,event.clientY,drag);
+  const reorder=libraryReorderAt(event.clientX,event.clientY,drag);
   if(reorder){if(reorder.operation){reorder.row.classList.toggle(reorder.position==='before'?'is-drop-before':'is-drop-after',true);libraryRuntime.dragHighlights.add(reorder.row);}return;}
   const row=libraryDropTarget(event.clientX,event.clientY);
   if(row && libraryDropAllowed(row.getAttribute('data-library-drop') || null,drag)){row.classList.toggle('is-drop-target',true);libraryRuntime.dragHighlights.add(row);}
  };
  node.onpointerup=async event=>{
   const drag=libraryRuntime.drag;if(drag?.node!==node || drag.pointerId!==event.pointerId)return;
-  const reorder=libraryFolderReorderAt(event.clientX,event.clientY,drag),row=libraryDropTarget(event.clientX,event.clientY),destination=row?.getAttribute('data-library-drop') || null,valid=reorder?!!reorder.operation:!!row && libraryDropAllowed(destination,drag);
+  const reorder=libraryReorderAt(event.clientX,event.clientY,drag),row=libraryDropTarget(event.clientX,event.clientY),destination=row?.getAttribute('data-library-drop') || null,valid=reorder?!!reorder.operation:!!row && libraryDropAllowed(destination,drag);
   if(drag.started){event.preventDefault();event.stopPropagation();}clearLibraryDrag();if(!valid)return;
   if((reorder?await saveTeacherLibrary(reorder.operation):await saveLibraryMove(drag.target,destination)) && libraryActive(drag.scope)){
    if(!reorder)for(const folder of Library.path(state.library.snapshot,destination))libraryRuntime.expandedFolderIds.add(folder.id);
@@ -379,19 +397,19 @@ function libraryViewRows(){
  const folders=snapshot.folders.filter(f=>matches(f.name) && (query || runtime.view==='folder' && f.parentId===runtime.folderId));
  const lists=state.lists.filter(l=>matches(l.name) && (query || runtime.view==='all' || runtime.view==='unfiled' && !Library.folderOf(snapshot,librarySetId(l)) || runtime.view==='folder' && (Library.folderOf(snapshot,librarySetId(l)) || null)===runtime.folderId));
  const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'}),compare=(a,b)=>collator.compare(a.name,b.name) || (a.id<b.id?-1:a.id>b.id?1:0);
- return {folders:Library.sortFolders(snapshot,folders),lists:lists.sort(compare)};
+ return {folders:Library.sortFolders(snapshot,folders),lists:!query && runtime.view!=='all'?Library.sortSets(snapshot,lists,librarySetId):lists.sort(compare)};
 }
 function libraryTreeRows(){
  const runtime=libraryRuntime,snapshot=state.library.snapshot,query=runtime.query.normalize('NFC').trim().toLowerCase();
  const matches=name=>!query || name.normalize('NFC').toLowerCase().includes(query);
  const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'}),compare=(a,b)=>collator.compare(a.name,b.name) || (a.id<b.id?-1:a.id>b.id?1:0);
- if(!query && runtime.view!=='folder')return {folders:[],lists:state.lists.filter(list=>runtime.view==='all' || !Library.folderOf(snapshot,librarySetId(list))).sort(compare)};
+ if(!query && runtime.view!=='folder')return {folders:[],lists:runtime.view==='all'?state.lists.slice().sort(compare):libraryOrderedSets(null)};
  const folders=new Map(),lists=new Map();
  for(const folder of snapshot.folders){if(!folders.has(folder.parentId))folders.set(folder.parentId,[]);folders.get(folder.parentId).push(folder);}
  for(const list of state.lists){const parentId=Library.folderOf(snapshot,librarySetId(list)) || null;if(!lists.has(parentId))lists.set(parentId,[]);lists.get(parentId).push(list);}
  const children=parentId=>({
   folders:Library.sortFolders(snapshot,folders.get(parentId)||[]).map(folder=>({folder,children:children(folder.id),expanded:!!query || runtime.expandedFolderIds.has(folder.id)})).filter(row=>matches(row.folder.name) || row.children.folders.length || row.children.lists.length),
-  lists:(lists.get(parentId)||[]).filter(list=>matches(list.name)).sort(compare)
+  lists:Library.sortSets(snapshot,(lists.get(parentId)||[]).filter(list=>matches(list.name)),librarySetId)
  });
  return children(null);
 }
@@ -399,7 +417,7 @@ function renderLibraryTree(host,mutable){
  const scope=libraryScope(),runtime=scope.runtime,snapshot=state.library.snapshot;
  const renderSets=(parent,lists)=>{
   for(const list of lists){
-   const row=libraryNode('li',undefined,'library-row library-tree-set'+(list.id===listId?' is-selected':''));
+   const row=libraryNode('li',undefined,'library-row library-tree-set'+(list.id===listId?' is-selected':''));row.setAttribute('data-library-set-id',librarySetId(list));
    if(runtime.selecting){const checkbox=libraryNode('input');checkbox.type='checkbox';checkbox.id='library-check-'+list.id;checkbox.checked=runtime.checkedLocalIds.has(list.id);checkbox.disabled=!!runtime.deleting;checkbox.setAttribute('aria-label','Select set '+libraryLabel(list));checkbox.onchange=()=>{checkbox.checked?runtime.checkedLocalIds.add(list.id):runtime.checkedLocalIds.delete(list.id);renderLibrary();$('library-check-'+list.id)?.focus();};row.append(checkbox);}
    const button=libraryButton(list.name,async()=>{
     if(!await selectLibrarySet(list.id,true) || !libraryActive(scope))return;
@@ -450,6 +468,8 @@ function renderLibrary(){
  $('library-move-selected').textContent=runtime.checkedLocalIds.size?'Move selected ('+runtime.checkedLocalIds.size+')':'Move selected set';
  const activeSet=state.lists.find(list=>list.id===listId),folder=snapshot.folders.find(folder=>folder.id===runtime.folderId);
  $('library-current-set').textContent=activeSet?'Selected set: '+activeSet.name:'';
+ $('library-set-actions').hidden=!activeSet || runtime.view==='all' || !!runtime.query;const setSiblings=activeSet?libraryOrderedSets(Library.folderOf(snapshot,librarySetId(activeSet))):[],setIndex=setSiblings.findIndex(list=>list.id===activeSet?.id);
+ $('library-set-up').disabled=!mutable || setIndex<=0;$('library-set-down').disabled=!mutable || setIndex<0 || setIndex===setSiblings.length-1;
  $('library-folder-actions').hidden=!folder;$('library-current-folder').textContent=folder?'Folder: '+folder.name:'';
  for(const id of ['library-new-subfolder','library-rename-folder','library-move-folder'])$(id).disabled=!mutable || !folder;
  $('library-delete-folder').disabled=!mutable || !folder || !libraryFolderEmpty(folder.id);
@@ -505,7 +525,7 @@ function libraryForBackup(envelope,lists){
  const library=cleanLibraryState(envelope),counts=new Map();
  for(const list of lists){const id=librarySetId(list);counts.set(id,(counts.get(id)||0)+1);}
  if([...counts.values()].some(count=>count!==1))throw Error('Duplicate canonical set IDs make folder organization ambiguous. Export these sets individually.');
- for(const id of Object.keys(library.snapshot.placements)){
+ for(const id of new Set([...Object.keys(library.snapshot.placements),...(library.snapshot.setOrder || [])])){
   if(!counts.has(id))throw Error('Some folder members are missing from this device. Export unsaved sets individually before recovering saved sets; keep browser data for recovery.');
   if(counts.get(id)!==1)throw Error('Duplicate canonical set IDs make the folder placement ambiguous. Export these sets individually.');
  }

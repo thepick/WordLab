@@ -289,10 +289,10 @@ test('creating or selecting the first teacher set enables its direct vocabulary 
  assert.equal(h.elements.get('teacher-open-drafting').disabled,true);
 });
 
-function startBuiltPage(entry='teacher',initialState=null) {
+function startBuiltPage(entry='teacher',initialState=null,options={}) {
  const file=entry==='student'?'practice/index.html':entry==='offline'?'WordLab v0.2.0.html':'index.html';
  const html=fs.readFileSync(file,'utf8'), elements=new Map();
- const storage=new Map();
+ const storage=new Map(options.storage || []);
  if(initialState)storage.set('spell.state',JSON.stringify(initialState));
  const node=()=>({value:'',hidden:true,checked:false,dataset:{},style:{},children:[],classList:{toggle(){}},
   addEventListener(){},removeEventListener(){},setAttribute(){},removeAttribute(){},setCustomValidity(){},
@@ -310,7 +310,7 @@ function startBuiltPage(entry='teacher',initialState=null) {
   localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
   window:{matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener(){}},
   Option:function(text,value){return {text,value};},setTimeout:()=>0,clearTimeout(){},
-  fetch:()=>{throw Error('Startup must not request an external service.');},
+  fetch:options.fetch || (()=>{throw Error('Startup must not request an external service.');}),
  });
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) vm.runInContext(match[1],context);
  return {context,elements,storage};
@@ -327,7 +327,7 @@ test('actual built teacher script starts with real module ordering and a local s
  assert.equal(page.elements.get('teacher-secret').value,'');
 });
 
-test('Tools gives API keys their own section after backups and hides it from students',async()=>{
+test('teacher settings owns account controls while offline and student Tools keep their roles',async()=>{
  const html=fs.readFileSync('index.html','utf8');
  const sections=[...html.slice(html.indexOf('<dialog id="tools-dialog"'),html.indexOf('<section id="tools-teaching-options"')).matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)].map(match=>match[0]);
  assert.equal(sections.length,2);
@@ -356,17 +356,19 @@ test('Tools gives API keys their own section after backups and hides it from stu
   page.elements.get('teacher-secret').value='fixture-password';
   await page.elements.get('teacher-connect').onsubmit({preventDefault(){},submitter:{id:'teacher-login'}});
   assert.equal(!!page.elements.get('teacher-dialog').open,false);
-  page.elements.get('open-tools').click();
-  assert.equal(page.elements.get('tools-api-keys').hidden,false);
-  await page.elements.get('open-teacher').click();
-  assert.equal(page.elements.get('teacher-title').textContent,'API keys');
-  assert.equal(page.elements.get('teacher-account').hidden,false);
-  assert.equal(page.elements.get('tools-dialog').open,false);
-  assert.equal(page.elements.get('teacher-dialog').open,true);
-  page.elements.get('teacher-close').click();
-  await page.elements.get('teacher-open-connections').click();
-  assert.equal(page.elements.get('teacher-title').textContent,'API keys');
-  assert.equal(page.elements.get('teacher-account').hidden,false);
+  if(entry==='teacher'){
+   assert.equal(page.elements.get('open-tools').hidden,true);
+   assert.equal(page.elements.get('teacher-settings-disclosure').hidden,true);
+   assert.equal(page.elements.get('workspace-teacher-settings').hidden,true);
+   await page.elements.get('teacher-global-settings').click();assert.equal(page.elements.get('teacher-settings-menu').hidden,false);
+   page.elements.get('settings-data').click();assert.equal(page.elements.get('teacher-dialog').open,false);assert.equal(page.elements.get('tools-dialog').open,true);
+   assert.equal(page.elements.get('tools-title').textContent,'Backups & offline');assert.equal(page.elements.get('tools-api-keys').hidden,true);assert.equal(page.elements.get('tools-grade-defaults').hidden,true);
+   await page.elements.get('done-tools').click();assert.equal(page.elements.get('tools-dialog').open,false);assert.equal(page.elements.get('teacher-dialog').open,true);assert.equal(page.elements.get('teacher-settings-menu').hidden,false);
+   await page.elements.get('settings-connections').click();
+  }else{
+   page.elements.get('open-tools').click();assert.equal(page.elements.get('tools-api-keys').hidden,false);await page.elements.get('open-teacher').click();
+  }
+  assert.equal(page.elements.get('teacher-title').textContent,'API keys');assert.equal(page.elements.get('teacher-account').hidden,false);assert.equal(page.elements.get('tools-dialog').open,false);assert.equal(page.elements.get('teacher-dialog').open,true);
  }
 });
 
@@ -630,7 +632,7 @@ test('usage routing mutations refresh their own profile through authenticated te
 
 test('usage panel includes disclosure, official billing links, and optional checkpoint inputs',()=>{
  const page=fs.readFileSync('src/page.html','utf8');
- for(const text of ['AI usage &amp; backup','Today (UTC)','This month (UTC)','Since tracking began','not backfilled','Other apps','not your actual account balance','https://platform.openai.com/settings/organization/billing/overview','https://platform.openai.com/usage'])assert(page.includes(text),text);
+ for(const text of ['AI usage &amp; credits','Today (UTC)','This month (UTC)','Since tracking began','not backfilled','Other apps','not your actual account balance','https://platform.openai.com/settings/organization/billing/overview','https://platform.openai.com/usage'])assert(page.includes(text),text);
  for(const id of ['teacher-usage','teacher-usage-settings','teacher-usage-checkpoint','teacher-balance-usd','teacher-balance-expiry','teacher-usage-direct'])assert(page.includes('id="'+id+'"'));
 });
 
@@ -677,4 +679,15 @@ test('automatic return copy explains manual override, cached playback, and new M
  assert(page.includes('restores Marin for new recordings'));
  assert(page.includes('no background API calls'));assert(page.includes('without making a paid probe'));
  assert(!/id="teacher-(?:recheck|retry)-(?:interval|enabled)"/.test(page));
+});
+
+
+test('actual built teacher remembers an expiring session across reload and sign-out clears it without exporting it',async()=>{
+ const profile={teacher:{id:'teacher-a',name:'Teacher',username:'teacher',isAdmin:false},config:{},keys:{groq:false,openrouter:false,openai:false},settings:{allowPaidText:false}},calls=[];
+ const fetcher=async url=>{calls.push(new URL(url).pathname);const data=url.endsWith('/admin/access')?{...profile,token:'remembered-fixture-token',expiresAt:Date.now()+7200000}:url.endsWith('/teacher/profile')?profile:url.endsWith('/teacher/library')?{revision:0,library:{v:1,folders:[],placements:{}}}:url.endsWith('/teacher/preferences')?{presets:{}}:{sets:[]};return{ok:true,headers:{get:()=> 'application/json'},json:async()=>data};};
+ const page=startBuiltPage('teacher',null,{fetch:fetcher});await new Promise(resolve=>setImmediate(resolve));page.elements.get('teacher-remember').checked=true;page.elements.get('teacher-login-kind').value='owner';page.elements.get('teacher-secret').value='fixture-password';await page.elements.get('teacher-connect').onsubmit({preventDefault(){},submitter:{id:'teacher-login'}});
+ assert.equal(JSON.parse(page.storage.get('wordlab.teacher-session.v1')).token,'remembered-fixture-token');assert.equal(page.elements.get('teacher-secret').value,'');
+ const downloads=[];page.context.Blob=Blob;page.context.URL=class extends URL{static createObjectURL(blob){downloads.push(blob);return 'blob:fixture';}static revokeObjectURL(){}};await page.elements.get('export-json').click();assert.equal(downloads.length,1,page.elements.get('backup-status').textContent);const exported=await downloads[0].text();assert.equal(exported.includes('remembered-fixture-token'),false);assert.equal(exported.includes('fixture-password'),false);
+ calls.length=0;const restored=startBuiltPage('teacher',null,{storage:page.storage,fetch:fetcher});await new Promise(resolve=>setImmediate(resolve));assert.equal(restored.elements.get('setup-screen').hidden,false,JSON.stringify({calls,status:restored.elements.get('teacher-signin-status').textContent,teacherStatus:restored.elements.get('teacher-status').textContent,stored:restored.storage.has('wordlab.teacher-session.v1')}));assert.equal(restored.elements.get('teacher-workspace-actions').hidden,false);assert.equal(calls[0],'/api/teacher/profile');assert.equal(calls.includes('/api/admin/access'),false);
+ restored.elements.get('teacher-workspace-logout').click();assert.equal(restored.storage.has('wordlab.teacher-session.v1'),false);calls.length=0;const signedOut=startBuiltPage('teacher',null,{storage:restored.storage,fetch:fetcher});await new Promise(resolve=>setImmediate(resolve));assert.equal(signedOut.elements.get('teacher-signin-screen').hidden,false);assert.deepEqual(calls,[]);
 });

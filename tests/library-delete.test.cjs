@@ -17,3 +17,8 @@ test('explicit context deletion targets one set without consuming another bulk s
  const h=harness();assert.equal(await h.run("deleteLibrarySelection(['c'])"),true);assert.deepEqual(h.calls,['c']);assert.equal(h.run("[...libraryRuntime.checkedLocalIds].join(',')"),'a,b');assert.equal(h.run("state.lists.map(l=>l.id).join(',')"),'a,b');
  const canceled=harness();canceled.c.confirm=()=>false;assert.equal(await canceled.run("deleteLibrarySelection(['c'])"),false);assert.deepEqual(canceled.calls,[]);assert.equal(canceled.run("[...libraryRuntime.checkedLocalIds].join(',')"),'a,b');
 });
+
+test('set deletion removes manual rank and failed local cleanup restores the rank',async()=>{
+ const h=harness();h.run("state.library.snapshot.setOrder=['c','b','a']");await h.run("deleteLibrarySelection(['b'])");assert.equal(h.run("state.library.snapshot.setOrder.join(',')"),'c,a');
+ const failed=harness();failed.run("state.library.snapshot.setOrder=['c','b','a']");failed.c.save=()=>false;await failed.run("deleteLibrarySelection(['b'])");assert.equal(failed.run("state.library.snapshot.setOrder.join(',')"),'c,b,a');
+});

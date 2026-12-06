@@ -1,4 +1,4 @@
-import { PARTS_OF_SPEECH, regenerationField } from './validation.mjs';
+import { PARTS_OF_SPEECH, regenerationField, generatedRecords } from './validation.mjs';
 
 const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
@@ -183,7 +183,7 @@ export async function requestVocabulary({
       const parts = output.output.filter(item=>item?.type==='message').flatMap(item=>item.content??[]);
       if (parts.some(part=>!part || part.type==='refusal')) return {records:[],tokens,usage,retryInMs,errorCode:'provider_output'};
       const result = JSON.parse(parts.filter(part=>part.type==='output_text').map(part=>part.text).join(''));
-      return {records:Array.isArray(result.records)?result.records:[],tokens,usage,retryInMs};
+      return {records:Array.isArray(result.records)?result.records:[],completed:generatedRecords(result.records,words,settings,regeneration,purpose).size===words.length,tokens,usage,retryInMs};
     }
     const choice = output.choices?.[0];
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice.message?.content !== 'string') {

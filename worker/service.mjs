@@ -190,44 +190,73 @@ export class VocabularyService {
     identity=this.aiIdentity(identity);
     const exhausted=this.saved('openaiExhausted:'+identity.teacherId);
     const directExhausted=exhausted?.revision===(identity.openaiRevision??0);
+    const nextDirectCheckAt=directExhausted ? Number.isSafeInteger(exhausted.nextCheckAt) ? exhausted.nextCheckAt : Number.isSafeInteger(exhausted.at) ? exhausted.at+HOUR : null : null;
+    const directRecheckDue=directExhausted && !!identity.credentials?.openai && nextDirectCheckAt!==null && nextDirectCheckAt<=this.now();
     const backupConfigured=!!identity.credentials?.openrouter;
     const enabled=this.usageTracker.getSettings(identity).fallbackEnabled;
     const activeProvider=directExhausted ? enabled && backupConfigured ? 'openrouter':'unavailable' : identity.credentials?.openai ? 'openai':'unavailable';
-    return {directExhausted,activeProvider,reason:directExhausted ? !enabled ? 'backup_disabled' : !backupConfigured ? 'backup_key_required':'credits_exhausted' : identity.credentials?.openai ? 'direct':'openai_key_required',backupConfigured,audioPaused:activeProvider==='unavailable'};
+    return {directExhausted,nextDirectCheckAt,directRecheckDue,activeProvider,reason:directExhausted ? !enabled ? 'backup_disabled' : !backupConfigured ? 'backup_key_required':'credits_exhausted' : identity.credentials?.openai ? 'direct':'openai_key_required',backupConfigured,audioPaused:activeProvider==='unavailable' && !directRecheckDue};
   }
 
   textTarget(identity) {
     identity=this.aiIdentity(identity);
     const route=this.aiRouteState(identity);
-    return route.activeProvider==='unavailable'?null:responsesTarget(identity.credentials,route.activeProvider==='openrouter');
+    return route.activeProvider==='unavailable' ? route.directRecheckDue ? responsesTarget(identity.credentials):null : responsesTarget(identity.credentials,route.activeProvider==='openrouter');
   }
 
   markOpenAIExhausted(identity) {
     identity=this.aiIdentity(identity);
     if((this.accounts.read(identity.teacherId)?.openaiRevision??0)!==(identity.openaiRevision??0))return;
-    this.save('openaiExhausted:'+identity.teacherId,{revision:identity.openaiRevision??0,at:this.now()});
+    this.save('openaiExhausted:'+identity.teacherId,{revision:identity.openaiRevision??0,at:this.now(),nextCheckAt:this.now()+HOUR});
+  }
+
+  claimDirectRecheck(identity) {
+    identity=this.aiIdentity(identity);
+    return this.atomic(()=>{
+      if(!this.accounts.unchanged(identity) || (this.accounts.read(identity.teacherId)?.openaiRevision??0)!==(identity.openaiRevision??0) || !this.aiRouteState(identity).directRecheckDue)return null;
+      const key='openaiExhausted:'+identity.teacherId,state=this.saved(key),claim=randomId();
+      this.save(key,{...state,nextCheckAt:this.now()+HOUR,claim});
+      return claim;
+    });
+  }
+
+  confirmDirectRecheck(identity,claim) {
+    if(!claim)return;
+    this.atomic(()=>{
+      const key='openaiExhausted:'+identity.teacherId,state=this.saved(key);
+      if((this.accounts.read(identity.teacherId)?.openaiRevision??0)!==(identity.openaiRevision??0) || state?.revision!==(identity.openaiRevision??0) || state.claim!==claim)return;
+      this.save(key,null);
+      const block='audioBlocked:'+ [AUDIO_PROVIDER,AUDIO_MODEL,AUDIO_VOICE,identity.teacherId].join(':');
+      if(this.saved(block)?.code==='provider_credits')this.save(block,null);
+    });
   }
 
   usageDetail(identity) {
     return {...this.usageTracker.summary(identity),routing:this.aiRouteState(identity)};
   }
 
-  async withTextProvider(identity,feature,operation,initialTarget,onFallback=()=>true) {
+  async withTextProvider(identity,feature,operation,initialTarget,onFallback=()=>true,beforeDispatch=()=>{}) {
     const owner=this.aiIdentity(identity);
-    let target=initialTarget??this.textTarget(owner);
+    if(!this.accounts.unchanged(owner))fail(409,'account_changed','Provider settings changed. Reload before generating content.');
+    const managed=!initialTarget || initialTarget.provider==='openai' || initialTarget.api==='responses';
+    const claim=managed?this.claimDirectRecheck(owner):null;
+    let target=managed ? claim ? responsesTarget(owner.credentials):this.textTarget(owner) : initialTarget;
     if(!target)fail(503,'provider_key_required',this.aiRouteState(owner).directExhausted ? 'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add OpenAI credits and choose Try direct OpenAI.' : 'Connect your OpenAI key before generating content.');
     for(let attempt=0;attempt<2;attempt++) {
       if(!this.accounts.unchanged(owner))fail(409,'account_changed','Provider settings changed. Reload before generating content.');
+      try{beforeDispatch(target,attempt);}catch(error){if(claim && target.provider==='openai')error.directRecheckFailed=true;throw error;}
       const receipt=['openai','openrouter'].includes(target.provider)?this.usageTracker.begin(owner,feature,target.provider,target.model):null;
       let result;
       try {result=await operation(target);}
-      catch(error){if(receipt)this.usageTracker.finish(receipt,{errorCode:error.code??'provider_connection',rejected:error.rejected===true});throw error;}
+      catch(error){if(receipt)this.usageTracker.finish(receipt,{errorCode:error.code??'provider_connection',rejected:error.rejected===true});if(claim && target.provider==='openai')error.directRecheckFailed=true;throw error;}
       if(receipt)this.usageTracker.finish(receipt,{usage:result.usage,errorCode:result.errorCode,rejected:result.rejected===true});
       if(target.provider==='openai' && result.creditsExhausted && result.rejected===true) {
         this.markOpenAIExhausted(owner);
         const backup=this.textTarget(owner);
         if(!attempt && this.accounts.unchanged(owner) && backup?.provider==='openrouter' && onFallback(backup)) {target=backup;continue;}
       }
+      if(claim && target.provider==='openai' && result.completed!==true && !(result.creditsExhausted && result.rejected===true))result={...result,directRecheckFailed:true};
+      if(target.provider==='openai' && result.completed===true)this.confirmDirectRecheck(owner,claim);
       return {...result,target};
     }
   }
@@ -573,6 +602,7 @@ export class VocabularyService {
       }
       const routerAvailable = this.meter(day, prefix + 'openRouterCalls') < LIMITS.openRouterCalls;
       const providers = this.providers(teacher ? identity : false).filter((target) => target.provider !== 'openrouter' || routerAvailable);
+      if(!providers.some(option=>option.provider==='openai') && this.aiRouteState(teacher?identity:false).directRecheckDue){const direct=responsesTarget(this.aiIdentity(teacher?identity:false).credentials);if(direct)providers.push(direct);}
       const offset = providers.length ? (job.providerOffset ?? 0) % providers.length : 0;
       const order = [...providers.slice(offset), ...providers.slice(0, offset)];
       const delay = (target) => this.one('SELECT until FROM provider_delay WHERE key = ?', prefix + target.model)?.until ?? 0;
@@ -591,7 +621,6 @@ export class VocabularyService {
       this.sql.exec('INSERT INTO leases VALUES (?, ?, ?)', lease, id, now + LEASE);
       this.charge(day, prefix + 'calls', 1);
       this.charge(day, prefix + 'tokens', budget.reservedTokens);
-      if (target.provider === 'openrouter') this.charge(day, prefix + 'openRouterCalls', 1);
       job.status = 'ready';
       job.retryAt = 0;
       job.message = '';
@@ -620,10 +649,15 @@ export class VocabularyService {
       }),target,()=>this.atomic(()=>{
         if(!this.one('SELECT id FROM leases WHERE id = ?',lease) || this.readJob(id,identity).status==='cancelled' || this.meter(day,prefix+'calls')>=LIMITS.calls || this.meter(day,prefix+'openRouterCalls')>=LIMITS.openRouterCalls)return false;
         this.sql.exec('UPDATE leases SET expires = ? WHERE id = ?',this.now()+LEASE,lease);
-        this.charge(day,prefix+'calls',1);this.charge(day,prefix+'openRouterCalls',1);return true;
-      }));
-    } catch {
-      result = { records: [], unavailable: true };
+        this.charge(day,prefix+'calls',1);return true;
+      }),actual=>{
+        if(actual.provider==='openrouter')this.atomic(()=>{
+          if(this.meter(day,prefix+'openRouterCalls')>=LIMITS.openRouterCalls)fail(429,'provider_budget','The daily OpenRouter request allowance is used up.');
+          this.charge(day,prefix+'openRouterCalls',1);
+        });
+      });
+    } catch(error) {
+      result = { records: [], unavailable: true,directRecheckFailed:error.directRecheckFailed===true };
     }
     const definitions = new Map((reservedJob.definitions || []).map(entry=>[entry.word,entry.definition]));
     const records = Array.isArray(result.records) && reservedJob.purpose !== 'spelling' ? result.records.map(record=>record && definitions.has(record.word)
@@ -646,7 +680,8 @@ export class VocabularyService {
       }
       if (job.status === 'cancelled') return this.jobDetail(job);
       if(result.creditsExhausted)return this.defer(job,'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.');
-      if (result.rateLimited) {
+      if(result.directRecheckFailed)job.manualPause=true;
+      if (result.rateLimited && !result.directRecheckFailed) {
         job.providerOffset = providerOffset;
         job.batchSize = Math.max(5, Math.ceil(batch.length / 2));
         return this.defer(job, job.manualPause ? 'Generation paused.' : 'The AI provider reached a rate limit.', now + (result.retryInMs || 60_000));
@@ -672,6 +707,7 @@ export class VocabularyService {
         job.failures += 1;
       }
       job.providerOffset = result.unavailable || (!valid.size && job.failures > 1) ? providerOffset + 1 : providerOffset;
+      if(result.directRecheckFailed)return this.defer(job,'The direct OpenAI recheck could not be confirmed. Completed words are saved. Choose Continue to retry manually.');
       if (result.unavailable && remaining && !job.manualPause) {
         return this.defer(job, 'The AI service is temporarily unavailable. Completed words are saved.', this.now() + 2000);
       }
@@ -897,7 +933,7 @@ export class VocabularyService {
     try {
       await this.savePackPrompt(current, plan.prompts[index]);
     } catch (error) {
-      if (error.code === 'dictation_uncertain') { next=index;due=null; }
+      if (error.code === 'dictation_uncertain' || error.directRecheckFailed) { next=index;due=null; }
       else if (error.status === 429 || tries < 1) {
         next = index;
         attempts = error.status === 429 ? tries : tries + 1;

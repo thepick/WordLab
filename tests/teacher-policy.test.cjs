@@ -426,8 +426,8 @@ test('workspace menu stays within viewport edges when heading actions wrap',()=>
 });
 
 
-test('enabling backup or retrying direct refreshes profile readiness and enables generation',async()=>{
- for(const mutation of [{method:'PUT',body:{fallbackEnabled:true}},{path:'/teacher/usage/direct',method:'POST'}]) {
+test('routing mutations or a due usage refresh restore profile readiness and enable generation',async()=>{
+ for(const mutation of [{method:'PUT',body:{fallbackEnabled:true}},{path:'/teacher/usage/direct',method:'POST'},{method:'GET'}]) {
   const h=harness();h.context.mutation=mutation;
   h.run(`sharing={list,records};records[0].vocabulary=null;$('prepare-share-screen').hidden=false;
    ai.config={generationEnabled:false,dictationEnabled:false};renderSetWorkspace();
@@ -435,7 +435,7 @@ test('enabling backup or retrying direct refreshes profile readiness and enables
    $('teacher-openrouter-key').value='unsaved-backup';$('teacher-delete-openrouter').checked=true;
    service=async(path,options)=>{calls.push({path,options});return path==='/teacher/profile'?
     {teacher:{id:'teacher',name:'Teacher',username:'teacher'},keys:{openai:true,openrouter:true},config:{generationEnabled:true,dictationEnabled:true}}:
-    {settings:{fallbackEnabled:true},routing:{activeProvider:'openrouter',reason:'credits_exhausted'}};};`);
+    {settings:{fallbackEnabled:true},routing:{activeProvider:'openrouter',reason:'credits_exhausted',directRecheckDue:true}};};`);
   assert.equal(h.nodes.get('ai-generate').disabled,true);
   await h.run('loadTeacherUsage(mutation)');
   assert.equal(h.run('ai.config.generationEnabled'),true);assert.equal(h.nodes.get('ai-generate').disabled,false);

@@ -987,7 +987,7 @@ function usageAggregate(row) {
  return cost+' estimated known cost · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unknown-cost attempts';
 }
 function clearTeacherUsage() {
- for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
+ for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-direct-check','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
  for(const id of ['teacher-usage-features','teacher-usage-providers'])$(id).replaceChildren();
  $('teacher-balance-usd').value='';$('teacher-balance-expiry').value='';$('teacher-fallback-enabled').checked=true;
 }
@@ -1003,6 +1003,10 @@ function renderTeacherUsage(usage) {
  const reasons={direct:'direct OpenAI first',credits_exhausted:'direct OpenAI credits are exhausted',backup_disabled:'automatic backup is disabled',backup_key_required:'add your own OpenRouter backup key',openai_key_required:'add your own direct OpenAI key'};
  const provider={openai:'Direct OpenAI',openrouter:'OpenAI models through OpenRouter',unavailable:'Unavailable'};
  $('teacher-usage-route').textContent='Current route: '+(provider[route.activeProvider] || 'Unknown')+' — '+(reasons[route.reason] || 'route not reported')+'. New direct recordings use Marin; backup recordings use OpenAI Alloy through OpenRouter. Existing clips retain their recorded voice.'+(route.audioPaused?' New audio is paused. Existing recordings still play.':'');
+ const checkDate=new Date(route.nextDirectCheckAt ?? NaN);
+ const nextCheck=!route.directRecheckDue && Number.isFinite(checkDate.getTime())?'scheduled for new generation at or after '+checkDate.toISOString().slice(0,19).replace('T',' ')+' UTC':'due on the next new generation';
+ $('teacher-usage-direct-check').hidden=!route.directExhausted;
+ $('teacher-usage-direct-check').textContent=route.directExhausted?'Automatic direct check: '+nextCheck+'. Trials use requested, uncached generation at most once per hour. Cached playback does not trigger a check. '+(route.activeProvider==='openrouter'?'OpenRouter stays active until direct OpenAI succeeds. ':'Direct routing resumes only after direct OpenAI succeeds. ')+'After success, new direct recordings use Marin; existing clips retain their recorded voice.':'';
  $('teacher-fallback-enabled').checked=usage.settings?.fallbackEnabled!==false;
  $('teacher-balance-usd').value=usage.settings?.manualBalanceUsd ?? '';
  $('teacher-balance-expiry').value=usage.settings?.expiresOn || '';
@@ -1021,7 +1025,7 @@ async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {
  try {
   const usage=await service(path,{root,token,method,...(body?{body}:{})});
   if(!current())return;
-  if(path==='/teacher/usage/direct' || method==='PUT' && Object.hasOwn(body || {},'fallbackEnabled')) {
+  if(path==='/teacher/usage/direct' || method==='PUT' && Object.hasOwn(body || {},'fallbackEnabled') || method==='GET' && usage.routing?.directRecheckDue && !ai.config.generationEnabled) {
    const profile=await service('/teacher/profile',{root,token});
    if(!current())return;
    renderTeacherProfile(profile,{preserveKeyInputs:true});renderSetWorkspace();

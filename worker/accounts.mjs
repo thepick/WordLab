@@ -340,19 +340,22 @@ export class TeacherAccounts {
     return {...await this.setDetail(owner,record),created};
   }
 
-  audioTarget(identity) {
+  audioTarget(identity,provider) {
     const route=this.s.aiRouteState(identity);
-    if(route.activeProvider==='unavailable')return null;
-    return route.activeProvider==='openrouter' ? {provider:'openrouter',model:ROUTER_AUDIO_MODEL,voice:ROUTER_AUDIO_VOICE,key:identity.credentials.openrouter,fetcher:this.s.routerSpeechFetcher}
+    provider??=route.activeProvider==='unavailable' && route.directRecheckDue ? 'openai':route.activeProvider;
+    if(provider==='unavailable' || !identity.credentials?.[provider])return null;
+    return provider==='openrouter' ? {provider:'openrouter',model:ROUTER_AUDIO_MODEL,voice:ROUTER_AUDIO_VOICE,key:identity.credentials.openrouter,fetcher:this.s.routerSpeechFetcher}
       : {provider:AUDIO_PROVIDER,model:AUDIO_MODEL,voice:AUDIO_VOICE,key:identity.credentials.openai,fetcher:this.s.speechFetcher};
   }
 
   cachedPrompt(owner,prompt,identity) {
-    const target=this.audioTarget(identity);
-    if(!target)return null;
-    const {provider,model,voice}=target;
-    const cacheKey = JSON.stringify([prompt.skill,prompt.text,provider,model,voice]);
-    if (this.s.one('SELECT key FROM teacher_audio WHERE owner = ? AND key = ?',owner,cacheKey)) return {cacheKey,provider,voice};
+    const targets=[this.audioTarget(identity)];
+    if(this.s.aiRouteState(identity).directRecheckDue)targets.push(this.audioTarget(identity,'openai'));
+    for(const target of targets) {
+      if(!target)continue;
+      const {provider,model,voice}=target,cacheKey=JSON.stringify([prompt.skill,prompt.text,provider,model,voice]);
+      if(this.s.one('SELECT key FROM teacher_audio WHERE owner = ? AND key = ?',owner,cacheKey))return {cacheKey,provider,voice};
+    }
     return null;
   }
 
@@ -443,7 +446,7 @@ export class TeacherAccounts {
         && s.one('SELECT due FROM teacher_audio_queue WHERE owner = ? AND id = ? AND version = ?',owner,id,version)?.due === lease;
     };
     await s.scheduleAudio();
-    let due = s.now(), generated;
+    let due = s.now(), generated, failureTarget;
     try {
       const cached = this.cachedPrompt(owner,prompt,identity);
       if (cached) {
@@ -462,10 +465,10 @@ export class TeacherAccounts {
       }
       if (!hasSpeechSignal(generated.bytes)) fail(502,'audio_quality','The recording was mostly silent.');
     } catch (error) {
-      generated = undefined;
+      generated = undefined;failureTarget=error.audioTarget;
       prompt.error = error instanceof ApiError ? error.message : 'The recording could not be created.';
       prompt.errorCode = error instanceof ApiError ? error.code : 'dictation_unavailable';
-      if (error.status === 429) due = error.retryAt ?? s.now()+61000;
+      if (error.status === 429 && !error.directRecheckFailed) due = error.retryAt ?? s.now()+61000;
       else { prompt.status = 'failed'; }
     }
     if (!this.unchanged(identity)) { s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ? AND id = ? AND version = ? AND due = ?',this.current(identity) ? s.now() : null,owner,id,version,lease); return; }
@@ -488,7 +491,7 @@ export class TeacherAccounts {
     } else {
       Object.assign(current,{status:prompt.status,error:prompt.error,errorCode:prompt.errorCode});
       if (['provider_auth','provider_request','provider_key_required','provider_credits'].includes(prompt.errorCode)) {
-        const target=this.audioTarget(identity)??{provider:AUDIO_PROVIDER,model:AUDIO_MODEL,voice:AUDIO_VOICE};
+        const target=failureTarget??this.audioTarget(identity)??{provider:AUDIO_PROVIDER,model:AUDIO_MODEL,voice:AUDIO_VOICE};
         s.save(audioBlock(target.provider,target.model,target.voice,owner),{revision:identity.keyRevision,code:prompt.errorCode,message:prompt.error});
         for (const r of record.recordings) if (r.status === 'pending') Object.assign(r,{status:'failed',error:prompt.error,errorCode:prompt.errorCode});
       }
@@ -509,28 +512,34 @@ export class TeacherAccounts {
     if (!dispatch()) fail(409,'set_changed','The set changed before the recording could start.');
     if (this.s.env.AUDIO_ENABLED !== 'true') fail(503,'generation_offline','Audio generation is disabled.');
     const s=this.s,owner=identity.teacherId,day=Math.floor(s.now()/DAY);
+    const directBlock=s.saved(audioBlock(AUDIO_PROVIDER,AUDIO_MODEL,AUDIO_VOICE,owner));
+    const claim=directBlock?.revision===identity.keyRevision && directBlock.code!=='provider_credits' ? null:s.claimDirectRecheck(identity);
     for(let attempt=0;attempt<2;attempt++) {
-      const target=this.audioTarget(identity);
+      const target=this.audioTarget(identity,!attempt && claim?'openai':undefined);
       if(!target)fail(503,'provider_key_required',s.aiRouteState(identity).directExhausted ? 'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.' : 'Connect your OpenAI key to prepare Marin audio.');
       const {provider,model,voice,key,fetcher}=target;
-      const blocked=s.saved(audioBlock(provider,model,voice,owner));
-      if(blocked?.revision===identity.keyRevision)fail(503,blocked.code,blocked.message);
       const delayKey=owner+':audio:'+provider;
-      const retryAt=s.one('SELECT until FROM provider_delay WHERE key = ?',delayKey)?.until??0;
-      if(retryAt>s.now()){const error=new ApiError(429,'dictation_rate_limit','Audio is busy. Prepared recordings are saved.');error.retryAt=retryAt;throw error;}
-      s.atomic(()=>{
-        if(!this.unchanged(identity))fail(409,'account_changed','Provider settings changed. Retry the recording.');
-        if(!dispatch())fail(409,'set_changed','The set changed before the recording could start.');
-        s.charge(day,owner+':dictationCalls',1);
-      });
-      const receipt=s.usageTracker.begin(identity,'audio',provider,model);
+      let receipt;
       try {
+        const blocked=s.saved(audioBlock(provider,model,voice,owner));
+        if(blocked?.revision===identity.keyRevision && !(claim && provider==='openai' && blocked.code==='provider_credits'))fail(503,blocked.code,blocked.message);
+        const retryAt=s.one('SELECT until FROM provider_delay WHERE key = ?',delayKey)?.until??0;
+        if(retryAt>s.now()){const error=new ApiError(429,'dictation_rate_limit','Audio is busy. Prepared recordings are saved.');error.retryAt=retryAt;throw error;}
+        s.atomic(()=>{
+          if(!this.unchanged(identity))fail(409,'account_changed','Provider settings changed. Retry the recording.');
+          if(!dispatch())fail(409,'set_changed','The set changed before the recording could start.');
+          s.charge(day,owner+':dictationCalls',1);
+        });
+        receipt=s.usageTracker.begin(identity,'audio',provider,model);
         const bytes=await fetcher(key,prompt.text,undefined,usage=>s.usageTracker.finish(receipt,{usage}));
         if(!hasSpeechSignal(bytes))fail(502,'audio_quality','The recording was mostly silent.');
         s.usageTracker.finish(receipt,{});
+        if(provider==='openai')s.confirmDirectRecheck(identity,claim);
         return {bytes,provider,model,voice};
       } catch(error) {
-        s.usageTracker.finish(receipt,{errorCode:error.code??'dictation_unavailable',rejected:error.rejected===true});
+        error.audioTarget={provider,model,voice};
+        if(claim && provider==='openai' && !(error.code==='provider_credits' && error.rejected===true))error.directRecheckFailed=true;
+        if(receipt)s.usageTracker.finish(receipt,{errorCode:error.code??'dictation_unavailable',rejected:error.rejected===true});
         if(provider==='openai' && error.code==='provider_credits' && error.rejected===true) {
           s.markOpenAIExhausted(identity);
           if(!attempt && this.unchanged(identity) && dispatch() && this.audioTarget(identity)?.provider==='openrouter')continue;

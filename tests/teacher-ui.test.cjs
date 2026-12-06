@@ -654,3 +654,27 @@ test('manual checkpoint validates precision and bounds before dispatch and does 
  await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
  assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[1].options.body)')),{manualBalanceUsd:null,expiresOn:null});
 });
+
+
+test('exhausted routing shows a server-scheduled UTC direct retry without new settings or timers',()=>{
+ const h=harness();h.context.usage=usageFixture();
+ h.context.usage.routing.nextDirectCheckAt=Date.UTC(2026,11,6,15,30,0);h.context.usage.routing.directRecheckDue=false;
+ h.run('renderTeacherUsage(usage)');
+ assert.match(h.context.$('teacher-usage-direct-check').textContent,/2026-12-06 15:30:00 UTC/);
+ assert.match(h.context.$('teacher-usage-direct-check').textContent,/at most once per hour/);
+ assert.match(h.context.$('teacher-usage-direct-check').textContent,/OpenRouter stays active until direct OpenAI succeeds/);
+ h.context.usage.routing.directRecheckDue=true;h.run('renderTeacherUsage(usage)');
+ assert.match(h.context.$('teacher-usage-direct-check').textContent,/due on the next new generation/);
+ assert(!h.context.$('teacher-usage-direct-check').textContent.includes('15:30'));
+ h.context.usage.routing.directExhausted=false;h.run('renderTeacherUsage(usage)');
+ assert.equal(h.context.$('teacher-usage-direct-check').hidden,true);assert.equal(h.context.$('teacher-usage-direct-check').textContent,'');
+});
+
+test('automatic return copy explains manual override, cached playback, and new Marin recordings',()=>{
+ const page=fs.readFileSync('src/page.html','utf8');
+ assert(page.includes('an immediate override'));
+ assert(fs.readFileSync('src/teacher.js','utf8').includes('Cached playback does not trigger a check'));
+ assert(page.includes('restores Marin for new recordings'));
+ assert(page.includes('no background API calls'));assert(page.includes('without making a paid probe'));
+ assert(!/id="teacher-(?:recheck|retry)-(?:interval|enabled)"/.test(page));
+});

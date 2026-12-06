@@ -97,7 +97,7 @@ Every path below starts with /api. Send a JSON body where specified. Signed teac
 | GET /teacher/profile | Read stable identity, effective key presence, settings and feature availability |
 | PUT /teacher/keys | Replace or explicitly remove encrypted OpenAI/direct and OpenRouter/backup keys; omitted credentials remain unchanged |
 | GET or PUT /teacher/usage | Read own usage estimates/routing or save backup preference and optional manual Billing checkpoint |
-| POST /teacher/usage/direct | Clear this teacher's saved direct-credit exhaustion signal without a paid probe |
+| POST /teacher/usage/direct | Manually override the automatic direct-recheck schedule by clearing this teacher's exhaustion signal without a paid probe |
 | GET or PUT /teacher/preferences | Read or update private grade 3-12 generation presets |
 | POST /teacher/testkeys | Check effective keys using unbilled provider authentication endpoints |
 | GET or POST /teacher/sets | List full owned private sets or save a versioned pack and queue missing recordings |
@@ -154,3 +154,10 @@ Deploy the generated teacher, student and offline pages with the matching Worker
 The additive usage ledger starts at enablement, without backfilling previous requests. `/teacher/usage` is authenticated and scoped to the requesting teacher; it returns UTC today/month/since-enabled estimates, feature/provider breakdowns, requests, reported token totals, unknown-cost attempts, pricing date, settings, and routing state. Integer nanodollars retain small costs; unknown or missing receipts are excluded from the known-cost sum and counted separately. Other applications and provider-organization users are outside its coverage.
 
 `PUT /teacher/usage` accepts partial `{fallbackEnabled, manualBalanceUsd, expiresOn}` settings. `fallbackEnabled` defaults to true. `manualBalanceUsd` is optional, nonnegative USD, at most 1,000,000 with two decimal places; null clears it. Providing an amount intentionally records a new checkpoint, even if unchanged. `expiresOn` is an optional valid `YYYY-MM-DD`, cleared with null. Updating only the backup preference preserves the checkpoint. Remaining credit is explicitly an upper-bound estimate, never the actual provider/grant balance; unknown costs and external/shared usage can make actual balance lower. Expired checkpoints suppress the remaining estimate. No billing-admin key or grant-reading integration is used.
+
+
+### Automatic direct-credit renewal checks
+
+While direct credits are marked exhausted, the next requested, uncached generation may make a direct trial at most once per hour. No idle or separate background paid probes are scheduled; cached output and student playback do not trigger a trial. The schedule is scoped to the teacher and credential revision. Routing reports `nextDirectCheckAt` (epoch milliseconds or null) and `directRecheckDue`; the teacher panel shows the UTC schedule without a client timer or new setting. An explicit usage refresh also refreshes profile readiness if a direct check is due and this tab still considers generation unavailable. Without an enabled backup, an older blocked tab needs this refresh or a reload after eligibility; it does not refresh itself as time passes.
+
+When available, OpenRouter remains the selected backup until a direct trial succeeds; unavailable routes are not labeled direct merely because a trial is due. Success restores direct routing for all features, with Marin for new direct audio; existing saved clips and published links remain unchanged. A verified renewed billing-exhaustion rejection can retry through Router once. Other failures, including ambiguous paid responses, do not replay that trial through another provider. The manual direct-reset endpoint remains an immediate schedule override with no paid probe, rather than a required step after credits renew.

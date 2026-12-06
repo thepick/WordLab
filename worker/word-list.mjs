@@ -56,11 +56,13 @@ export async function extractWordList(s,identity,input) {
    try {output=await boundedJson(response,signal,response.ok?512*1024:16384);}catch(e){
     if(response.ok)fail(502,'extraction_output','The extraction response was incomplete. Try again with a smaller source.');
    }
+   let draft;
+   if(response.ok)try{draft=validatedOutput(output,target.model);}catch{}
    const code=output?.error?.code??output?.error?.type;
-   return {output,usage:output?.usage,ok:response.ok,status:response.status,
+   return {output,draft,completed:!!draft,usage:output?.usage,ok:response.ok,status:response.status,
     creditsExhausted:[400,402,429].includes(response.status) && target.provider==='openai' && creditExhaustion(output?.error),
     rejected:!response.ok && response.status>=400 && response.status<500,
-    errorCode:response.ok?undefined:creditExhaustion(output?.error)?'provider_credits':code==='rate_limit_exceeded'?'provider_busy':response.status===401||response.status===403?'provider_auth':'extraction_provider'};
+    errorCode:response.ok?draft?undefined:'extraction_output':creditExhaustion(output?.error)?'provider_credits':code==='rate_limit_exceeded'?'provider_busy':response.status===401||response.status===403?'provider_auth':'extraction_provider'};
   },undefined,()=>{unchanged();s.charge(day,owner+':wordListCalls',1);return true;});
   unchanged();
   const {output,target}=result;
@@ -72,15 +74,19 @@ export async function extractWordList(s,identity,input) {
    if(result.status===429 && (result.output?.error?.code??result.output?.error?.type)==='rate_limit_exceeded')fail(429,'provider_busy',provider+' is busy. Wait before trying to extract again.');
    fail(502,'extraction_provider','Word extraction failed. Check your '+provider+' connection and try again. A retry may use additional credits.');
   }
+  if(Number.isInteger(output?.usage?.total_tokens) && output.usage.total_tokens>=0)s.charge(day,owner+':wordListTokens',output.usage.total_tokens);
+  return result.draft??validatedOutput(output,target.model);
+ }finally{s.wordListInFlight.delete(owner);}
+}
+
+function validatedOutput(output,model) {
   if(!output || !Array.isArray(output.output))fail(502,'extraction_output','The extraction response was incomplete. Try again with a smaller source.');
-  if(Number.isInteger(output.usage?.total_tokens) && output.usage.total_tokens>=0)s.charge(day,owner+':wordListTokens',output.usage.total_tokens);
   const message=output.output.filter(item=>item?.type==='message').at(-1);
   const parts=message?.content;
-  if(output.model!==target.model || output.status!=='completed' || message?.status!=='completed' || !Array.isArray(parts) || parts.some(part=>!part || part.type==='refusal'))
+  if(output.model!==model || output.status!=='completed' || message?.status!=='completed' || !Array.isArray(parts) || parts.some(part=>!part || part.type==='refusal'))
    fail(502,'extraction_output','Word extraction was incomplete. Try a clearer screenshot or paste the words.');
   try {
    const text=parts.filter(part=>part.type==='output_text').map(part=>part.text).join('');
    return WordListImport.validateResult(JSON.parse(text));
   }catch(e){fail(502,'extraction_output',e.message.startsWith('More than 200') || e.message.startsWith('No spelling') ? e.message : 'The extracted words could not be read. Try a clearer screenshot or paste the words.');}
- }finally{s.wordListInFlight.delete(owner);}
 }

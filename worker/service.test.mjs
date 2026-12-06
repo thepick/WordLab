@@ -1701,3 +1701,98 @@ test('owner deletion cannot resurrect environment OpenAI or Router keys for stud
  await f.call('PUT','/teacher/keys',{openrouter:null});assert.equal(f.service.aiRouteState(false).activeProvider,'unavailable');
  assert.equal((await f.call('POST','/generate',{words:['textile']},student)).status,503);assert.equal(calls,0);
 });
+
+test('automatic direct recheck status is hourly, legacy-compatible and read-only',async()=>{
+ const f=fixture(),identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});
+ f.service.markOpenAIExhausted(identity);const at=f.service.now();
+ let route=(await f.call('GET','/teacher/usage')).data.routing;assert.equal(route.nextDirectCheckAt,at+3600000);assert.equal(route.directRecheckDue,false);
+ f.advance(3599999);assert.equal(f.service.aiRouteState(identity).directRecheckDue,false);f.advance(1);
+ const before=JSON.stringify(f.service.saved('openaiExhausted:operator'));
+ for(const path of ['/config','/teacher/profile','/teacher/usage'])assert.equal((await f.call('GET',path)).status,200);
+ assert.equal(JSON.stringify(f.service.saved('openaiExhausted:operator')),before);assert.equal(f.service.aiRouteState(identity).directRecheckDue,true);
+ f.service.save('openaiExhausted:operator',{revision:identity.openaiRevision,at:at-1});assert.equal(f.service.aiRouteState(identity).nextDirectCheckAt,at+3599999);
+});
+test('one durable automatic direct trial spans extraction, text and audio; success restores direct',async()=>{
+ const f=fixture(),identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+ let start,release;const ready=new Promise(resolve=>start=resolve),seen=[];
+ f.service.connectionFetcher=async(url,init)=>{const body=JSON.parse(init.body);seen.push(body.model);start();await new Promise(resolve=>release=resolve);return Response.json({model:body.model,status:'completed',usage:usageFixture,output:[{type:'message',status:'completed',content:[{type:'output_text',text:'{"words":[{"word":"cat","uncertain":false}],"tooMany":false}'}]}]});};
+ const pending=f.call('POST','/teacher/wordlist',{consent:true,text:'cat'});await ready;assert.deepEqual(seen,['gpt-6-luna']);
+ assert.equal(f.service.aiRouteState(identity).activeProvider,'openrouter');assert.equal(f.service.aiRouteState(identity).directRecheckDue,false);
+ const restarted=new VocabularyService(f.service.storage,f.env,{now:f.service.now});assert.equal(restarted.claimDirectRecheck(identity),null);
+ const text=await f.service.withTextProvider(identity,'sentences',async target=>({completed:true,usage:{...usageFixture,cost:0.000003},records:[],selected:target.provider}));assert.equal(text.selected,'openrouter');
+ f.service.routerSpeechFetcher=async()=>audioFixture();const audio=await f.service.accounts.speech(identity,{text:'dog',skill:'spelling'});assert.equal(audio.provider,'openrouter');
+ release();assert.equal((await pending).status,200);assert.equal(f.service.aiRouteState(identity).directExhausted,false);assert.equal(f.service.accounts.audioTarget(identity).voice,'marin');
+});
+test('automatic credit trial retries Router once but noncredit results never replay or restore',async()=>{
+ for(const kind of ['credit','auth','rate','incomplete','wrong-model','invalid-json']) {
+  const f=fixture(),identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);const models=[];
+  f.service.connectionFetcher=async(url,init)=>{const body=JSON.parse(init.body);models.push(body.model);
+   if(body.model==='gpt-6-luna') {
+    if(['credit','auth','rate'].includes(kind))return Response.json({error:{code:kind==='credit'?'credit_balance_exhausted':kind==='auth'?'invalid_api_key':'rate_limit_exceeded'}},{status:kind==='auth'?401:429});
+    if(kind==='invalid-json')return Response.json({model:body.model,status:'completed',usage:usageFixture,output:[{type:'message',status:'completed',content:[{type:'output_text',text:'not json'}]}]});
+    return Response.json({model:kind==='wrong-model'?'wrong':body.model,status:kind==='incomplete'?'incomplete':'completed',usage:usageFixture,output:[]});
+   }
+   return Response.json({model:body.model,status:'completed',usage:{...usageFixture,cost:0.000002},output:[{type:'message',status:'completed',content:[{type:'output_text',text:'{"words":[{"word":"cat","uncertain":false}],"tooMany":false}'}]}]});};
+  const result=await f.call('POST','/teacher/wordlist',{consent:true,text:'cat'});assert.equal(models[0],'gpt-6-luna');assert.equal(models.length,kind==='credit'?2:1);assert.equal(result.status,kind==='credit'?200:kind==='rate'?429:kind==='auth'?503:502);
+  assert.equal(f.service.aiRouteState(identity).directExhausted,true);assert.equal(f.service.aiRouteState(identity).nextDirectCheckAt,f.service.now()+3600000);
+ }
+});
+test('automatic trial readiness without backup never claims on read and stale reservations do not dispatch twice',async()=>{
+ for(const setting of ['missing','disabled']) {
+  const f=fixture(setting==='missing'?{OPENROUTER_API_KEY:undefined}:{}),identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});
+  if(setting==='disabled')f.service.usageTracker.saveSettings(identity,{fallbackEnabled:false});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+  assert.equal((await f.call('GET','/teacher/profile')).data.config.generationEnabled,true);assert.equal(f.service.aiRouteState(identity).directRecheckDue,true);
+  const stale=f.service.textTarget(identity);assert.equal(stale.provider,'openai');assert(f.service.claimDirectRecheck(identity));let calls=0;
+  await assert.rejects(f.service.withTextProvider(identity,'sentences',async()=>{calls++;return {completed:true};},stale),error=>error.code==='provider_key_required');assert.equal(calls,0);
+ }
+});
+test('cached cross-set audio never claims automatic trial; uncached Marin success clears only credit block',async()=>{
+ let calls=0;const f=fixture({},undefined,async()=>{calls++;return audioFixture();}),identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});
+ const pack=privatePack('automatic-audio-cache');await f.call('POST','/teacher/sets',{pack,expectedVersion:0});await f.runAudioAlarm();assert.equal(calls,1);
+ f.service.markOpenAIExhausted(identity);f.advance(3600000);const before=JSON.stringify(f.service.saved('openaiExhausted:operator'));
+ const cached=await f.call('POST','/teacher/sets',{pack:{...pack,id:'automatic-cache-copy'},expectedVersion:0});assert.equal(cached.data.audioStatus.ready,1);assert.equal(JSON.stringify(f.service.saved('openaiExhausted:operator')),before);assert.equal(calls,1);
+ const block='audioBlocked:openai:gpt-realtime-2.1-mini:marin:operator';f.service.save(block,{revision:identity.keyRevision,code:'provider_credits',message:'No credits'});
+ const generated=await f.service.accounts.speech(identity,{text:'new word',skill:'spelling'});assert.equal(generated.voice,'marin');assert.equal(f.service.aiRouteState(identity).directExhausted,false);assert.equal(f.service.saved(block),null);
+});
+test('late automatic success cannot clear newer failures, key changes or a newer post-reset flag',async()=>{
+ for(const kind of ['new-credit','key-change','manual-reset']) {
+  const f=fixture(encryptionEnv),identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+  let release,start;const ready=new Promise(resolve=>start=resolve);const pending=f.service.withTextProvider(identity,'sentences',async()=>{start();await new Promise(resolve=>release=resolve);return {completed:true,usage:usageFixture,records:[]};});await ready;
+  if(kind==='key-change')await f.call('PUT','/teacher/keys',{openai:'automatic-new-direct-key'});
+  if(kind==='manual-reset')await f.call('POST','/teacher/usage/direct');
+  const current=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(current);const flag=JSON.stringify(f.service.saved('openaiExhausted:operator'));release();await pending;
+  assert.equal(JSON.stringify(f.service.saved('openaiExhausted:operator')),flag);
+ }
+});
+test('automatic vocabulary trial does not double-count reserved Router quota',async()=>{
+ const seen=[];const f=fixture({},async({target,words})=>{seen.push(target.provider);return target.provider==='openai'?{records:[],creditsExhausted:true,rejected:true}:{records:words.map(draft),completed:true,usage:{...usageFixture,cost:0.000003},tokens:30};});
+ const identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+ const day=Math.floor((f.service.now()+7*3600000)/86400000);f.service.charge(day,'openRouterCalls',49);
+ const job=await f.call('POST','/generate',{words:['textile']});assert.equal(job.status,201);const result=await f.call('POST','/jobs/'+job.data.id+'/step');assert.equal(result.data.status,'complete');assert.deepEqual(seen,['openai','openrouter']);assert.equal(f.service.meter(day,'openRouterCalls'),50);
+});
+
+test('failed automatic text trial holds polling until explicit Continue',async()=>{
+ for(const kind of ['timeout','malformed','rate']) {
+  const seen=[];const f=fixture({},async({target,words})=>{seen.push(target.provider);if(target.provider==='openai'){if(kind==='timeout')throw Error('timeout');return {records:[],completed:false,usage:usageFixture,...(kind==='rate'?{rateLimited:true,rejected:true,retryInMs:60000}:{})};}return {records:words.map(draft),completed:true,usage:{...usageFixture,cost:0.000004},tokens:30};});
+  const identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+  const job=await f.call('POST','/generate',{words:['textile']});const path='/jobs/'+job.data.id;assert.equal((await f.call('POST',path+'/step')).data.status,'paused');
+  f.advance(120000);await f.call('POST',path+'/step');assert.deepEqual(seen,['openai']);await f.call('POST',path+'/resume');assert.equal((await f.call('POST',path+'/step')).data.status,'complete');assert.deepEqual(seen,['openai','openrouter']);
+ }
+});
+test('failed automatic audio trials stop private and legacy public queues, including local rate preflight',async()=>{
+ for(const scope of ['private','public'])for(const failure of ['provider-rate','local-rate','auth']) {
+  let direct=0,router=0;const f=fixture({},undefined,async()=>{direct++;throw new ApiError(failure==='auth'?401:429,failure==='auth'?'provider_auth':'dictation_rate_limit','Not available');});f.service.routerSpeechFetcher=async()=>{router++;return audioFixture();};
+  const identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+  if(failure==='local-rate')f.service.sql.exec('INSERT INTO provider_delay VALUES (?,?)','operator:audio:openai',f.service.now()+60000);
+  const pack=privatePack('automatic-stop-'+scope+'-'+failure);
+  if(scope==='private')await f.call('POST','/teacher/sets',{pack,expectedVersion:0});else assert.equal((await f.call('POST','/admin/publish',{pack,visibility:'public',mode:'spelling'})).status,200);
+  await f.runAudioAlarm();f.advance(120000);await f.service.processAudioQueue();assert.equal(direct,failure==='local-rate'?0:1);assert.equal(router,0);
+  const queue=scope==='private'?f.db.prepare('SELECT due FROM teacher_audio_queue WHERE id=?').get(pack.id):f.db.prepare('SELECT due FROM audio_queue WHERE pack=?').get(pack.id);assert.equal(queue.due,null);
+  if(failure==='auth'){assert.equal(f.service.saved('audioBlocked:openrouter:openai/gpt-audio-mini:alloy:operator'),null);assert.equal(f.service.saved('audioBlocked:openai:gpt-realtime-2.1-mini:marin:operator')?.code,scope==='private'?'provider_auth':undefined);}
+ }
+});
+test('automatic direct success works at full Router quota and preserves noncredit audio blocks',async()=>{
+ const seen=[];const f=fixture({},async({target,words})=>{seen.push(target.provider);return {records:words.map(draft),completed:true,usage:usageFixture,tokens:30};});const identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});f.service.markOpenAIExhausted(identity);f.advance(3600000);
+ const day=Math.floor((f.service.now()+7*3600000)/86400000);f.service.charge(day,'openRouterCalls',50);const block='audioBlocked:openai:gpt-realtime-2.1-mini:marin:operator';f.service.save(block,{revision:identity.keyRevision,code:'provider_auth',message:'Reconnect'});
+ const job=await f.call('POST','/generate',{words:['textile']});assert.equal(job.status,201);assert.equal((await f.call('POST','/jobs/'+job.data.id+'/step')).data.status,'complete');assert.deepEqual(seen,['openai']);assert.equal(f.service.meter(day,'openRouterCalls'),50);assert.equal(f.service.saved(block).code,'provider_auth');assert.equal(f.service.aiRouteState(identity).directExhausted,false);
+});

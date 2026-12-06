@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-function harness(){const nodes=new Map();const node=tag=>({tagName:tag,attributes:{},children:[],hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},toggle(){}},append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;this.textContent='';},setAttribute(name,value){this.attributes[name]=value;},addEventListener(){},focus(){},add(){},showModal(){this.open=true;},close(){this.open=false;}});const c=vm.createContext({Library:require('../src/library.js'),Dictation:require('../src/dictation.js'),console,entryPage:'offline',sharedReview:null,ai:{role:'offline',token:'',root:''},state:{lists:[{id:'a',name:'Lesson 1'},{id:'b',name:'Lesson 1'}]},listId:'',document:{createElement:node},$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},save:()=>true,status(){},renderSetup(){},leaveTeacherSetWorkspace:async()=>true});vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);vm.runInContext("state.library=emptyLibraryState();state.library.snapshot={v:1,folders:[{id:'f_class',parentId:null,name:'IP5/9 English'},{id:'f_unit',parentId:'f_class',name:'Unit 4'}],placements:{a:'f_unit'}}",c);return{c,nodes,run:x=>vm.runInContext(x,c)};}
+function harness(){const nodes=new Map();const node=tag=>({tagName:tag,attributes:{},children:[],hidden:false,disabled:false,value:'',textContent:'',classList:{add(){},toggle(){}},append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;this.textContent='';},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},closest(){return this;},setPointerCapture(){},hasPointerCapture(){return false;},addEventListener(){},focus(){},add(){},showModal(){this.open=true;},close(){this.open=false;}});const c=vm.createContext({Library:require('../src/library.js'),Dictation:require('../src/dictation.js'),console,entryPage:'offline',sharedReview:null,ai:{role:'offline',token:'',root:''},state:{lists:[{id:'a',name:'Lesson 1'},{id:'b',name:'Lesson 1'}]},listId:'',document:{createElement:node,elementFromPoint:()=>null},$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},save:()=>true,status(){},renderSetup(){},leaveTeacherSetWorkspace:async()=>true});vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);vm.runInContext("state.library=emptyLibraryState();state.library.snapshot={v:1,folders:[{id:'f_class',parentId:null,name:'IP5/9 English'},{id:'f_unit',parentId:'f_class',name:'Unit 4'}],placements:{a:'f_unit'}}",c);return{c,nodes,run:x=>vm.runInContext(x,c)};}
 test('folder projection, virtual views, duplicate lesson paths and search retain destination',()=>{const h=harness();assert.equal(h.run('typeof libraryViewRows'),'function');h.run("libraryRuntime.folderId='f_unit'");assert.equal(h.run('libraryViewRows().lists.length'),1);h.run("libraryRuntime.query='Lesson'");assert.equal(h.run('libraryViewRows().lists.length'),2);assert.equal(h.run('libraryDestination()'),'f_unit');assert.equal(h.run("libraryLabel(state.lists[0])"),'IP5/9 English › Unit 4 › Lesson 1');h.run("libraryRuntime.view='unfiled';libraryRuntime.query=''");assert.equal(h.run('libraryViewRows().lists[0].id'),'b');});
 test('empty folder rendering does not choose an unrelated set; bulk selection is independent',()=>{const h=harness();assert.equal(h.run('typeof libraryViewRows'),'function');h.run("libraryRuntime.folderId='f_class';renderLibrary()");assert.equal(h.run('listId'),'');h.run("libraryRuntime.checkedLocalIds.add('a');renderLibrary()");assert.equal(h.run('state.settings'),undefined);assert.equal(h.nodes.get('library-browser').hidden,false);});
 test('blocked workspace exit preserves selected set',async()=>{const h=harness();h.run("listId='a';leaveTeacherSetWorkspace=async()=>false");assert.equal(await h.run("selectLibrarySet('b')"),false);assert.equal(h.run('listId'),'a');});
@@ -82,4 +82,43 @@ test('New subfolder targets its folder, saves into an empty parent and reveals t
 
 test('Rename folder shows its actual parent instead of the selected destination',()=>{
  const h=harness();h.run("libraryRuntime.folderId='f_unit';openLibraryFolder('f_class')");assert.equal(h.nodes.get('library-folder-parent').textContent,'Location: My sets');
+});
+
+test('direct sets precede subfolders inside their own folder, while root folders stay first',()=>{
+ const h=harness();teacher(h);h.run("state.library.snapshot.placements.a='f_class';libraryRuntime.expandedFolderIds.add('f_class');renderLibrary()");
+ const root=h.nodes.get('library-items'),folder=root.children[0],children=folder.children[1];assert.match(folder.className,/library-tree-folder/);assert.match(children.children[0].className,/library-tree-set/);assert.match(children.children[1].className,/library-tree-folder/);
+});
+function dragFixture(){const h=harness();teacher(h);h.run("state.lists.forEach(l=>l.remoteVersion=1);saveTeacherLibrary=async operation=>{state.library.snapshot=Library.apply(state.library.snapshot,operation);return true;};renderLibrary()");return h;}
+function pointer(x=0,y=0){return {button:0,isPrimary:true,pointerType:'mouse',pointerId:1,clientX:x,clientY:y,preventDefault(){this.prevented=true;},stopPropagation(){}};}
+function startDrag(source){source.onpointerdown(pointer());source.onpointermove(pointer(10));}
+async function drop(h,source,target){h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20));await source.onpointerup(pointer(20));}
+test('drag set to folder and root reuses private moves and expands destination',async()=>{
+ const h=dragFixture();let source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');startDrag(source);
+ let folder=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row'));await drop(h,source,folder);assert.equal(h.run('state.library.snapshot.placements.b'),'f_class');assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_class')"),true);
+ source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');startDrag(source);await drop(h,source,h.nodes.get('library-drop-root'));assert.equal(h.run('state.library.snapshot.placements.b'),undefined);assert.equal(h.run('libraryRuntime.drag'),null);
+});
+test('folder drag rejects cycles, accepts new parent, and preserves child sets',async()=>{
+ const h=dragFixture();h.run("libraryRuntime.expandedFolderIds.add('f_class');renderLibrary()");let folders=descendants(h.nodes.get('library-items')).filter(n=>n.className==='library-folder-toggle');startDrag(folders[0]);
+ let targets=descendants(h.nodes.get('library-items')).filter(n=>n.className?.includes('library-folder-row'));await drop(h,folders[0],targets[1]);assert.equal(h.run('state.library.snapshot.folders[0].parentId'),null);
+ startDrag(folders[1]);await drop(h,folders[1],h.nodes.get('library-drop-root'));assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_unit').parentId"),null);assert.equal(h.run('state.library.snapshot.placements.a'),'f_unit');
+});
+test('drag rejects unsaved sets, external input, busy state, stale revision and changed account',async()=>{
+ for(const change of ["state.lists[1].remoteVersion=0","libraryRuntime.busy=1","state.library.revision=12","ai.token='other'"]){
+  const h=dragFixture(),source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost'),target=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row'));startDrag(source);h.run(change);await drop(h,source,target);assert.equal(h.run('state.library.snapshot.placements.b'),undefined,change);
+ }
+ const h=dragFixture(),source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');await source.onpointerup(pointer());assert.equal(h.run('state.library.snapshot.placements.b'),undefined);
+});
+test('pointer threshold, touch scrolling, cancellation and click suppression preserve normal opening',async()=>{
+ const h=dragFixture(),source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');
+ source.onpointerdown({...pointer(),pointerType:'touch'});assert.equal(h.run('libraryRuntime.drag == null'),true);
+ source.onpointerdown(pointer());source.onpointermove(pointer(3));assert.equal(h.run('libraryRuntime.drag.started'),false);await source.onpointerup(pointer(3));assert.equal(h.run('listId'),'');await source.onclick({detail:1});assert.equal(h.run('listId'),'b');
+ h.run("listId='' ");startDrag(source);source.onpointercancel(pointer());assert.equal(h.run('libraryRuntime.drag'),null);assert.equal(h.nodes.get('library-drop-root').hidden,true);await source.onclick({detail:1,preventDefault(){}});assert.equal(h.run('listId'),'');await source.onclick({detail:0});assert.equal(h.run('listId'),'b');
+});
+
+test('Escape and lost capture cancel a drag; release rechecks its current destination',async()=>{
+ for(const method of ['onlostpointercapture','onkeydown']){
+  const h=dragFixture(),source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');startDrag(source);source[method]({...pointer(),key:'Escape'});assert.equal(h.run('libraryRuntime.drag'),null);assert.equal(h.nodes.get('library-drop-root').hidden,true);
+ }
+ const h=dragFixture(),source=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost'),target=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row'));
+ startDrag(source);h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20));h.c.document.elementFromPoint=()=>null;await source.onpointerup(pointer(30));assert.equal(h.run('state.library.snapshot.placements.b'),undefined);
 });

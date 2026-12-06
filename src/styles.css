@@ -862,3 +862,13 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  body[data-teacher-shell=true] .audio-term-line > .audio-edit { grid-column:3; grid-row:2; }
 }
 @media(max-width:900px) { #library-resizer { display:none; } }
+
+#teacher-sidebar .library-tree-children { border-left:1px solid var(--line); }
+#teacher-sidebar .library-tree-children > .library-empty { margin-left:32px; padding:8px 4px; font-size:.9rem; }
+#teacher-sidebar .library-row.is-drop-target, #teacher-sidebar .library-drop-root.is-drop-target { background:var(--accentbg); outline:2px solid var(--accent); outline-offset:-2px; }
+.library-drop-root { position:absolute; bottom:64px; left:16px; right:16px; z-index:5; padding:10px; background:var(--panel); border:1px dashed var(--accent); border-radius:6px; }
+#teacher-sidebar [data-library-draggable=true] { cursor:grab; user-select:none; }
+.library-dragging, .library-dragging * { cursor:grabbing !important; user-select:none; }
+#teacher-sidebar .is-dragging { opacity:.6; }
+
+@media(max-width:900px) { body[data-teacher-shell=true] #teacher-sidebar { position:relative; } }

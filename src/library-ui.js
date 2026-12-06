@@ -128,8 +128,35 @@ async function selectLibrarySet(localId,open=false){
  if(open && entryPage==='teacher' && ai.role==='teacher' && ai.token)await showTeacherTools('workspace');
  return true;
 }
+function initLibraryResize(){
+ if(entryPage!=='teacher' || !document.documentElement?.style)return;
+ const handle=$('library-resizer'),root=document.documentElement,sidebar=$('teacher-sidebar');
+ let preferred=null,drag=null;
+ try{const saved=Number(localStorage.getItem('wordlab.library-width'));if(Number.isFinite(saved) && saved>=220 && saved<=560)preferred=saved;}catch{}
+ const maximum=()=>Math.max(220,Math.min(560,root.clientWidth-480));
+ const apply=()=>{
+  const width=Math.round(Math.max(220,Math.min(maximum(),preferred ?? (root.clientWidth<=1350?240:280))));
+  root.style.setProperty('--library-width',width+'px');
+  handle.setAttribute('aria-valuemin','220');handle.setAttribute('aria-valuemax',String(maximum()));handle.setAttribute('aria-valuenow',String(width));
+ };
+ const choose=width=>{preferred=Math.round(Math.max(220,Math.min(maximum(),width)));apply();try{localStorage.setItem('wordlab.library-width',String(preferred));}catch{}};
+ handle.onkeydown=event=>{
+  const width=sidebar.getBoundingClientRect().width;
+  const next={ArrowLeft:width-20,ArrowRight:width+20,Home:220,End:maximum()}[event.key];
+  if(next===undefined)return;event.preventDefault();choose(next);
+ };
+ handle.onpointerdown=event=>{
+  if(event.button!==0)return;event.preventDefault();
+  drag={id:event.pointerId,x:event.clientX,width:sidebar.getBoundingClientRect().width};handle.setPointerCapture(event.pointerId);document.body.classList.toggle('library-resizing',true);
+ };
+ handle.onpointermove=event=>{if(drag?.id===event.pointerId)choose(drag.width+event.clientX-drag.x);};
+ const finish=event=>{if(drag?.id!==event.pointerId)return;drag=null;document.body.classList.toggle('library-resizing',false);};
+ handle.onpointerup=event=>{finish(event);handle.releasePointerCapture(event.pointerId);};handle.onpointercancel=finish;handle.onlostpointercapture=finish;
+ globalThis.addEventListener?.('resize',apply);apply();
+}
 function initLibraryUI(){
  if(entryPage==='student')return;
+ initLibraryResize();
  window.addEventListener('focus',()=>{if(document.visibilityState!=='hidden' && !libraryRuntime.proposal && !libraryRuntime.busy && !libraryRuntime.deleting)void loadTeacherLibrary();});
  $('library-search').oninput=()=>{libraryRuntime.query=$('library-search').value;libraryRuntime.checkedLocalIds.clear();renderLibrary();};
  if($('library-select-sets'))$('library-select-sets').onclick=()=>{if(libraryRuntime.deleting)return;libraryRuntime.selecting=!libraryRuntime.selecting;libraryRuntime.checkedLocalIds.clear();renderLibrary();};
@@ -148,7 +175,7 @@ function initLibraryUI(){
   const operation=draft.id?{type:'renameFolder',id:draft.id,name:$('library-folder-name').value}:{type:'createFolder',id:'f_'+newListId(),parentId:draft.parentId,name:$('library-folder-name').value};
   $('library-folder-error').textContent='';
   if(!await saveTeacherLibrary(operation)){if(runtime===libraryRuntime)$('library-folder-error').textContent=runtime.message;return;}
-  if(runtime!==libraryRuntime)return;$('library-folder-dialog').close();
+  if(runtime!==libraryRuntime)return;if(!draft.id && draft.parentId)runtime.expandedFolderIds.add(draft.parentId);$('library-folder-dialog').close();renderLibrary();
   if(draft.fromMove){openLibraryMove(runtime.moveTarget);$('library-move-destination').value=operation.id;}
   else $('library-search').focus();
  };
@@ -206,7 +233,7 @@ function renderLibraryTree(host,mutable){
    toggle.className='library-folder-toggle';toggle.title=folder.name;toggle.id='library-folder-toggle-'+folder.id;toggle.disabled=!!runtime.deleting;toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-label',(expanded?'Collapse ':'Expand ')+folder.name);toggle.setAttribute('aria-current',runtime.folderId===folder.id?'location':'false');
    const chevron=libraryNode('span',expanded?'▾':'▸','library-folder-chevron'),icon=libraryNode('span','▰','library-folder-icon');chevron.setAttribute('aria-hidden','true');icon.setAttribute('aria-hidden','true');toggle.append(chevron,icon,libraryNode('span',folder.name));row.append(toggle);
    const actions=libraryNode('details',undefined,'library-actions');actions.append(libraryNode('summary','Actions'));
-   actions.append(libraryButton('Rename',()=>openLibraryFolder(folder.id),!mutable),libraryButton('Move',()=>openLibraryMove({type:'folder',id:folder.id}),!mutable),libraryButton('Delete',async()=>{if(confirm('Delete empty folder “'+folder.name+'”? Sets are never deleted by this action.') && await saveTeacherLibrary({type:'deleteFolder',id:folder.id}))$('library-search').focus();},!mutable));row.append(actions);item.append(row);
+   actions.append(libraryButton('New subfolder',()=>openLibraryFolder(null,folder.id),!mutable),libraryButton('Rename',()=>openLibraryFolder(folder.id),!mutable),libraryButton('Move',()=>openLibraryMove({type:'folder',id:folder.id}),!mutable),libraryButton('Delete',async()=>{if(confirm('Delete empty folder “'+folder.name+'”? Sets are never deleted by this action.') && await saveTeacherLibrary({type:'deleteFolder',id:folder.id}))$('library-search').focus();},!mutable));row.append(actions);item.append(row);
    if(expanded){const nested=libraryNode('ul',undefined,'library-tree-children');render(nested,children);if(!children.folders.length && !children.lists.length)nested.append(libraryNode('li','This folder is empty.','hint library-empty'));item.append(nested);}
    parent.append(item);
   }
@@ -283,8 +310,8 @@ function renderLibrary(){
  if(runtime.cacheFailed && !runtime.busy)$('library-status').textContent+=' Saved server changes could not be cached on this device. Export a backup before clearing browser data.';
 }
 function openLibraryFolder(id=null,parentId=libraryDestination(),fromMove=false){
- const folder=id && state.library.snapshot.folders.find(f=>f.id===id);libraryRuntime.folderDraft={id,parentId,fromMove};libraryRuntime.opener=document.activeElement;
- $('library-folder-title').textContent=id?'Rename folder':'New folder';$('library-folder-name').value=folder?.name || '';$('library-folder-error').textContent='';$('library-folder-dialog').showModal();$('library-folder-name').focus();
+ const folder=id && state.library.snapshot.folders.find(f=>f.id===id);if(folder)parentId=folder.parentId;libraryRuntime.folderDraft={id,parentId,fromMove};libraryRuntime.opener=document.activeElement;
+ $('library-folder-title').textContent=id?'Rename folder':parentId?'New subfolder':'New folder';$('library-folder-parent').textContent='Location: '+(parentId?Library.path(state.library.snapshot,parentId).map(f=>f.name).join(' › '):'My sets');$('library-folder-name').value=folder?.name || '';$('library-folder-error').textContent='';$('library-folder-dialog').showModal();$('library-folder-name').focus();
 }
 function openLibraryMove(target){
  libraryRuntime.moveTarget=target;libraryRuntime.opener=document.activeElement;const select=$('library-move-destination');select.replaceChildren();

@@ -198,7 +198,7 @@ function renderTeacherShell() {
  const sidebar=$('teacher-sidebar');
  if(!sidebar || entryPage!=='teacher')return;
  const visible=ai.role==='teacher' && !!ai.token && (!$('setup-screen').hidden || !$('prepare-share-screen').hidden);
- $('teacher-global-settings').hidden=!visible;sidebar.hidden=!visible;document.body.dataset.teacherShell=String(visible);
+ $('teacher-global-settings').hidden=!visible;sidebar.hidden=!visible;if($('library-resizer'))$('library-resizer').hidden=!visible;document.body.dataset.teacherShell=String(visible);
  if(!visible)return;
  $('teacher-library-slot').append($('library-browser'));
  $('teacher-library-search-slot').append($('library-search'));

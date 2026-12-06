@@ -69,3 +69,17 @@ test('truncated folder names retain their full name as a title',()=>{
  assert.equal(folder.title,'IP5/9 English');
  assert.equal(folder.attributes['aria-label'],'Expand IP5/9 English');
 });
+
+test('New subfolder targets its folder, saves into an empty parent and reveals the child',async()=>{
+ const h=harness();teacher(h);h.run("newListId=()=> 'child';renderLibrary();saveTeacherLibrary=async operation=>{state.library.snapshot=Library.apply(state.library.snapshot,operation);return true;}");
+ const action=descendants(h.nodes.get('library-items')).find(n=>n.textContent==='New subfolder');assert.ok(action);action.onclick();
+ assert.equal(h.run('libraryRuntime.folderDraft.parentId'),'f_class');assert.equal(h.nodes.get('library-folder-parent').textContent,'Location: IP5/9 English');
+ h.nodes.get('library-folder-name').value='New unit';await h.nodes.get('library-folder-form').onsubmit({preventDefault(){}});
+ assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_child').parentId"),'f_class');assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_class')"),true);
+ h.run("openLibraryFolder(null,'f_child');newListId=()=> 'grandchild'");h.nodes.get('library-folder-name').value='Lesson group';await h.nodes.get('library-folder-form').onsubmit({preventDefault(){}});
+ assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_grandchild').parentId"),'f_child');
+});
+
+test('Rename folder shows its actual parent instead of the selected destination',()=>{
+ const h=harness();h.run("libraryRuntime.folderId='f_unit';openLibraryFolder('f_class')");assert.equal(h.nodes.get('library-folder-parent').textContent,'Location: My sets');
+});

@@ -537,9 +537,7 @@ function renderWorkspaceVocabulary() {
   const body = document.createElement('div'); body.className = 'generated-word-body stack';
   const definition = document.createElement('p'); definition.textContent = row.vocabulary?.definition || row.spelling?.sentence || 'Add a spelling sentence below, or prepare suggestions for the set.';
   body.append(definitionCard(row,definition,{list,context:'teacher'}));
-  const settings=document.createElement('details'),settingsTitle=document.createElement('summary');
-  settings.className='generated-word-settings';settingsTitle.textContent='Picture settings (optional)';
-  settings.append(settingsTitle,imageEditControls(row,list));
+  const settings=imageEditControls(row,list);settings.className='generated-word-settings';
   const extras=document.createElement('details'),extrasTitle=document.createElement('summary');
   extras.className='generated-extra-audio';extrasTitle.textContent='Practice sentences & examples';extras.append(extrasTitle);
   for (const prompt of Learning.practiceAudioPrompts(row, index)) {

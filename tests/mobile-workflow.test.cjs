@@ -55,17 +55,17 @@ test('tests keep their fixed question counts and do not use practice stages',()=
  assert.equal(s.questions.length,12);assert.equal(Learning.practiceStage(s),null);
 });
 
-function cards() {
+function cards(realMedia=false) {
  const nodes=new Map(), calls=[];
  function element(tag='div') {return {tag,tagName:tag.toUpperCase(),children:[],dataset:{},hidden:false,open:false,disabled:false,textContent:'',parentElement:null,
-  append(...items){for(const item of items){if(item.parentElement)item.parentElement.children=item.parentElement.children.filter(x=>x!==item);this.children.push(item);item.parentElement=this;}},
+  addEventListener(){},append(...items){for(const item of items){if(item.parentElement)item.parentElement.children=item.parentElement.children.filter(x=>x!==item);this.children.push(item);item.parentElement=this;}},
   contains(node){return this===node || this.children.some(child=>child.contains?.(node));},replaceChildren(){this.children=[];},setAttribute(name,value){this[name]=value;},focus(){calls.push('focus');context.document.activeElement=this;},scrollIntoView(){calls.push('scroll');},
   closest(selector){let node=this;while(node){if(selector==='.'+node.className)return node;node=node.parentElement;}return null;},
   querySelectorAll(selector){return this.children.flatMap(child=>[...((selector.startsWith('.')?child.className?.split(' ').includes(selector.slice(1)):child.tag===selector)?[child]:[]),...(child.querySelectorAll?.(selector)||[])]);},
   querySelector(selector){return this.querySelectorAll(selector)[0] || get('body');}};}
  const get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
  const row=structuredClone(records[0]);row.spelling={sentence:row.vocabulary.examples[0],pronunciation:''};const list={id:'local',packId:'pack',words:[row.word],packVersion:1,updatedAt:'one',audioStatus:{recordings:Learning.practiceAudioPrompts(row,0).map(p=>({...p,status:'ready'}))}};
- const context=vm.createContext({definitionCard:(row,text)=>text,imageEditControls:()=>element(),Vocabulary:require('../src/vocabulary.js'),SharedReview:require('../src/shared-review.js'),Learning,GenerationSettings:require('../src/generation-settings.js'),URL,Blob,Uint8Array,console,$:get,
+ const context=vm.createContext({definitionCard:(row,text)=>text,imageEditControls:()=>{const details=element('details'),summary=element('summary'),body=element('div');body.className='stack';details.append(summary,body);return details;},Vocabulary:require('../src/vocabulary.js'),SharedReview:require('../src/shared-review.js'),Learning,GenerationSettings:require('../src/generation-settings.js'),URL,Blob,Uint8Array,console,$:get,
   document:{body:{dataset:{entry:'teacher'}},createElement:element,createTextNode:text=>({...element('text'),textContent:text})},
   location:{origin:'https://site.test'},entryPage:'teacher',dictationRequest:0,
   stopRecording(){context.dictationRequest++;},selectedList:()=>list,
@@ -73,6 +73,7 @@ function cards() {
   state:{lists:[list]},editorInline:false,isVocabularyDraft:row=>row.vocabulary && row.vocabulary.status!=='approved',openVocabularyEditor:async(...args)=>{calls.push(args);context.editorInline=true;return true;},
   displayVocabularyEditor:()=>calls.push('edit'),workspaceSavePending:()=>false,
  });
+ if(realMedia){Object.assign(context,{KEY:'spell.teacher:fixture',vocabularyRevision:()=>1,sameVocabularyRevision:()=>true,MediaModel:require('../src/media-model.js')});vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);context.definitionCard=(row,text)=>text;}
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  context.list=list;context.rows=[row];
  vm.runInContext("renderSharing=()=>{};service=recordedService;ai.token='teacher';ai.role='teacher';ai.teacher={id:'fixture'};sharing={list,records:rows};teacherStatus=()=>{};renderWorkspaceVocabulary();renderWorkspaceAudio()",context);
@@ -281,4 +282,24 @@ test('Enter in compact audio fields does not implicitly rebuild paid recordings'
  const form=editor.children[1];let prevented=0;
  for(const label of form.children.slice(0,2))label.children[0].onkeydown({key:'Enter',preventDefault(){prevented++;}});
  assert.equal(prevented,2);assert.equal(h.run('spellingDrafts.size'),0);
+});
+
+test('picture settings use one disclosure and retain the image editor body',()=>{
+ const h=cards(),card=h.get('workspace-generated-list').children[0];
+ const settings=card.querySelector('.generated-word-settings');
+ assert.equal(settings.tagName,'DETAILS');assert.equal(settings.querySelectorAll('details').length,0);
+ assert.equal(settings.children[1].className,'stack');
+});
+
+test('real picture controls keep grouped save/remove actions and stale-set guards',async()=>{
+ const h=cards(true);h.run("let imageWrites=[];loadVocabulary=async()=>rows;saveVocabulary=async(list,next)=>{imageWrites.push(next);rows=next;sharing.records=next};refreshSetWorkspace=async()=>{};rows[0].image={id:'a'.repeat(64),hash:'a'.repeat(64),type:'image/png',width:120,height:80,size:200,alt:'A bowl'};renderWorkspaceVocabulary()");
+ const settings=h.get('workspace-generated-list').children[0].querySelector('.generated-word-settings');
+ assert.equal(settings.querySelectorAll('details').length,0);
+ assert.equal(settings.children[1].className,'stack image-settings-fields');
+ const actions=settings.querySelector('.actions');assert.equal(actions.children.length,2);
+ assert.equal(actions.children[1].hidden,false);await actions.children[0].onclick();
+ assert.equal(h.run('imageWrites.length'),1);assert.equal(h.run('imageWrites[0][0].image.alt'),'A bowl');
+ await actions.children[1].onclick();assert.equal(h.run('imageWrites.length'),2);assert.equal(h.run('imageWrites[1][0].image'),undefined);
+ h.context.sameVocabularyRevision=()=>false;await actions.children[0].onclick();
+ assert.equal(h.run('imageWrites.length'),2);assert.match(settings.querySelectorAll('p').find(node=>node.role==='status').textContent,/changed/);
 });

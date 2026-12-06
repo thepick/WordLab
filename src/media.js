@@ -128,13 +128,13 @@ async function ensureTeacherImages(pack,{root,token,owner}) {
  }finally{if(active())service('/teacher/image-imports/'+session.id,{root,token,method:'DELETE'}).catch(()=>{});}
 }
 function imageEditControls(row,list) {
- const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');summary.textContent='Image and prompt settings';details.append(summary,body);body.className='stack';
+ const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');summary.textContent='Image and prompt settings';details.append(summary,body);body.className='stack image-settings-fields';
  const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.setAttribute('aria-label','Choose image for '+row.word);
  const alt=document.createElement('input'),source=document.createElement('input'),credit=document.createElement('input'),license=document.createElement('input'),prompt=document.createElement('select');
  const field=(label,input,value)=>{const wrap=document.createElement('label');wrap.textContent=label;input.value=value || '';wrap.append(input);body.append(wrap);};
  body.append(file);field('Image description',alt,row.image?.alt);field('Image source',source,row.image?.source);field('Image credit',credit,row.image?.credit);field('Image license',license,row.image?.license);
  for(const [value,label]of [['sentence','Sentence when available'],['definition','Definition']]){const option=document.createElement('option');option.value=value;option.textContent=label;prompt.append(option);}field('Vocabulary prompt',prompt,row.promptType || 'sentence');
- const saveButton=document.createElement('button'),remove=document.createElement('button'),message=document.createElement('p');saveButton.type=remove.type='button';saveButton.className=remove.className='ghost small';saveButton.textContent='Save image settings';remove.textContent='Remove image';remove.hidden=!row.image;message.className='status';message.setAttribute('role','status');body.append(saveButton,remove,message);
+ const saveButton=document.createElement('button'),remove=document.createElement('button'),message=document.createElement('p');saveButton.type=remove.type='button';saveButton.className=remove.className='ghost small';saveButton.textContent='Save image settings';remove.textContent='Remove image';remove.hidden=!row.image;message.className='status';message.setAttribute('role','status');const actions=document.createElement('div');actions.className='actions';actions.append(saveButton,remove);body.append(actions,message);
  const owner=state,token=ai.token,revision=vocabularyRevision(list),scope=mediaScope();
  const save=async(image)=>{
   if(state!==owner || ai.token!==token || !sameVocabularyRevision(list,revision))throw Error('This set changed. Reopen its image settings.');

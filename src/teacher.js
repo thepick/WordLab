@@ -638,7 +638,7 @@ async function flushWorkspaceWords() {
   await autosaveTeacherSet(list);
   if(workspaceEdit!==edit || state!==edit.owner || ai.token!==edit.token || edit.revision!==revision) return false;
   edit.pending=false;
-  $('workspace-word-status').textContent='Saved automatically. Changes stay private until you update the student link.';
+  $('workspace-word-status').textContent='';
   renderSetup();await refreshSetWorkspace();
  } catch(error) {
   if(workspaceEdit!==edit || state!==edit.owner || ai.token!==edit.token || edit.revision!==revision) return false;
@@ -1428,7 +1428,7 @@ function renderSharing() {
  if(!existingLink) { $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden=true; }
  const hasLink = !lookupProblem && currentStudentLink();
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
- $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use Tools → Recover saved sets. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
+ $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use '+(entryPage==='teacher'?'Teacher settings → Backups & offline → Recover saved sets':'Tools → Recover saved sets')+'. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
     (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
@@ -1453,7 +1453,7 @@ function renderSharing() {
  $('ai-publish').textContent=hasLink?'Copy student link':existingLink?'Update student link':'Create student link';
  $('ai-publish').disabled = hasLink ? publishing : !shareReady;
  $('ai-share').hidden=false;
- $('workspace-unshared').hidden=!existingLink || hasLink;
+ $('workspace-unshared').hidden=!existingLink || hasLink || !$('prepare-share-screen').hidden && !shareReady;
  $('workspace-unshared').textContent=shareReady?'Private changes are ready to publish.':'Students still use the last published version.';
  const audioStatus = existingLink && ai.audioStatus;
  const pending = audioStatus?.pending;
@@ -1538,7 +1538,7 @@ async function showTeacherTools(view = 'tools') {
   if(!workspaceEdit || workspaceEdit.list!==list || workspaceEdit.owner!==state || workspaceEdit.token!==ai.token) {
    workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:false,error:''};
    $('workspace-name').value=list.name;$('workspace-words').value=list.words.join('\n');
-   $('workspace-word-status').textContent='Settings and words save automatically.';
+   $('workspace-word-status').textContent='';
    $('workspace-review').hidden=true;
   }
   $('workspace-title').focus();

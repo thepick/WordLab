@@ -1061,7 +1061,7 @@ async function changeVocabulary(next, preferred, submittedValues) {
 async function closeVocabularyEditor(discardConfirmed = false) {
  if ((editorSaving || editorInline && !discardConfirmed) && !canLeaveVocabularyEditor()) return false;
  // Cancel an open that is still loading before its panel mounts.
- vocabularyEditorRequest++;
+ const request = ++vocabularyEditorRequest;
  if (!editorInline) return false;
  const owner = editorWorkspace, token = editorToken, list = editorList;
  editorInline = false;
@@ -1070,6 +1070,7 @@ async function closeVocabularyEditor(discardConfirmed = false) {
  $('vocab-dialog').append($('vocab-editor-panel'));
  $('vocab-close').textContent = 'Close';
  if (state === owner && ai.token === token && selectedList() === list && typeof refreshSetWorkspace === 'function') await refreshSetWorkspace();
+ if (vocabularyEditorRequest === request && state === owner && ai.token === token && selectedList() === list && !$('prepare-share-screen').hidden) ($('workspace-edit-vocabulary').disabled ? $('workspace-title') : $('workspace-edit-vocabulary')).focus();
  return true;
 }
 

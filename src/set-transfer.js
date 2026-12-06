@@ -249,7 +249,7 @@ function openSetExport(){
  $('set-export-status').textContent='';$('set-export-dialog').showModal();
 }
 function initSetTransfers(){
- for(const id of ['export-images','workspace-export-images','export-set'])$(id).onclick=()=>{try{openSetExport();}catch(error){$('backup-status').textContent=error.message;}};
+ for(const id of ['export-images','export-set'])$(id).onclick=()=>{try{openSetExport();}catch(error){$('backup-status').textContent=error.message;}};
  $('set-export-close').onclick=()=>$('set-export-dialog').close();
  $('set-export-form').onsubmit=async event=>{
   event.preventDefault();const button=$('set-export-save');button.disabled=true;

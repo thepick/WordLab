@@ -357,7 +357,7 @@ function initMediaUI() {
  $('terms-save').onclick=()=>report(async()=>{$('terms-save').disabled=true;try{await saveTermImport();}finally{updateImportCounts();}});
  for(const id of ['terms-template','terms-template-guide'])$(id).onclick=()=>report(()=>downloadImportExample(false));
  $('terms-example-zip').onclick=()=>report(()=>downloadImportExample(true));
- for(const id of ['export-images','workspace-export-images'])$(id).onclick=()=>report(exportSetImages);
+ $('export-images').onclick=()=>report(exportSetImages);
  $('images-offline').onclick=()=>report(downloadOfflineImages);
  $('shared-images-offline').onclick=()=>downloadOfflineImages().catch(e=>{$('shared-images-offline-status').textContent=e.message;});
  $('image-viewer-close').onclick=()=>$('image-viewer').close();$('image-viewer').addEventListener('close',()=>{$('image-viewer-image').removeAttribute('src');releaseMediaURL(imageViewerURL);imageViewerURL=null;imageViewerOrigin?.focus();});

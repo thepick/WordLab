@@ -139,3 +139,9 @@ test('account changes during local audio reads cancel before another authenticat
  await assert.rejects(h.run('collectArchive([{list,pack}],{terms:true,audio:true,images:false})'),/Account changed/);
  assert.equal(requests.length,1);assert.equal(requests[0].root,'https://source.test');
 });
+
+test('retained Export Set controls open the shared exporter with terms, audio and images',()=>{
+ const h=harness();h.c.selectedList=()=>h.c.list;h.run('initSetTransfers()');
+ for(const id of ['export-set','export-images']){h.c.$('set-export-dialog').open=false;h.c.$(id).onclick();assert.equal(h.c.$('set-export-dialog').open,true);for(const component of ['terms','audio','images'])assert.equal(h.c.$('set-export-'+component).checked,true);h.c.$('set-export-close').onclick();assert.equal(h.c.$('set-export-dialog').open,false);}
+ assert.equal(h.c.$('workspace-export-images').onclick,undefined);
+});

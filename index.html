@@ -319,6 +319,7 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 .workspace-term-transfer-actions { padding-block-end: 1rem; }
 .workspace-save-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .65rem; }
 .workspace-save-status .status, #audio-word-summary { margin: 0; }
+.workspace-save-status:has(> .status:empty):has(> button[hidden]) { display: none; }
 #audio-word-summary { padding-top: .4rem; }
 #prepare-share-screen summary, #teacher-settings-disclosure > summary { cursor: pointer; padding: .45rem 0; }
 #prepare-share-screen summary:focus-visible, #teacher-settings-disclosure > summary:focus-visible { outline-offset: 4px; }
@@ -983,7 +984,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  <details id="teacher-settings-disclosure"><summary>Teacher settings</summary><div class="actions"><button id="teacher-open-connections" type="button" class="ghost">API keys</button><button id="teacher-open-usage" type="button" class="ghost">AI usage &amp; credits</button><button id="teacher-open-presets" type="button" class="ghost">Grade defaults</button><button id="teacher-open-invitations" type="button" class="ghost" hidden>Administration</button></div></details>
 </div></section>
 <section id="prepare-share-screen" class="screen panel" hidden aria-labelledby="workspace-title">
- <header class="row between workspace-heading"><div><p id="workspace-set-name" class="subhead"></p><h1 id="workspace-title" tabindex="-1">Prepare &amp; share</h1></div><div class="actions"><details id="workspace-more"><summary aria-label="More set actions">•••</summary><div id="workspace-menu" class="stack"><details id="workspace-audio-details"><summary>Recording details</summary><div id="workspace-audio-slot"></div></details><button id="workspace-preview-draft" type="button" class="ghost">Preview private draft (device voice)</button><button id="workspace-back" type="button" class="ghost">Back to sets</button><button id="workspace-teacher-settings" type="button" class="ghost">Teacher settings</button></div></details><button id="workspace-export-set" type="button" class="ghost"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg> Export Set</button></div></header>
+ <header class="row between workspace-heading"><div><p id="workspace-set-name" class="subhead"></p><h1 id="workspace-title" tabindex="-1">Prepare &amp; share</h1></div><div class="actions"><details id="workspace-more"><summary aria-label="More set actions">•••</summary><div id="workspace-menu" class="stack"><details id="workspace-audio-details"><summary>Recording details</summary><p class="hint">New direct recordings use Marin; backup uses Alloy.</p><div id="workspace-audio-slot"></div></details><button id="workspace-preview-draft" type="button" class="ghost">Preview private draft (device voice)</button><button id="workspace-back" type="button" class="ghost">Back to sets</button><button id="workspace-teacher-settings" type="button" class="ghost">Teacher settings</button></div></details><button id="workspace-export-set" type="button" class="ghost"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg> Export Set</button></div></header>
  <div id="workspace-controls" class="workspace-controls"><div id="workspace-summary"><div class="workspace-status-strip" role="status"><span id="workspace-save-state"></span><span id="workspace-audio-state"></span><span id="workspace-link-state"></span></div><p id="workspace-publication-note" class="hint"></p></div>
  <nav class="workspace-sections" aria-label="Set preparation"><a id="workspace-nav-terms" href="#workspace-words-title">Terms</a><a id="workspace-nav-audio" href="#workspace-audio-title">Audio</a></nav></div>
  <div class="workspace-content"><div class="workspace-main">
@@ -993,18 +994,17 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="workspace-words">Words to practice</label><textarea id="workspace-words" rows="7" spellcheck="false" aria-describedby="workspace-words-help" required></textarea><p id="workspace-words-help" class="hint">Up to 200 words or phrases, one per line. Word changes save automatically and prepare paid AI recordings. Unchanged recordings are reused.</p></div></div>
   <div class="workspace-save-status"><p id="workspace-word-status" class="status" role="status"></p><button id="workspace-save-retry" type="button" class="secondary" hidden>Retry saving</button></div>
   </details>
-  <div class="actions workspace-term-transfer-actions"><button id="workspace-import-terms" type="button" class="ghost">Import Set</button><button id="workspace-export-images" type="button" class="ghost">Export Set</button></div>
+  <div class="actions workspace-term-transfer-actions"><button id="workspace-import-terms" type="button" class="ghost">Import Set</button></div>
  </section>
  <section id="workspace-audio" class="workspace-section stack" aria-labelledby="workspace-audio-title">
-  <h2 id="workspace-audio-title" tabindex="-1">Review recordings</h2><p class="audio-subtitle">New direct recordings use Marin; backup uses Alloy: word → sentence → word</p><div class="audio-toolbar"><label class="audio-search" for="workspace-audio-search"><span class="sr">Find a term</span><input id="workspace-audio-search" type="search" placeholder="Find a term" autocomplete="off"></label><div class="audio-filter-buttons" aria-label="Filter recordings"><button id="workspace-audio-all" type="button" aria-pressed="true">All terms</button><button id="workspace-audio-attention" type="button" aria-pressed="false">Needs attention</button></div><select id="workspace-audio-filter" hidden aria-label="Filter recordings"><option value="all">All terms</option><option value="attention">Needs attention</option></select></div>
+  <h2 id="workspace-audio-title" tabindex="-1">Review recordings</h2><p class="audio-subtitle">Word → sentence → word</p><div class="audio-toolbar"><label class="audio-search" for="workspace-audio-search"><span class="sr">Find a term</span><input id="workspace-audio-search" type="search" placeholder="Find a term" autocomplete="off"></label><div class="audio-filter-buttons" aria-label="Filter recordings"><button id="workspace-audio-all" type="button" aria-pressed="true">All terms</button><button id="workspace-audio-attention" type="button" aria-pressed="false">Needs attention</button></div><select id="workspace-audio-filter" hidden aria-label="Filter recordings"><option value="all">All terms</option><option value="attention">Needs attention</option></select></div>
   <p id="audio-word-summary" class="hint" role="status"></p>
   <div class="actions"><button id="workspace-prepare-spelling" type="button">Prepare missing sentences and audio</button><button id="workspace-retry-audio" type="button" class="secondary" hidden>Retry failed recordings</button><button id="workspace-fix-keys" type="button" class="secondary" hidden>Connect OpenAI for recordings</button></div>
   <p id="workspace-audio-progress" class="status" role="status"></p><div id="workspace-audio-job-actions"></div><div id="workspace-audio-list" class="audio-list"></div><p id="workspace-audio-empty" class="hint" role="status" hidden></p>
  </section>
  <details id="workspace-vocabulary" class="workspace-section"><summary>Vocabulary &amp; pictures <span id="workspace-vocabulary-summary" class="hint">Optional</span></summary><div class="workspace-vocabulary-body stack">
   <div class="stack"><h2>Optional vocabulary</h2><p id="workspace-settings-summary" class="hint"></p><p class="hint">Generate definitions, examples, practice sentences, and their audio. Existing wording and recordings are kept. Review and approve vocabulary before sharing it.</p><div id="workspace-generation-slot"></div></div>
-  <div class="workspace-approval-bar"><p id="workspace-review-count" class="hint" role="status" tabindex="-1"></p><button id="workspace-approve-all" type="button">Approve all</button></div>
-  <details><summary>More review actions</summary><div class="actions"><button id="workspace-edit-vocabulary" type="button" class="secondary">Edit vocabulary</button></div></details>
+  <div class="workspace-approval-bar"><p id="workspace-review-count" class="hint" role="status" tabindex="-1"></p><div class="actions"><button id="workspace-edit-vocabulary" type="button" class="secondary">Edit vocabulary</button><button id="workspace-approve-all" type="button">Approve all</button></div></div>
   <details><summary>Image display</summary><div class="stack"><p id="images-storage-usage" class="hint" role="status"></p><label for="images-display">Show images in</label><select id="images-display"><option value="practice">Study and vocabulary practice</option><option value="study">Study only</option><option value="hidden">Hide images</option></select><label class="checkline"><input id="images-tests" type="checkbox"> Also allow images in formal vocabulary tests</label><p class="hint">Images stay hidden during spelling. Save privately, then update the student link to share changes.</p></div></details><div id="workspace-generated-list" class="stack" aria-label="Generated vocabulary and recordings"></div>
   <div id="workspace-review" hidden aria-label="Vocabulary review"></div>
  </div></details>
@@ -1037,7 +1037,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 89ca8651ac93</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 3cdfbe6ffda3</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -4447,7 +4447,7 @@ function initMediaUI() {
  $('terms-save').onclick=()=>report(async()=>{$('terms-save').disabled=true;try{await saveTermImport();}finally{updateImportCounts();}});
  for(const id of ['terms-template','terms-template-guide'])$(id).onclick=()=>report(()=>downloadImportExample(false));
  $('terms-example-zip').onclick=()=>report(()=>downloadImportExample(true));
- for(const id of ['export-images','workspace-export-images'])$(id).onclick=()=>report(exportSetImages);
+ $('export-images').onclick=()=>report(exportSetImages);
  $('images-offline').onclick=()=>report(downloadOfflineImages);
  $('shared-images-offline').onclick=()=>downloadOfflineImages().catch(e=>{$('shared-images-offline-status').textContent=e.message;});
  $('image-viewer-close').onclick=()=>$('image-viewer').close();$('image-viewer').addEventListener('close',()=>{$('image-viewer-image').removeAttribute('src');releaseMediaURL(imageViewerURL);imageViewerURL=null;imageViewerOrigin?.focus();});
@@ -7383,7 +7383,7 @@ async function changeVocabulary(next, preferred, submittedValues) {
 async function closeVocabularyEditor(discardConfirmed = false) {
  if ((editorSaving || editorInline && !discardConfirmed) && !canLeaveVocabularyEditor()) return false;
  // Cancel an open that is still loading before its panel mounts.
- vocabularyEditorRequest++;
+ const request = ++vocabularyEditorRequest;
  if (!editorInline) return false;
  const owner = editorWorkspace, token = editorToken, list = editorList;
  editorInline = false;
@@ -7392,6 +7392,7 @@ async function closeVocabularyEditor(discardConfirmed = false) {
  $('vocab-dialog').append($('vocab-editor-panel'));
  $('vocab-close').textContent = 'Close';
  if (state === owner && ai.token === token && selectedList() === list && typeof refreshSetWorkspace === 'function') await refreshSetWorkspace();
+ if (vocabularyEditorRequest === request && state === owner && ai.token === token && selectedList() === list && !$('prepare-share-screen').hidden) ($('workspace-edit-vocabulary').disabled ? $('workspace-title') : $('workspace-edit-vocabulary')).focus();
  return true;
 }
 
@@ -8600,7 +8601,7 @@ async function flushWorkspaceWords() {
   await autosaveTeacherSet(list);
   if(workspaceEdit!==edit || state!==edit.owner || ai.token!==edit.token || edit.revision!==revision) return false;
   edit.pending=false;
-  $('workspace-word-status').textContent='Saved automatically. Changes stay private until you update the student link.';
+  $('workspace-word-status').textContent='';
   renderSetup();await refreshSetWorkspace();
  } catch(error) {
   if(workspaceEdit!==edit || state!==edit.owner || ai.token!==edit.token || edit.revision!==revision) return false;
@@ -9390,7 +9391,7 @@ function renderSharing() {
  if(!existingLink) { $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden=true; }
  const hasLink = !lookupProblem && currentStudentLink();
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
- $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use Tools → Recover saved sets. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
+ $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use '+(entryPage==='teacher'?'Teacher settings → Backups & offline → Recover saved sets':'Tools → Recover saved sets')+'. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
     (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
@@ -9415,7 +9416,7 @@ function renderSharing() {
  $('ai-publish').textContent=hasLink?'Copy student link':existingLink?'Update student link':'Create student link';
  $('ai-publish').disabled = hasLink ? publishing : !shareReady;
  $('ai-share').hidden=false;
- $('workspace-unshared').hidden=!existingLink || hasLink;
+ $('workspace-unshared').hidden=!existingLink || hasLink || !$('prepare-share-screen').hidden && !shareReady;
  $('workspace-unshared').textContent=shareReady?'Private changes are ready to publish.':'Students still use the last published version.';
  const audioStatus = existingLink && ai.audioStatus;
  const pending = audioStatus?.pending;
@@ -9500,7 +9501,7 @@ async function showTeacherTools(view = 'tools') {
   if(!workspaceEdit || workspaceEdit.list!==list || workspaceEdit.owner!==state || workspaceEdit.token!==ai.token) {
    workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:false,error:''};
    $('workspace-name').value=list.name;$('workspace-words').value=list.words.join('\n');
-   $('workspace-word-status').textContent='Settings and words save automatically.';
+   $('workspace-word-status').textContent='';
    $('workspace-review').hidden=true;
   }
   $('workspace-title').focus();
@@ -10348,7 +10349,7 @@ function openSetExport(){
  $('set-export-status').textContent='';$('set-export-dialog').showModal();
 }
 function initSetTransfers(){
- for(const id of ['export-images','workspace-export-images','export-set'])$(id).onclick=()=>{try{openSetExport();}catch(error){$('backup-status').textContent=error.message;}};
+ for(const id of ['export-images','export-set'])$(id).onclick=()=>{try{openSetExport();}catch(error){$('backup-status').textContent=error.message;}};
  $('set-export-close').onclick=()=>$('set-export-dialog').close();
  $('set-export-form').onsubmit=async event=>{
   event.preventDefault();const button=$('set-export-save');button.disabled=true;

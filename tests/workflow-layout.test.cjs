@@ -49,3 +49,13 @@ test('workspace navigation switches Terms and Audio while sharing remains direct
  const nav=page.match(/<nav class="workspace-sections"[^>]*>(.*?)<\/nav>/)[1];assert(nav.includes('workspace-nav-terms'));assert(nav.includes('workspace-nav-audio'));assert(!nav.includes('workspace-nav-share'));assert(page.includes('<aside class="workspace-share" aria-labelledby="teacher-publishing-title">'));
  assert.match(page,/id="ai-share-label">Copy link<\/span>/);assert.match(page,/id="ai-copy-status" class="sr" role="status"/);
 });
+
+test('workspace cleanup keeps one export, direct vocabulary actions, and task-focused audio copy',()=>{
+ const workspace=page.slice(page.indexOf('<section id="prepare-share-screen"'),page.indexOf('<section id="practice-screen"'));
+ assert(!page.includes('workspace-export-images'));assert(workspace.includes('id="workspace-export-set"'));
+ assert.match(page,/<div class="workspace-approval-bar">[\s\S]*?id="workspace-edit-vocabulary"[\s\S]*?id="workspace-approve-all"[\s\S]*?<\/div>/);
+ const vocabulary=page.slice(page.indexOf('<details id="workspace-vocabulary"'),page.indexOf('<aside class="workspace-share"'));assert(!vocabulary.includes('More review actions'));
+ assert.match(page,/<p class="audio-subtitle">Word → sentence → word<\/p>/);
+ assert.match(page,/<details id="workspace-audio-details"><summary>Recording details<\/summary><p class="hint">New direct recordings use Marin; backup uses Alloy\.<\/p><div id="workspace-audio-slot">/);
+ for(const file of ['src/media.js','src/set-transfer.js'])assert(!fs.readFileSync(file,'utf8').includes('workspace-export-images'));
+});

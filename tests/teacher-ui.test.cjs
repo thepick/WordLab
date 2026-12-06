@@ -569,7 +569,7 @@ test('one OpenAI key controls sentences, vocabulary, Marin and file or image ext
  for(const id of ['teacher-openai-status','teacher-delete-openai'])assert(page.includes('id="'+id+'"'));
  for(const removed of ['teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
  assert(page.includes('Each invited teacher needs their own OpenAI API key'));
- assert(page.includes('New direct recordings use Marin; backup uses Alloy: word'));
+ assert(page.includes('New direct recordings use Marin; backup uses Alloy.'));assert(page.includes('Word → sentence → word'));
  assert(!/Paul|Gemini/.test(page));assert.match(page,/OpenRouter backup/);
 });
 

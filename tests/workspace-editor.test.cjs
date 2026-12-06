@@ -356,3 +356,7 @@ test('saving a card editor returns to its updated row without advancing to anoth
  assert.equal(h.get('workspace-review').hidden,true);
  assert.match(h.get('workspace-status').textContent,/Saved solid/);
 });
+
+test('finishing inline review returns focus without stealing it after a workspace change',async()=>{
+ for(const change of ['same','account','list','hidden','disabled','reopened']){const h=harness(),refresh=deferred();let focused='new-workspace-control';h.get('workspace-edit-vocabulary').focus=()=>{focused='workspace-edit-vocabulary'};h.get('workspace-title').focus=()=>{focused='workspace-title'};await h.run('openVocabularyEditor("",true)');h.context.refreshSetWorkspace=()=>refresh.promise;const closing=h.run('closeVocabularyEditor()');if(change==='account')h.context.ai.token='other-account';if(change==='list')h.run("selected={id:'another'}");if(change==='hidden')h.get('prepare-share-screen').hidden=true;if(change==='disabled')h.get('workspace-edit-vocabulary').disabled=true;if(change==='reopened')await h.run('openVocabularyEditor("",true)');refresh.resolve();await closing;assert.equal(focused,change==='same'?'workspace-edit-vocabulary':change==='disabled'?'workspace-title':'new-workspace-control',change);}
+});

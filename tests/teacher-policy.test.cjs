@@ -247,7 +247,7 @@ test('workspace words validate before autosave and block generation, publication
  h.nodes.get('workspace-words').value='atom\n\nsolid\natom\n';h.nodes.get('workspace-words').oninput();
  assert.equal(await h.run('flushWorkspaceWords()'),true);
  assert.equal(h.run('JSON.stringify(list.words)'), '["atom","solid"]');assert.equal(h.run('saves'),1);
- assert.equal(h.run('list.packVersion'),2);assert.equal(h.run('workspaceEdit.pending'),false);
+ assert.equal(h.run('list.packVersion'),2);assert.equal(h.run('workspaceEdit.pending'),false);assert.equal(h.nodes.get('workspace-word-status').textContent,'');
 });
 
 test('an old words-save response cannot clear a newer edit or cross accounts',async()=>{
@@ -279,7 +279,7 @@ test('returning to the same set reloads words changed from the set list',async()
  await h.nodes.get('workspace-back').onclick();
  h.run("list.words=['newer'];list.updatedAt='newer-revision';list.packVersion++");
  await h.run("showTeacherTools('workspace')");
- assert.equal(h.nodes.get('workspace-words').value,'newer');
+ assert.equal(h.nodes.get('workspace-words').value,'newer');assert.equal(h.nodes.get('workspace-word-status').textContent,'');
 });
 
 test('generation locks before loading and snapshots the selected set settings',async()=>{
@@ -460,4 +460,12 @@ test('copy feedback resets without changing publication messages or following a 
  const timers=[];h.context.setTimeout=fn=>{timers.push(fn);return timers.length};
  await h.nodes.get('ai-share').onclick();assert.equal(h.nodes.get('ai-share-label').textContent,'Copied');assert.equal(h.context.$('ai-publish-status').textContent,'Private changes are ready to publish.');timers.shift()();assert.equal(h.nodes.get('ai-share-label').textContent,'Copy link');assert.equal(h.nodes.get('ai-copy-status').textContent,'');
  await h.nodes.get('ai-share').onclick();h.run('renderSharing()');assert.equal(h.nodes.get('ai-share-label').textContent,'Copy link');assert.equal(h.nodes.get('ai-copy-status').textContent,'');h.run("ai.token='other-account';$('ai-share-label').textContent='New account'");timers.shift()();assert.equal(h.nodes.get('ai-share-label').textContent,'New account');
+});
+
+test('conflict recovery instructions follow the current teacher or offline navigation',()=>{
+ for(const entry of ['teacher','offline']){const h=harness();h.run("entryPage='"+entry+"';sharing={list,records};list.remoteConflict={version:2};renderSharing()");assert.match(h.nodes.get('ai-publish-readiness').textContent,entry==='teacher'?/Teacher settings → Backups & offline → Recover saved sets/:/Tools → Recover saved sets/);assert.match(h.nodes.get('ai-publish-readiness').textContent,/published link is unchanged/);}
+});
+
+test('workspace overview retains old-publication guidance without repeating it in sharing',async()=>{
+ const h=harness();h.run("sharing={list,records};ai.published='https://site.test/#pack=pack';ai.publishedListId=list.id;ai.publishedUpdatedAt='old';$('prepare-share-screen').hidden=false;$('workspace-words').value='';$('workspace-name').value=list.name;workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:true,error:''};renderSharing()");assert.equal(h.nodes.get('workspace-unshared').hidden,true);assert.match(h.nodes.get('workspace-publication-note').textContent,/last published version/);h.run("$('prepare-share-screen').hidden=true;renderSharing()");assert.equal(h.nodes.get('workspace-unshared').hidden,false);assert.match(h.nodes.get('workspace-unshared').textContent,/last published version/);
 });

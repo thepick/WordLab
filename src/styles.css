@@ -277,6 +277,7 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 .workspace-term-transfer-actions { padding-block-end: 1rem; }
 .workspace-save-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .65rem; }
 .workspace-save-status .status, #audio-word-summary { margin: 0; }
+.workspace-save-status:has(> .status:empty):has(> button[hidden]) { display: none; }
 #audio-word-summary { padding-top: .4rem; }
 #prepare-share-screen summary, #teacher-settings-disclosure > summary { cursor: pointer; padding: .45rem 0; }
 #prepare-share-screen summary:focus-visible, #teacher-settings-disclosure > summary:focus-visible { outline-offset: 4px; }

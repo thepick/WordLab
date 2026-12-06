@@ -1502,9 +1502,24 @@ function showTeacherEntry() {
  $(invitationToken() || $('teacher-login-kind').value === 'teacher' ? 'teacher-username' : 'teacher-secret').focus();
 }
 
+function positionWorkspaceMenu() {
+ const more=$('workspace-more');
+ if(!more.open || $('prepare-share-screen').hidden)return;
+ const menu=$('workspace-menu'),viewport=document.documentElement;
+ menu.style.maxWidth=Math.max(0,viewport.clientWidth-32)+'px';
+ const anchor=more.querySelector('summary').getBoundingClientRect(),box=menu.getBoundingClientRect();
+ menu.style.left=Math.max(16,Math.min(anchor.right-box.width,viewport.clientWidth-box.width-16))+'px';
+ menu.style.top=Math.max(16,Math.min(anchor.bottom+6,viewport.clientHeight-box.height-16))+'px';
+}
+
 function initTeacher() {
  globalThis.addEventListener?.('beforeunload',event=>{if(hasSpellingDrafts(sharing.list)){event.preventDefault();event.returnValue='';}});
  initTeacherViewNavigation();
+ $('workspace-more').addEventListener('toggle',positionWorkspaceMenu);
+ $('workspace-audio-details').addEventListener('toggle',positionWorkspaceMenu);
+ globalThis.addEventListener?.('resize',positionWorkspaceMenu);
+ globalThis.addEventListener?.('scroll',positionWorkspaceMenu,true);
+ if(typeof ResizeObserver==='function')new ResizeObserver(positionWorkspaceMenu).observe($('workspace-menu'));
  $('workspace-teacher-settings').onclick=()=>showTeacherTools('settings');
  $('teacher-global-settings').onclick=()=>showTeacherTools('settings');
  $('tools-open-presets').onclick=()=>showTeacherTools('presets');

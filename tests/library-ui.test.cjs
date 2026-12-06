@@ -62,3 +62,10 @@ test('tree set opening expands ancestors only after a successful owner scoped ex
  h.run('leaveTeacherSetWorkspace=async()=>true');await button.onclick();assert.equal(h.run('listId'),'a');assert.equal(h.run("libraryRuntime.expandedFolderIds.has('f_unit')"),true);
  h.run("leaveTeacherSetWorkspace=async()=>{resetLibraryRuntime();ai.token='other';return true}");await button.onclick();assert.equal(h.run('libraryRuntime.expandedFolderIds.size'),0);
 });
+
+test('truncated folder names retain their full name as a title',()=>{
+ const h=harness();teacher(h);h.run('renderLibrary()');
+ const folder=descendants(h.nodes.get('library-items')).find(node=>node.className==='library-folder-toggle');
+ assert.equal(folder.title,'IP5/9 English');
+ assert.equal(folder.attributes['aria-label'],'Expand IP5/9 English');
+});

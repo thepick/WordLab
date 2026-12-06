@@ -410,3 +410,17 @@ test('sharing audio connection guidance uses OpenAI rather than the extraction c
  assert.match(h.nodes.get('ai-publish-readiness').textContent,/Connect OpenAI/);
  h.run('ai.keys.openai=true;renderSharing()');assert.match(h.nodes.get('ai-publish-readiness').textContent,/OpenAI audio is unavailable/);
 });
+
+test('workspace menu stays within viewport edges when heading actions wrap',()=>{
+ const h=harness();h.context.document.documentElement={clientWidth:1036,clientHeight:900};
+ h.run("$('workspace-more');$('workspace-menu');$('prepare-share-screen').hidden=false");const more=h.nodes.get('workspace-more'),menu=h.nodes.get('workspace-menu');
+ more.open=true;more.querySelector=()=>({getBoundingClientRect:()=>({right:316,bottom:198})});
+ menu.style={};menu.getBoundingClientRect=()=>({width:512,height:630});h.run('positionWorkspaceMenu()');
+ assert.equal(menu.style.left,'16px');assert.equal(menu.style.top,'204px');
+ more.querySelector=()=>({getBoundingClientRect:()=>({right:1100,bottom:880})});h.run('positionWorkspaceMenu()');
+ assert.equal(menu.style.left,'508px');assert.equal(menu.style.top,'254px');
+ h.context.document.documentElement={clientWidth:390,clientHeight:200};
+ menu.getBoundingClientRect=()=>({width:358,height:168});h.run('positionWorkspaceMenu()');
+ assert.equal(menu.style.left,'16px');assert.equal(menu.style.top,'16px');
+ more.open=false;menu.style.left='unchanged';h.run('positionWorkspaceMenu()');assert.equal(menu.style.left,'unchanged');
+});

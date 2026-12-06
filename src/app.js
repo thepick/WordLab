@@ -414,10 +414,18 @@ $('answer-form').onsubmit=e=>{e.preventDefault();const s=state.session;if(!s||$(
 $('dont-know').onclick=()=>{$('answer-input').value='';$('answer-form').requestSubmit();};
 $('replay-button').onclick=()=>playPracticeRecording(state.settings.rate);
 $('slow-replay').onclick=()=>playPracticeRecording(state.settings.rate*.6,true);
-$('pause-button').onclick=()=>{const s=state.session;if(!s)return;clearTimeout(timer);stopRecording();s.resumePhase=s.phase;s.phase='paused';save();$('pause-overlay').hidden=false;$('resume-practice').focus();};
-$('resume-practice').onclick=()=>{const s=state.session;if(!s)return;$('pause-overlay').hidden=true;s.phase=s.resumePhase||'prompt';delete s.resumePhase;save();renderPractice(s.phase==='prompt');};
-$('end-session').onclick=()=>{$('pause-overlay').hidden=true;end();};
-$('back-setup').onclick=()=>{$('pause-overlay').hidden=true;backToSetup();};
+function closePauseDialog(){if($('pause-overlay').open)$('pause-overlay').close();$('pause-overlay').hidden=true;}
+$('pause-button').onclick=()=>{const s=state.session;if(!s)return;clearTimeout(timer);stopRecording();s.resumePhase=s.phase;s.phase='paused';save();$('pause-overlay').hidden=false;$('pause-overlay').showModal();$('resume-practice').focus();};
+$('resume-practice').onclick=()=>{const s=state.session;if(!s)return;closePauseDialog();s.phase=s.resumePhase||'prompt';delete s.resumePhase;save();renderPractice(s.phase==='prompt');};
+$('pause-overlay').oncancel=event=>{event.preventDefault();$('resume-practice').click();};
+$('pause-overlay').onkeydown=event=>{
+ if(event.key!=='Tab')return;
+ const first=$('resume-practice'),last=$('back-setup'),active=document.activeElement,dialog=$('pause-overlay');
+ if(event.shiftKey && (active===first || active===dialog)){event.preventDefault();last.focus();}
+ else if(!event.shiftKey && (active===last || active===dialog)){event.preventDefault();first.focus();}
+};
+$('end-session').onclick=()=>{closePauseDialog();end();};
+$('back-setup').onclick=()=>{closePauseDialog();backToSetup();};
 function resumeActivity(){const s=state.session;if(state.learningSession){Learning.resume(state.learningSession.session);Learning.upgradePractice(state.learningSession.session);state.learningSession.recorded=false;save();renderLearning(true);return;}if(!s)return;upgradeSpellingPractice(s);if(s.phase==='done'&&s.summary){showSummary(s.summary);return;}s.phase=s.phase==='paused'?(s.resumePhase||'prompt'):s.phase;delete s.resumePhase;save();renderPractice(s.phase==='prompt');}
 $('resume-button').onclick=resumeActivity;
 $('end-saved-button').onclick=()=>{if(!state.learningSession){end();return;}Learning.finish(state.learningSession.session);finishLearningReport();};

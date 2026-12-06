@@ -46,7 +46,7 @@ test('Import Set stays inside the app content container',()=>{
 });
 
 test('workspace navigation switches Terms and Audio while sharing remains directly accessible',()=>{
- const nav=page.match(/<nav class="workspace-sections"[^>]*>(.*?)<\/nav>/)[1];assert(nav.includes('workspace-nav-terms'));assert(nav.includes('workspace-nav-audio'));assert(!nav.includes('workspace-nav-share'));assert(page.includes('<aside class="workspace-share" aria-labelledby="teacher-publishing-title">'));
+ const nav=page.match(/<nav class="workspace-sections"[^>]*>(.*?)<\/nav>/)[1];assert(nav.includes('workspace-nav-terms'));assert(nav.includes('workspace-nav-audio'));assert(nav.includes('workspace-nav-share'));assert(page.includes('<aside class="workspace-share" aria-labelledby="teacher-publishing-title">'));
  assert.match(page,/id="ai-share-label">Copy link<\/span>/);assert.match(page,/id="ai-copy-status" class="sr" role="status"/);
 });
 

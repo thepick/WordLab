@@ -42,6 +42,8 @@ const themePreference = (() => {
 <style>
 :root{font-family:system-ui,"Segoe UI",sans-serif;color-scheme:light dark;--bg:#f6f7fc;--panel:#fff;--ink:#101426;--muted:#565d70;--line:#cbd0df;--accent:#4549d9;--button-ink:#fff;--accentbg:#e4e4ff;--good:#246d32;--goodbg:#e6f3e8;--bad:#a82b38;--badbg:#fde7e8;--warn:#985500;--warnbg:#fff4de;--tile:#e6e9ef;--shadow:0 8px 24px #1d2d5514;--control-radius:6px;--panel-radius:8px;--control-height:38px;--space:12px}
 :root[data-theme="dark"]{--bg:#111522;--panel:#1b2131;--ink:#edf1fb;--muted:#a9b2c8;--line:#343d52;--accent:#9aa8ff;--button-ink:#111522;--accentbg:#2a3150;--good:#75d4a5;--goodbg:#203a31;--bad:#ff9ea5;--badbg:#482a32;--warn:#ffd277;--warnbg:#453821;--tile:#30384a;--shadow:0 12px 34px #0004}
+:root { --field-line:#7b849c; }
+:root[data-theme="dark"] { --field-line:#7c88a4; }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh}
 button,input,textarea,select{font:inherit}
@@ -53,7 +55,7 @@ button.secondary{background:var(--panel);color:var(--ink);border-color:var(--lin
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button.danger{background:var(--badbg);color:var(--bad)}
 button.small{padding:.45rem .7rem;font-size:.9rem}
-input,textarea,select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--control-radius);padding:.4rem .65rem;min-height:var(--control-height);font-size:1rem;font-weight:400;width:100%}
+input,textarea,select{background:var(--panel);color:var(--ink);border:1px solid var(--field-line);border-radius:var(--control-radius);padding:.4rem .65rem;min-height:var(--control-height);font-size:1rem;font-weight:400;width:100%}
 input[type=checkbox],input[type=radio],input[type=range]{width:auto;min-height:0}
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 textarea{min-height:6rem;resize:vertical;line-height:1.5}
@@ -105,6 +107,8 @@ h2{margin:.1rem 0 1rem;font-size:1.2rem}
 .overlay{position:fixed;inset:0;background:#111827aa;backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;z-index:5}
 .overlay[hidden],.screen[hidden]{display:none!important}
 .dialog{width:min(470px,100%);background:var(--panel);border:1px solid var(--line);border-radius:var(--panel-radius);padding:18px}
+.pause-modal { border:0; padding:20px; background:transparent; color:var(--ink); max-width:100%; }
+.pause-modal::backdrop { background:#111827aa; backdrop-filter:blur(3px); }
 .resume{max-width:500px;margin:10vh auto}
 .history,.missed{padding-left:1.25rem}
 .history li,.missed li{margin:.4rem 0}
@@ -316,7 +320,8 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 #workspace-name { max-width: 36rem; }
 #workspace-words { min-height: 12rem; }
 #workspace-words-help { max-width: 65ch; margin: .5rem 0 0; line-height: 1.5; }
-.workspace-term-transfer-actions { padding-block-end: 1rem; }
+.workspace-term-transfer-actions { margin-block-start:var(--space); padding-block-end: 1rem; }
+#workspace-nav-share { display:none; }
 .workspace-save-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .65rem; }
 .workspace-save-status .status, #audio-word-summary { margin: 0; }
 .workspace-save-status:has(> .status:empty):has(> button[hidden]) { display: none; }
@@ -744,6 +749,7 @@ body[data-teacher-shell=true] #student-link-reassurance { margin:0; color:var(--
  body[data-teacher-shell=true] .audio-term-line > .audio-edit { min-width:56px; }
 }
 @media (max-width:1050px) {
+ body[data-teacher-shell=true] #workspace-nav-share { display:inline-flex; }
  body[data-teacher-shell=true] .workspace-content { grid-template-columns:minmax(0,1fr); }
  body[data-teacher-shell=true] .workspace-share { max-width:none; }
  body[data-teacher-shell=true] .workspace-heading { max-width:none; align-items:flex-start; }
@@ -896,6 +902,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 .library-resizing { cursor:col-resize; user-select:none; }
 #teacher-sidebar .library-tree-children > .library-tree-set { margin-left:32px; }
 @container teacher-main (max-width:850px) {
+ body[data-teacher-shell=true] #workspace-nav-share { display:inline-flex; }
  body[data-teacher-shell=true] .workspace-content { grid-template-columns:minmax(0,1fr); }
  body[data-teacher-shell=true] .workspace-share { max-width:none; }
  body[data-teacher-shell=true] .workspace-heading { max-width:none; align-items:flex-start; }
@@ -986,7 +993,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 <section id="prepare-share-screen" class="screen panel" hidden aria-labelledby="workspace-title">
  <header class="row between workspace-heading"><div><p id="workspace-set-name" class="subhead"></p><h1 id="workspace-title" tabindex="-1">Prepare &amp; share</h1></div><div class="actions"><details id="workspace-more"><summary aria-label="More set actions">•••</summary><div id="workspace-menu" class="stack"><details id="workspace-audio-details"><summary>Recording details</summary><p class="hint">New direct recordings use Marin; backup uses Alloy.</p><div id="workspace-audio-slot"></div></details><button id="workspace-preview-draft" type="button" class="ghost">Preview private draft (device voice)</button><button id="workspace-back" type="button" class="ghost">Back to sets</button><button id="workspace-teacher-settings" type="button" class="ghost">Teacher settings</button></div></details><button id="workspace-export-set" type="button" class="ghost"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg> Export Set</button></div></header>
  <div id="workspace-controls" class="workspace-controls"><div id="workspace-summary"><div class="workspace-status-strip" role="status"><span id="workspace-save-state"></span><span id="workspace-audio-state"></span><span id="workspace-link-state"></span></div><p id="workspace-publication-note" class="hint"></p></div>
- <nav class="workspace-sections" aria-label="Set preparation"><a id="workspace-nav-terms" href="#workspace-words-title">Terms</a><a id="workspace-nav-audio" href="#workspace-audio-title">Audio</a></nav></div>
+  <nav class="workspace-sections" aria-label="Set preparation"><a id="workspace-nav-terms" href="#workspace-words-title">Terms</a><a id="workspace-nav-audio" href="#workspace-audio-title">Audio</a><a id="workspace-nav-share" href="#teacher-publishing-title">Share</a></nav></div>
  <div class="workspace-content"><div class="workspace-main">
  <section id="workspace-terms-section" class="workspace-section workspace-words" aria-labelledby="workspace-words-title">
   <h2 id="workspace-words-title" tabindex="-1">Terms</h2><details id="workspace-words-editor" open><summary>Edit terms <span id="workspace-words-summary" class="hint"></span></summary>
@@ -1037,7 +1044,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build c5099579bdcc</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 1090dfbd880a</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -1247,7 +1254,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  <p id="terms-import-status" class="status" role="status" aria-live="polite"></p><button id="terms-save" type="button" disabled>Import Set</button>
 </section>
 </main></div></div>
-<div id="pause-overlay" class="overlay" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 id="pause-title">Practice paused</h2><p class="muted">Your word list is hidden while practice is paused.</p><div class="actions"><button id="resume-practice">Resume practice</button><button id="end-session" class="secondary">End session</button><button id="back-setup" class="ghost">Return to setup</button></div></section></div>
+<dialog id="pause-overlay" class="pause-modal" hidden aria-labelledby="pause-title"><section class="dialog"><h2 id="pause-title">Practice paused</h2><p class="muted">Your word list is hidden while practice is paused.</p><div class="actions"><button id="resume-practice">Resume practice</button><button id="end-session" class="secondary">End session</button><button id="back-setup" class="ghost">Return to setup</button></div></section></dialog>
 <div id="test-output" hidden></div>
 
 <dialog id="set-export-dialog" class="tools-dialog" aria-labelledby="set-export-title"><form id="set-export-form" class="tools-panel stack"><div class="row between"><h2 id="set-export-title">Export Set</h2><button id="set-export-close" type="button" class="ghost">Close</button></div><fieldset class="transfer-components"><legend>Include</legend><label class="checkline"><input id="set-export-terms" type="checkbox" checked> Terms &amp; definitions</label><label class="checkline"><input id="set-export-audio" type="checkbox" checked> Audio</label><label class="checkline"><input id="set-export-images" type="checkbox" checked> Images</label></fieldset><p class="hint">Audio and images can be imported into a matching existing set. Include terms and definitions to create a new set. Only existing recordings are exported; no paid audio is generated.</p><button id="set-export-save" type="submit">Export Set</button><p id="set-export-status" class="status" role="status"></p></form></dialog>
@@ -9341,20 +9348,28 @@ function linkLookupProblem() {
 
 function renderSharingBlockers(info,mode) {
  const host=$('ai-publish-blockers'),list=sharing.list,owner=state;
- host.replaceChildren();host.hidden=true;
- if(!info || !list)return;
+ if(!info || !list){host.replaceChildren();host.hidden=true;host.blockerView=null;return;}
  const groups=[
   ['Needs approval',row=>mode!=='spelling' && isVocabularyDraft(row)],
   ['Needs spelling sentence',row=>mode!=='vocabulary' && !row.spelling],
   ['Needs recording',row=>mode!=='vocabulary' && row.spelling && workspaceSpellingState(list,row,sharing.records.indexOf(row)).label!=='Ready'],
   ['Needs vocabulary',row=>mode!=='spelling' && !info.approved.length && !info.drafts.length && !row.vocabulary]
- ];
- for(const [label,needed] of groups) {
-  const words=sharing.records.filter(needed);
+ ].map(([label,needed])=>({label,needed,words:sharing.records.filter(needed)}));
+ const key=JSON.stringify(groups.map(({label,words})=>[label,words.map(row=>[row.word,sharing.records.indexOf(row)])]));
+ const previous=host.blockerView,sameSet=previous?.owner===owner && previous.list===list && previous.mode===mode;
+ if(sameSet && previous.key===key)return;
+ const expanded=sameSet?previous.expanded:new Set();
+ const active=document.activeElement,focusKey=sameSet && active && host.contains(active)?active.dataset.blockerKey:null;
+ host.blockerView={owner,list,mode,key,expanded};host.replaceChildren();host.hidden=true;
+ for(const {label,needed,words} of groups) {
   if(!words.length)continue;
-  const line=document.createElement('p'),title=document.createElement('strong');title.textContent=label+':';line.append(title);
-  for(const row of words) {
+  const line=document.createElement('p'),title=document.createElement('strong');title.textContent=label+' ('+words.length+'):';line.append(title);
+  const more=document.createElement('details'),summary=document.createElement('summary'),remaining=document.createElement('p');
+  summary.textContent='Show '+(words.length-5)+' more';summary.dataset.blockerKey=label;more.append(summary,remaining);
+  more.open=expanded.has(label);more.ontoggle=()=>{if(more.open)expanded.add(label);else expanded.delete(label);};
+  for(const [index,row] of words.entries()) {
    const link=document.createElement('a');link.textContent=row.word;
+   link.dataset.blockerKey=label+':'+row.word;
    const audio=label==='Needs spelling sentence' || label==='Needs recording';
    link.href=(audio?'#workspace-audio-word-':'#workspace-word-')+sharing.records.indexOf(row);
    link.onclick=teacherAction(async()=>{
@@ -9362,10 +9377,12 @@ function renderSharingBlockers(info,mode) {
     if(!sharing.records?.some(current=>current.word===row.word && needed(current))) {renderSharing();return;}
     await revealWorkspaceWord(row.word,audio);
    });
-   line.append(link);
+   (index<5?line:remaining).append(link);
   }
   host.append(line);host.hidden=false;
+  if(words.length>5)host.append(more);
  }
+ if(focusKey)(Array.from(host.querySelectorAll('[data-blocker-key]')).find(node=>node.dataset.blockerKey===focusKey)||$('teacher-publishing-title')).focus({preventScroll:true});
 }
 
 function resetStudentLinkCopy() {
@@ -9391,7 +9408,7 @@ function renderSharing() {
  const hasLink = !lookupProblem && currentStudentLink();
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
  $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use '+(entryPage==='teacher'?'Teacher settings → Backups & offline → Recover saved sets':'Tools → Recover saved sets')+'. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
-  !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
+   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word. In Audio, choose Prepare missing sentences and audio, or use Edit for an individual word.' : info.ready && !audioReady ?
     (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
     'Review and approve the remaining vocabulary drafts before sharing.' : !approved.length ?
@@ -9636,6 +9653,7 @@ function initTeacher() {
  }).observe($('workspace-controls'));
  $('workspace-export-set').onclick=()=>$('export-set').click();
  for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);};
+ $('workspace-nav-share').onclick=event=>{event.preventDefault();$('teacher-publishing-title').scrollIntoView({block:'start'});$('teacher-publishing-title').focus({preventScroll:true});};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
  $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{
@@ -11188,10 +11206,18 @@ $('answer-form').onsubmit=e=>{e.preventDefault();const s=state.session;if(!s||$(
 $('dont-know').onclick=()=>{$('answer-input').value='';$('answer-form').requestSubmit();};
 $('replay-button').onclick=()=>playPracticeRecording(state.settings.rate);
 $('slow-replay').onclick=()=>playPracticeRecording(state.settings.rate*.6,true);
-$('pause-button').onclick=()=>{const s=state.session;if(!s)return;clearTimeout(timer);stopRecording();s.resumePhase=s.phase;s.phase='paused';save();$('pause-overlay').hidden=false;$('resume-practice').focus();};
-$('resume-practice').onclick=()=>{const s=state.session;if(!s)return;$('pause-overlay').hidden=true;s.phase=s.resumePhase||'prompt';delete s.resumePhase;save();renderPractice(s.phase==='prompt');};
-$('end-session').onclick=()=>{$('pause-overlay').hidden=true;end();};
-$('back-setup').onclick=()=>{$('pause-overlay').hidden=true;backToSetup();};
+function closePauseDialog(){if($('pause-overlay').open)$('pause-overlay').close();$('pause-overlay').hidden=true;}
+$('pause-button').onclick=()=>{const s=state.session;if(!s)return;clearTimeout(timer);stopRecording();s.resumePhase=s.phase;s.phase='paused';save();$('pause-overlay').hidden=false;$('pause-overlay').showModal();$('resume-practice').focus();};
+$('resume-practice').onclick=()=>{const s=state.session;if(!s)return;closePauseDialog();s.phase=s.resumePhase||'prompt';delete s.resumePhase;save();renderPractice(s.phase==='prompt');};
+$('pause-overlay').oncancel=event=>{event.preventDefault();$('resume-practice').click();};
+$('pause-overlay').onkeydown=event=>{
+ if(event.key!=='Tab')return;
+ const first=$('resume-practice'),last=$('back-setup'),active=document.activeElement,dialog=$('pause-overlay');
+ if(event.shiftKey && (active===first || active===dialog)){event.preventDefault();last.focus();}
+ else if(!event.shiftKey && (active===last || active===dialog)){event.preventDefault();first.focus();}
+};
+$('end-session').onclick=()=>{closePauseDialog();end();};
+$('back-setup').onclick=()=>{closePauseDialog();backToSetup();};
 function resumeActivity(){const s=state.session;if(state.learningSession){Learning.resume(state.learningSession.session);Learning.upgradePractice(state.learningSession.session);state.learningSession.recorded=false;save();renderLearning(true);return;}if(!s)return;upgradeSpellingPractice(s);if(s.phase==='done'&&s.summary){showSummary(s.summary);return;}s.phase=s.phase==='paused'?(s.resumePhase||'prompt'):s.phase;delete s.resumePhase;save();renderPractice(s.phase==='prompt');}
 $('resume-button').onclick=resumeActivity;
 $('end-saved-button').onclick=()=>{if(!state.learningSession){end();return;}Learning.finish(state.learningSession.session);finishLearningReport();};

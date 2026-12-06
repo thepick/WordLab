@@ -164,7 +164,7 @@ test('sharing blockers link directly to a skipped word and disappear after appro
  await links[1].onclick();assert.equal(target.open,true);assert(h.calls.includes('scroll'));assert(h.calls.includes('focus'));
  await h.run("approveWorkspaceVocabulary(['word 198'])");h.run("renderSharingBlockers(SharedReview.sharingContent(rows,'mixed'),'mixed')");
  assert.equal(h.context.rows[199].vocabulary.status,'approved');
- assert(!h.get('ai-publish-blockers').children.some(line=>line.children[0].textContent==='Needs approval:' && line.children.some(node=>node.textContent==='word 198')));
+ assert(!h.get('ai-publish-blockers').children.some(line=>line.children[0].textContent.startsWith('Needs approval (') && line.children.some(node=>node.textContent==='word 198')));
 });
 
 test('a stale sharing link never jumps into a different set',async()=>{
@@ -193,7 +193,7 @@ test('word cards offer direct approval and keep extra recordings collapsed',()=>
 test('missing spelling sentence links open the direct audio editor rather than vocabulary',async()=>{
  const h=cards();delete h.context.rows[0].spelling;
  h.run("$('shared-mode').value='spelling';renderWorkspaceAudio();renderSharingBlockers(SharedReview.sharingContent(rows,'spelling'),'spelling')");
- const group=h.get('ai-publish-blockers').children.find(node=>node.children[0].textContent==='Needs spelling sentence:');
+ const group=h.get('ai-publish-blockers').children.find(node=>node.children[0].textContent.startsWith('Needs spelling sentence ('));
  h.get('workspace-audio').hidden=true;h.get('workspace-audio-search').value='no matching word';h.run('filterWorkspaceAudio()');
  const link=group.children.find(node=>node.tag==='a');
  assert.equal(link.href,'#workspace-audio-word-0');await link.onclick();

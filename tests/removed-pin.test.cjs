@@ -22,7 +22,7 @@ function openApp({entry = 'offline', settings = {}, version = 2, recording, hist
  const node = () => ({hidden:true, disabled:false, textContent:'', children:[],
   set innerHTML(value){this.children=[];}, add(child){this.children.push(child);},
   append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}, setAttribute(){}, removeAttribute(){},
-  querySelector(){return node();}, focus(){}, addEventListener(){}, showModal(){this.open=true;},
+  querySelector(){return node();}, focus(){context.document.activeElement=this;}, click(){this.onclick?.();}, addEventListener(){}, showModal(){this.open=true;}, close(){this.open=false;},
  });
  const get = id => {if (!elements.has(id)) elements.set(id, node()); return elements.get(id);};
  const ai = {role:'', token:''};
@@ -38,7 +38,7 @@ function openApp({entry = 'offline', settings = {}, version = 2, recording, hist
   getStore:async()=>({get:name => name === Dictation.recordingKey('list','quartz') ? recording : null}),
  });
  vm.runInContext(app.replace('// BUILD:STARTUP', "Object.assign(globalThis,{showLanding:()=>show('setup-screen')});"), context);
- return {ai, clips, get, original, storage, saved:()=>JSON.parse(storage.get(key))};
+ return {ai, clips, get, original, storage, document:context.document, saved:()=>JSON.parse(storage.get(key))};
 }
 
 test('a legacy PIN never blocks return to setup and migration preserves local practice data', () => {
@@ -55,6 +55,39 @@ test('a legacy PIN never blocks return to setup and migration preserves local pr
  assert.equal(saved.progress.list.words.quartz.misses,3);
  assert.equal(saved.history.list.sessions[0].attempts,4);
  assert.deepEqual(JSON.parse(app.storage.get('spell.state.v1.backup')),app.original);
+});
+
+test('pause uses a native modal and Escape resumes the same saved practice session',()=>{
+ const app=openApp(),pause=app.get('pause-overlay');
+ assert.match(fs.readFileSync('src/page.html','utf8'),/<dialog id="pause-overlay"/);
+ app.get('resume-practice').onclick();
+ app.get('pause-button').onclick();
+ assert.equal(pause.hidden,false);
+ assert.equal(pause.open,true);
+ assert.equal(app.saved().session.phase,'paused');
+ let prevented=false;
+ pause.oncancel({preventDefault(){prevented=true;}});
+ assert.equal(prevented,true);
+ assert.equal(pause.open,false);
+ assert.equal(pause.hidden,true);
+ assert.equal(app.saved().session.current,'quartz');
+ assert.notEqual(app.saved().session.phase,'paused');
+});
+
+test('pause wraps Tab and Shift+Tab between its first and last controls',()=>{
+ const app=openApp(),pause=app.get('pause-overlay');
+ app.get('resume-practice').focus();let prevented=0;
+ pause.onkeydown({key:'Tab',shiftKey:true,preventDefault(){prevented++;}});
+ assert.equal(app.document.activeElement,app.get('back-setup'));
+ pause.onkeydown({key:'Tab',shiftKey:false,preventDefault(){prevented++;}});
+ assert.equal(app.document.activeElement,app.get('resume-practice'));
+ assert.equal(prevented,2);
+ pause.focus();
+ pause.onkeydown({key:'Tab',shiftKey:true,preventDefault(){}});
+ assert.equal(app.document.activeElement,app.get('back-setup'));
+ pause.focus();
+ pause.onkeydown({key:'Tab',shiftKey:false,preventDefault(){}});
+ assert.equal(app.document.activeElement,app.get('resume-practice'));
 });
 
 test('Tools hides local practice controls on teacher and student pages', () => {

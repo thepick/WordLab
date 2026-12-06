@@ -1,5 +1,7 @@
 :root{font-family:system-ui,"Segoe UI",sans-serif;color-scheme:light dark;--bg:#f6f7fc;--panel:#fff;--ink:#101426;--muted:#565d70;--line:#cbd0df;--accent:#4549d9;--button-ink:#fff;--accentbg:#e4e4ff;--good:#246d32;--goodbg:#e6f3e8;--bad:#a82b38;--badbg:#fde7e8;--warn:#985500;--warnbg:#fff4de;--tile:#e6e9ef;--shadow:0 8px 24px #1d2d5514;--control-radius:6px;--panel-radius:8px;--control-height:38px;--space:12px}
 :root[data-theme="dark"]{--bg:#111522;--panel:#1b2131;--ink:#edf1fb;--muted:#a9b2c8;--line:#343d52;--accent:#9aa8ff;--button-ink:#111522;--accentbg:#2a3150;--good:#75d4a5;--goodbg:#203a31;--bad:#ff9ea5;--badbg:#482a32;--warn:#ffd277;--warnbg:#453821;--tile:#30384a;--shadow:0 12px 34px #0004}
+:root { --field-line:#7b849c; }
+:root[data-theme="dark"] { --field-line:#7c88a4; }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh}
 button,input,textarea,select{font:inherit}
@@ -11,7 +13,7 @@ button.secondary{background:var(--panel);color:var(--ink);border-color:var(--lin
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button.danger{background:var(--badbg);color:var(--bad)}
 button.small{padding:.45rem .7rem;font-size:.9rem}
-input,textarea,select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--control-radius);padding:.4rem .65rem;min-height:var(--control-height);font-size:1rem;font-weight:400;width:100%}
+input,textarea,select{background:var(--panel);color:var(--ink);border:1px solid var(--field-line);border-radius:var(--control-radius);padding:.4rem .65rem;min-height:var(--control-height);font-size:1rem;font-weight:400;width:100%}
 input[type=checkbox],input[type=radio],input[type=range]{width:auto;min-height:0}
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 textarea{min-height:6rem;resize:vertical;line-height:1.5}
@@ -63,6 +65,8 @@ h2{margin:.1rem 0 1rem;font-size:1.2rem}
 .overlay{position:fixed;inset:0;background:#111827aa;backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;z-index:5}
 .overlay[hidden],.screen[hidden]{display:none!important}
 .dialog{width:min(470px,100%);background:var(--panel);border:1px solid var(--line);border-radius:var(--panel-radius);padding:18px}
+.pause-modal { border:0; padding:20px; background:transparent; color:var(--ink); max-width:100%; }
+.pause-modal::backdrop { background:#111827aa; backdrop-filter:blur(3px); }
 .resume{max-width:500px;margin:10vh auto}
 .history,.missed{padding-left:1.25rem}
 .history li,.missed li{margin:.4rem 0}
@@ -274,7 +278,8 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 #workspace-name { max-width: 36rem; }
 #workspace-words { min-height: 12rem; }
 #workspace-words-help { max-width: 65ch; margin: .5rem 0 0; line-height: 1.5; }
-.workspace-term-transfer-actions { padding-block-end: 1rem; }
+.workspace-term-transfer-actions { margin-block-start:var(--space); padding-block-end: 1rem; }
+#workspace-nav-share { display:none; }
 .workspace-save-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .65rem; }
 .workspace-save-status .status, #audio-word-summary { margin: 0; }
 .workspace-save-status:has(> .status:empty):has(> button[hidden]) { display: none; }
@@ -702,6 +707,7 @@ body[data-teacher-shell=true] #student-link-reassurance { margin:0; color:var(--
  body[data-teacher-shell=true] .audio-term-line > .audio-edit { min-width:56px; }
 }
 @media (max-width:1050px) {
+ body[data-teacher-shell=true] #workspace-nav-share { display:inline-flex; }
  body[data-teacher-shell=true] .workspace-content { grid-template-columns:minmax(0,1fr); }
  body[data-teacher-shell=true] .workspace-share { max-width:none; }
  body[data-teacher-shell=true] .workspace-heading { max-width:none; align-items:flex-start; }
@@ -854,6 +860,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 .library-resizing { cursor:col-resize; user-select:none; }
 #teacher-sidebar .library-tree-children > .library-tree-set { margin-left:32px; }
 @container teacher-main (max-width:850px) {
+ body[data-teacher-shell=true] #workspace-nav-share { display:inline-flex; }
  body[data-teacher-shell=true] .workspace-content { grid-template-columns:minmax(0,1fr); }
  body[data-teacher-shell=true] .workspace-share { max-width:none; }
  body[data-teacher-shell=true] .workspace-heading { max-width:none; align-items:flex-start; }

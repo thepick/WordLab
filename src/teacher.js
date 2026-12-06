@@ -1379,20 +1379,28 @@ function linkLookupProblem() {
 
 function renderSharingBlockers(info,mode) {
  const host=$('ai-publish-blockers'),list=sharing.list,owner=state;
- host.replaceChildren();host.hidden=true;
- if(!info || !list)return;
+ if(!info || !list){host.replaceChildren();host.hidden=true;host.blockerView=null;return;}
  const groups=[
   ['Needs approval',row=>mode!=='spelling' && isVocabularyDraft(row)],
   ['Needs spelling sentence',row=>mode!=='vocabulary' && !row.spelling],
   ['Needs recording',row=>mode!=='vocabulary' && row.spelling && workspaceSpellingState(list,row,sharing.records.indexOf(row)).label!=='Ready'],
   ['Needs vocabulary',row=>mode!=='spelling' && !info.approved.length && !info.drafts.length && !row.vocabulary]
- ];
- for(const [label,needed] of groups) {
-  const words=sharing.records.filter(needed);
+ ].map(([label,needed])=>({label,needed,words:sharing.records.filter(needed)}));
+ const key=JSON.stringify(groups.map(({label,words})=>[label,words.map(row=>[row.word,sharing.records.indexOf(row)])]));
+ const previous=host.blockerView,sameSet=previous?.owner===owner && previous.list===list && previous.mode===mode;
+ if(sameSet && previous.key===key)return;
+ const expanded=sameSet?previous.expanded:new Set();
+ const active=document.activeElement,focusKey=sameSet && active && host.contains(active)?active.dataset.blockerKey:null;
+ host.blockerView={owner,list,mode,key,expanded};host.replaceChildren();host.hidden=true;
+ for(const {label,needed,words} of groups) {
   if(!words.length)continue;
-  const line=document.createElement('p'),title=document.createElement('strong');title.textContent=label+':';line.append(title);
-  for(const row of words) {
+  const line=document.createElement('p'),title=document.createElement('strong');title.textContent=label+' ('+words.length+'):';line.append(title);
+  const more=document.createElement('details'),summary=document.createElement('summary'),remaining=document.createElement('p');
+  summary.textContent='Show '+(words.length-5)+' more';summary.dataset.blockerKey=label;more.append(summary,remaining);
+  more.open=expanded.has(label);more.ontoggle=()=>{if(more.open)expanded.add(label);else expanded.delete(label);};
+  for(const [index,row] of words.entries()) {
    const link=document.createElement('a');link.textContent=row.word;
+   link.dataset.blockerKey=label+':'+row.word;
    const audio=label==='Needs spelling sentence' || label==='Needs recording';
    link.href=(audio?'#workspace-audio-word-':'#workspace-word-')+sharing.records.indexOf(row);
    link.onclick=teacherAction(async()=>{
@@ -1400,10 +1408,12 @@ function renderSharingBlockers(info,mode) {
     if(!sharing.records?.some(current=>current.word===row.word && needed(current))) {renderSharing();return;}
     await revealWorkspaceWord(row.word,audio);
    });
-   line.append(link);
+   (index<5?line:remaining).append(link);
   }
   host.append(line);host.hidden=false;
+  if(words.length>5)host.append(more);
  }
+ if(focusKey)(Array.from(host.querySelectorAll('[data-blocker-key]')).find(node=>node.dataset.blockerKey===focusKey)||$('teacher-publishing-title')).focus({preventScroll:true});
 }
 
 function resetStudentLinkCopy() {
@@ -1429,7 +1439,7 @@ function renderSharing() {
  const hasLink = !lookupProblem && currentStudentLink();
  const legacyRules=existingLink && (typeof ai.publishedRetype!=='boolean' || typeof ai.publishedVariants!=='boolean');
  $('ai-publish-readiness').textContent = sharing.list?.remoteConflict ? 'This set has a version conflict. Export a backup, then use '+(entryPage==='teacher'?'Teacher settings → Backups & offline → Recover saved sets':'Tools → Recover saved sets')+'. Your published link is unchanged.' : workspaceApproval ? 'Approving vocabulary…' : workspaceSavePending() ? 'Save or discard unfinished word and pronunciation edits before sharing this set.' : lookupProblem || (!sharing.list ? 'Create or select a set first.' :
-  !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word before creating or updating this link. Use Prepare spelling sentences, or enter sentences under each word.' : info.ready && !audioReady ?
+   !info ? 'Checking which words are ready…' : !sentenceReady ? 'Prepare a spelling sentence for every word. In Audio, choose Prepare missing sentences and audio, or use Edit for an individual word.' : info.ready && !audioReady ?
     (!ai.config.dictationEnabled ? ai.keys?.openai ? 'OpenAI audio is unavailable. Check API keys and retry before creating this student link.' : 'Connect OpenAI in API keys to prepare paid recordings before creating this student link.' : 'Waiting for recordings. Check Audio above, or open Recording details to retry.') : mode === 'spelling' ?
    'Ready to share. Students will spell all ' + info.words.length + ' words.' : drafts.length ?
     'Review and approve the remaining vocabulary drafts before sharing.' : !approved.length ?
@@ -1674,6 +1684,7 @@ function initTeacher() {
  }).observe($('workspace-controls'));
  $('workspace-export-set').onclick=()=>$('export-set').click();
  for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);};
+ $('workspace-nav-share').onclick=event=>{event.preventDefault();$('teacher-publishing-title').scrollIntoView({block:'start'});$('teacher-publishing-title').focus({preventScroll:true});};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
  $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{

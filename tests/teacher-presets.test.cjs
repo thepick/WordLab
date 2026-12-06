@@ -133,7 +133,7 @@ test('dialog views show only controls for the named task',()=>{
  }
  assert.match(h.elements.get('teacher-title').textContent,/Administration/);
  const html=fs.readFileSync('src/page.html','utf8');
- assert.match(html,/Create student link/);assert.match(html,/OpenAI API key[^<]*sentences and Marin audio/);assert.match(html,/OpenRouter API key[^<]*word and image extraction/);
+ assert.match(html,/Create student link/);assert.match(html,/OpenAI API key[^<]*sentences, vocabulary, Marin audio, and word extraction/);assert.doesNotMatch(html,/teacher-openrouter-key/);
  assert.doesNotMatch(html,/teacher-alternate-audio|Troy|Publish set/);
 });
 

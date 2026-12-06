@@ -957,7 +957,7 @@ label > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { disp
 <dialog id="tools-dialog" class="tools-dialog" aria-labelledby="tools-title"><div class="tools-panel">
  <div class="row between tools-heading"><div><h1 id="tools-title">Tools</h1><p class="subhead">Back up your work and adjust practice preferences.</p></div><button id="close-tools" class="ghost" aria-label="Close tools">Close</button></div>
  <section class="tool-section"><h2>Backup and restore</h2><p class="hint">Create a saved copy of your word lists before clearing browser data.</p><div class="actions"><button id="export-images" type="button" class="secondary">Export Set</button><button id="terms-template-guide" type="button" class="ghost">Download CSV import template</button><button id="export-json" class="secondary">Export full backup</button><button id="import-json" class="secondary">Import backup</button><button id="library-export-recovery" type="button" class="ghost small">Export device recovery data</button></div><fieldset class="transfer-components"><legend>Include when exporting or restoring a backup</legend><label class="checkline"><input id="backup-audio" type="checkbox" checked> Audio</label><label class="checkline"><input id="backup-images" type="checkbox" checked> Images</label></fieldset><input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" hidden><button id="images-offline" type="button" class="ghost">Save selected set images for offline use</button><p id="images-offline-status" class="hint" role="status"></p><p class="hint">Backups with audio or images download as ZIP files. Older JSON backups still work. Only existing recordings are included; exporting does not generate paid audio.</p><p id="backup-status" class="status" role="status"></p></section>
- <section id="tools-api-keys" class="tool-section" hidden><h2>API keys</h2><p class="hint">Manage OpenAI for sentences and audio, and OpenRouter for extracting words from files or images.</p><div class="actions"><button id="open-teacher" type="button" class="secondary">API keys</button></div></section>
+ <section id="tools-api-keys" class="tool-section" hidden><h2>API keys</h2><p class="hint">Manage your OpenAI key for sentences, vocabulary, Marin audio, and extracting words from files or images.</p><div class="actions"><button id="open-teacher" type="button" class="secondary">API keys</button></div></section>
  <section id="tools-teaching-options" class="tool-section"><h2>Teaching options</h2><p id="tools-teaching-help" class="hint">Defaults for local practice and new student links. Shared sets have their own rules in Prepare &amp; share.</p><div id="local-teaching-defaults" class="stack teaching-options">
   <label class="checkline"><input id="retype-toggle" type="checkbox"><span>Require a correct second attempt after a spelling error</span></label>
   <label class="checkline"><input id="allow-variants" type="checkbox"><span>Allow teacher-approved spelling variants in vocabulary and tests</span></label>
@@ -977,7 +977,7 @@ label > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { disp
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 42ae5003072f</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build b9e96f5f262a</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
@@ -987,7 +987,7 @@ label > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { disp
   <p id="word-list-file-help" class="hint">JPEG, PNG, or still WebP up to 10 MB, or TXT, CSV, or TSV with up to 20000 characters. Up to 200 words per list.</p>
   <div id="word-list-text-input"><label for="word-list-source-text">Or paste text to extract</label><textarea id="word-list-source-text" rows="4" aria-describedby="word-list-file-help word-list-status" placeholder="Paste a numbered word list or workbook text here."></textarea></div>
   <div class="actions"><button id="word-list-clear" type="button" class="ghost" hidden>Clear upload</button></div>
-  <p id="word-list-cost" class="hint">Extract words uses Gemini through your saved OpenRouter key and paid credits. The source is sent for analysis and is not saved with the set. Each retry may use additional credits.</p>
+  <p id="word-list-cost" class="hint">Extract words uses OpenAI through your saved OpenAI key and paid credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
   <div class="actions"><button id="word-list-extract" type="button" class="secondary" aria-describedby="word-list-cost">Extract words</button></div>
   <p id="word-list-status" class="status" role="status" aria-live="polite"></p>
   <div id="word-list-preview" class="word-list-preview">
@@ -1076,10 +1076,9 @@ label > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { disp
   <h2 id="teacher-account-title">Your API keys</h2><p id="teacher-account-name" class="hint"></p>
   <p class="hint">Your keys pay for your AI requests. WordLab stores them encrypted on its server and uses them only for your work. Students replay saved recordings without AI requests.</p>
   <form id="teacher-keys-form" class="stack" autocomplete="off">
-   <div><label for="teacher-openai-key">OpenAI API key · sentences and Marin audio <span id="teacher-openai-status"></span></label><input id="teacher-openai-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
-   <div><label for="teacher-openrouter-key">OpenRouter API key · word and image extraction <span id="teacher-openrouter-status"></span></label><input id="teacher-openrouter-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
-   <details id="teacher-key-options"><summary>Remove saved keys</summary><div class="stack"><label class="checkline"><input id="teacher-delete-openai" type="checkbox"> Remove saved OpenAI key</label><label class="checkline"><input id="teacher-delete-openrouter" type="checkbox"> Remove saved OpenRouter key</label></div></details>
-   <p class="hint">Each teacher needs their own OpenAI API key for paid sentence generation and Marin recordings. The site owner can use the server-configured key. OpenRouter is used only for extracting words from files or images. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
+   <div><label for="teacher-openai-key">OpenAI API key · sentences, vocabulary, Marin audio, and word extraction <span id="teacher-openai-status"></span></label><input id="teacher-openai-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
+   <details id="teacher-key-options"><summary>Remove saved key</summary><div class="stack"><label class="checkline"><input id="teacher-delete-openai" type="checkbox"> Remove saved OpenAI key</label></div></details>
+   <p class="hint">Each invited teacher needs their own OpenAI API key for paid sentences, vocabulary, Marin recordings, and word extraction from files or images. The site owner can use the server-configured key. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
    <div class="actions"><button id="teacher-keys-save" type="submit">Save API keys</button><button id="teacher-test-keys" type="button" class="secondary">Test saved keys</button></div>
   </form><p id="teacher-account-status" class="status" role="status"></p>
  </section>
@@ -8324,13 +8323,9 @@ async function loadTeacherWorkspace() {
 }
 
 function teacherKeyChanges() {
- const body = {};
- for (const provider of ['openai','openrouter']) {
-  const value = $('teacher-' + provider + '-key').value.trim();
-  if ($('teacher-delete-' + provider).checked) body[provider] = null;
-  else if (value) body[provider] = value;
- }
- return body;
+ const value = $('teacher-openai-key').value.trim();
+ if ($('teacher-delete-openai').checked) return {openai:null};
+ return value ? {openai:value} : {};
 }
 
 function renderTeacherProfile(profile) {
@@ -8338,11 +8333,9 @@ function renderTeacherProfile(profile) {
  ai.config = profile.config;
  ai.keys = {...profile.keys};
  $('teacher-account-name').textContent = profile.teacher.name + ' · ' + profile.teacher.username;
- for (const provider of ['openai','openrouter']) {
-  $('teacher-' + provider + '-status').textContent = profile.keys[provider] ? '— key saved' : '— no key saved';
-  $('teacher-' + provider + '-key').value = '';
-  $('teacher-delete-' + provider).checked = false;
- }
+ $('teacher-openai-status').textContent = profile.keys.openai ? '— key saved' : '— no key saved';
+ $('teacher-openai-key').value = '';
+ $('teacher-delete-openai').checked = false;
  if (profile.message || profile.reconnect?.length) $('teacher-account-status').textContent = profile.message || 'Reenter your '+profile.reconnect.join(' and ')+' key to reconnect.';
  refreshTeacher();
 }
@@ -8612,7 +8605,7 @@ function initTeacherAccounts() {
    const result = await service('/teacher/testkeys',{root,token,method:'POST'});
    if (ai.token !== token) return;
    const labels = {connected:'connected',missing:'no key saved',invalid:'key rejected — reenter it',unavailable:'could not verify — retry later'};
-   $('teacher-account-status').textContent = ['openai','openrouter'].map(provider=>(provider==='openai'?'OpenAI (sentences and audio)':'OpenRouter (extraction)')+': '+(labels[result[provider]] || 'could not verify')).join('. ')+'.';
+   $('teacher-account-status').textContent = 'OpenAI (sentences, audio, and extraction): '+(labels[result.openai] || 'could not verify')+'.';
   } finally { $('teacher-test-keys').disabled = !ai.token; }
  });
  $('teacher-keys-form').onsubmit = async event => {
@@ -9295,7 +9288,7 @@ function initTeacher() {
   const shared = new URLSearchParams(location.hash.slice(1));
   if (entryPage === 'teacher' && !shared.has('pack')) showTeacherEntry();
   else if (shared.has('pack') && serviceOrigin(shared.get('service') || ONLINE_CONFIG) === root) { $('teacher-dialog').close(); await openSharedReview(); }
-  if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences and paid Marin recordings. Add OpenRouter to extract words from files or images.'); $('teacher-openai-key').focus(); }
+  if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences, vocabulary, paid Marin recordings, and extracting words from files or images.'); $('teacher-openai-key').focus(); }
  });
  $('teacher-logout').onclick = () => {
   ++teacherLoginRequest;
@@ -9305,7 +9298,7 @@ function initTeacher() {
   resetTeacherWorkspace(); KEY = entryPage === 'teacher' ? 'spell.teacher.signed-out' : 'spell.state';
   $('ai-context').value = ''; $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden = true;
   $('ai-usage-result').textContent = '';
-  for (const id of ['teacher-openai-status','teacher-openrouter-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
+  for (const id of ['teacher-openai-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
   $('teacher-login-kind').value = invitationToken() ? 'teacher' : 'owner';
   teacherStatus('Signed out.'); refreshTeacher();
   if (entryPage === 'teacher') showTeacherEntry();

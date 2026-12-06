@@ -32,11 +32,11 @@ test('server decodes complete bounded images and rejects checksum, dimensions an
  await assert.rejects(verifyImage(broken,image),/checksum/);
 });
 test('word-list extraction validates actual image bytes through its route without storing screenshots',async()=>{
- const f=fixture({AI_ENABLED:'true',OPENROUTER_API_KEY:'synthetic-router-key'});let calls=0;
+ const f=fixture({AI_ENABLED:'true',OPENAI_API_KEY:'synthetic-openai-key'});let calls=0;
  f.service.connectionFetcher=async(url,init)=>{
-  calls++;const content=JSON.parse(init.body).input[0].content;
+  calls++;assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(init.headers.Authorization,'Bearer synthetic-openai-key');const body=JSON.parse(init.body);assert.equal(body.model,'gpt-6-luna');assert.deepEqual(body.reasoning,{effort:'none'});assert.equal(body.text.format.strict,true);const content=body.input[0].content;assert.equal(content[1].type,'input_image');
   assert.equal(content[1].image_url,'data:image/png;base64,'+bytes.toString('base64'));
-  return Response.json({status:'completed',output:[{type:'message',status:'completed',content:[{type:'output_text',text:'{"words":[{"word":"blue","uncertain":false}],"tooMany":false}'}]}]});
+  return Response.json({model:'gpt-6-luna',status:'completed',output:[{type:'message',status:'completed',content:[{type:'output_text',text:'{"words":[{"word":"blue","uncertain":false}],"tooMany":false}'}]}]});
  };
  const input={consent:true,image,base64:bytes.toString('base64')};
  const r=await f.call('POST','/teacher/wordlist',input);assert.equal(r.status,200);assert.deepEqual(r.body,{words:['blue'],uncertain:[]});

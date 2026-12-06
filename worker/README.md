@@ -41,13 +41,13 @@ Provider keys are encrypted with AES-GCM and authenticated against the stable te
 
 The owner can also replace, remove, and test keys in the account panel. Until a provider is explicitly configured there, the owner's legacy environment key remains its default. Explicitly deleting an owner provider key disables it and does not restore the environment key. Encrypted owner configuration uses the same encryption secret as invited teachers.
 
-Saved/decryptable key status does not prove provider authentication. The connection test uses OpenAI's unbilled `GET /v1/models`, legacy Groq's `GET /openai/v1/models`, and OpenRouter's `GET /api/v1/key`, returning `connected`, `missing`, `invalid`, or `unavailable` without provider response details. It generates no text or audio and makes no paid validation requests.
+Saved/decryptable key status does not prove provider authentication. OpenAI authentication is checked with unbilled `GET /v1/models`; legacy API clients may also receive Groq/OpenRouter connection statuses. The result is `connected`, `missing`, `invalid`, or `unavailable` without provider response details. It generates no text or audio and makes no paid validation requests.
 
 Private saves automatically queue missing word, full-example, and blank-question WAVs. Cache entries are scoped to teacher and exact spoken text, prompt kind, provider, model, and voice; reordering a set reuses matching clips. Save requests use `{pack, expectedVersion}`: send 0 for a new set and the last server version for an edit. Changed content also requires an increased `pack.version`; identical same-version saves are idempotent. A stale `expectedVersion` returns 409 even if the proposed version jumps ahead. Failed recordings remain visible and can be retried. Invalid or missing keys pause the remaining recordings; replacing a key resumes recoverable failures while preserving successful clips and daily charges. Deleting a private set removes its queue and cannot resurrect an in-flight result; it preserves already published links and recordings.
 
 New publications backed by private sets require every recording for the selected mode and carry `preparedAudio:true`. A spelling share excludes unapproved vocabulary. Existing packs without this flag retain their previous playback behavior. Publishing copies only recordings matching the saved snapshot; student playback never generates a provider request.
 
-New sentences and vocabulary use direct OpenAI Responses with `gpt-6-luna`. New recordings use OpenAI Realtime `gpt-realtime-2.1-mini` with voice `marin`. Set `OPENAI_ENABLED=true` and provision the owner's `OPENAI_API_KEY` Worker secret. Invited teachers need their own encrypted OpenAI key. An explicit owner key deletion disables environment fallback. Existing Groq/OpenRouter credentials remain stored; OpenRouter still supplies Gemini word and image extraction. They do not fund new text or speech in this deployment.
+New sentences and vocabulary use direct OpenAI Responses with `gpt-6-luna`. New recordings use OpenAI Realtime `gpt-realtime-2.1-mini` with voice `marin`. Set `OPENAI_ENABLED=true` and provision the owner's `OPENAI_API_KEY` Worker secret. Invited teachers need their own encrypted OpenAI key. An explicit owner key deletion disables environment fallback. Word extraction from text files, screenshots, or pasted text also uses direct OpenAI and the same teacher-owned key and credits. The extraction source is sent to OpenAI for analysis, is not saved with the set, and each retry can incur another charge. Invited teachers never fall back to the owner's key. Existing Groq/OpenRouter credentials remain encrypted and stored but do not fund generation or extraction; removing their controls does not delete them.
 
 `AUDIO_ENABLED=true` enables new audio independently of the drafting pause. Existing recordings remain playable when it is disabled. New 24 kHz mono PCM output is checked for completion and a speech signal, bounded to 2 MiB including its WAV header, with a 35-second deadline. Existing ready private clips and published WAVs retain their original provider and voice. New cross-set cache reuse requires the exact teacher, prompt, OpenAI model, and Marin tuple. No bulk replacement runs on deployment.
 
@@ -57,7 +57,7 @@ Teacher preferences are private grade presets. `GET /teacher/preferences` return
 
 Private set saves optionally accept `generationSettings`, returned alongside the pack and audio status. Context and sense belong to this set metadata, not grade presets or the public pack format. Omitting metadata retains its previous value. Changing settings requires a higher pack version and matching `expectedVersion`; identical retries remain idempotent. These metadata edits preserve existing matching audio.
 
-OpenAI interfaces: [Responses](https://platform.openai.com/docs/api-reference/responses), [Realtime WebSocket](https://platform.openai.com/docs/guides/realtime-websocket). The legacy setup below documents the earlier deployment; the current combined deployment uses `OPENAI_ENABLED=true` and `OPENAI_API_KEY` for text and speech.
+OpenAI interfaces: [Responses](https://platform.openai.com/docs/api-reference/responses), [Realtime WebSocket](https://platform.openai.com/docs/guides/realtime-websocket). The legacy setup below documents the earlier deployment; the current combined deployment uses `OPENAI_ENABLED=true` and `OPENAI_API_KEY` for text, speech, and extraction.
 
 ### Legacy operator setup
 
@@ -95,7 +95,7 @@ Every path below starts with /api. Send a JSON body where specified. Signed teac
 | POST /teacher/login | Sign in an invited teacher with username and password |
 | POST /teacher/accept | Redeem a single-use invitation and choose teacher credentials |
 | GET /teacher/profile | Read stable identity, effective key presence, settings and feature availability |
-| PUT /teacher/keys | Replace or delete encrypted personal keys and set the paid text option |
+| PUT /teacher/keys | Replace or explicitly remove the encrypted OpenAI key; legacy stored credentials remain unchanged |
 | GET or PUT /teacher/preferences | Read or update private grade 3-12 generation presets |
 | POST /teacher/testkeys | Check effective keys using unbilled provider authentication endpoints |
 | GET or POST /teacher/sets | List full owned private sets or save a versioned pack and queue missing recordings |
@@ -116,8 +116,8 @@ Every path below starts with /api. Send a JSON body where specified. Signed teac
 | POST /admin/publish | Publish an approved pack with public, class or private visibility |
 | GET /admin/packs | List pack summaries |
 | GET or POST /admin/classes | List, create, revoke or rotate classroom codes |
-| POST /admin/dictation | Generate a Paul WAV from a teacher-provided sentence using the exact target word |
-| POST /admin/packaudio | Prepare and save a Paul WAV for a prompt from the published pack |
+| POST /admin/dictation | Generate a Marin WAV from a teacher-provided sentence using the exact target word |
+| POST /admin/packaudio | Prepare and save a Marin WAV for a prompt from the published pack |
 | GET /admin/usage | Read UTC-day usage, cache counts and recent jobs |
 | PUT /admin/settings | Set generationEnabled or the ordered groqModels allowlist |
 | DELETE /admin/cache?word={word} | Remove cached versions of a word |
@@ -126,7 +126,7 @@ Generation jobs checkpoint each valid batch. Missing or invalid responses are re
 
 An approved pack can contain spelling-only words alongside approved vocabulary. Publishing a changed pack requires a higher version. A public pack can be reused by generation when the publish request includes cacheSettings matching its content and the teacher confirms the content is generic. Context-specific jobs and unapproved drafts stay out of the shared cache. Approved content is reused per word and context; a fully cached list consumes no provider calls. When regenerating a single cloze question, the service sends only the information needed to replace that question and preserves the prior question ID.
 
-The local test suite exercises simulated inference, retry delays and a 200-word job. Live Groq and OpenRouter output, physical devices, account billing settings and production Cloudflare CPU and storage usage require the deployment and pilot checks above.
+The local test suite exercises simulated inference, retry delays and a 200-word job. Live OpenAI output, physical devices, account billing settings and production Cloudflare CPU and storage usage require deployment and pilot checks. The Groq/OpenRouter operator instructions above are historical.
 ## Image storage
 
 The WordLab deployment uses a private R2 bucket named `wordlab-images`, bound as `WORDLAB_IMAGES` in `wrangler.wordlab.jsonc`. Provision the bucket in the existing Cloudflare account before deploying this configuration:

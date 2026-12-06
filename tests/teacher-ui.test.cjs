@@ -36,27 +36,23 @@ test('teacher storage identity is stable and generation recovery is isolated', (
  assert.notEqual(h.run('generationStorageKey()'),first);
 });
 
-test('key settings omit empty credentials and send removal only explicitly', () => {
+test('key settings send only explicit OpenAI changes and leave legacy credentials untouched', () => {
  const h = harness();
- h.elements.set('teacher-openai-key',{value:''}); h.elements.set('teacher-openrouter-key',{value:' sk-local '});
- h.elements.set('teacher-delete-openai',{checked:false}); h.elements.set('teacher-delete-openrouter',{checked:false});
- const body = JSON.parse(h.run('JSON.stringify(teacherKeyChanges())'));
- assert.deepEqual(body,{openrouter:'sk-local'});
- h.elements.get('teacher-delete-openai').checked = true;
- assert.equal(h.run('teacherKeyChanges().openai'),null);
- h.elements.get('teacher-openai-key').value=' sk-openai ';h.elements.get('teacher-delete-openai').checked=false;
- h.elements.get('teacher-delete-openrouter').checked=true;
- assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{openai:'sk-openai',openrouter:null});
+ h.elements.set('teacher-openai-key',{value:''});h.elements.set('teacher-delete-openai',{checked:false});
+ h.elements.set('teacher-openrouter-key',{value:'legacy-router'});h.elements.set('teacher-delete-openrouter',{checked:true});
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{});
+ h.elements.get('teacher-openai-key').value=' sk-openai ';
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{openai:'sk-openai'});
+ h.elements.get('teacher-delete-openai').checked=true;
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(teacherKeyChanges())')),{openai:null});
 });
 
-test('a failed API key save keeps entered keys available to retry',async()=>{
+test('a failed API key save keeps the entered OpenAI key available to retry',async()=>{
  const h=harness();
  h.run("ai.token='fixture';ai.root='https://example.test';service=async()=>{throw Error('Connection interrupted. Retry saving.');};initTeacherAccounts()");
  h.context.$('teacher-openai-key').value='fixture-openai-key';
- h.context.$('teacher-openrouter-key').value='fixture-openrouter-key';
  await h.context.$('teacher-keys-form').onsubmit({preventDefault(){}});
  assert.equal(h.context.$('teacher-openai-key').value,'fixture-openai-key');
- assert.equal(h.context.$('teacher-openrouter-key').value,'fixture-openrouter-key');
  assert.match(h.context.$('teacher-account-status').textContent,/Retry saving/);
  assert.equal(h.context.$('teacher-keys-save').disabled,false);
 });
@@ -564,31 +560,28 @@ test('the actual built app remembers the vocabulary audio toggle across reload a
 });
 
 
-test('API key controls use OpenAI for sentences and audio and retain OpenRouter extraction',()=>{
+test('one OpenAI key controls sentences, vocabulary, Marin and file or image extraction',()=>{
  const page=fs.readFileSync('src/page.html','utf8');
- assert.match(page,/for="teacher-openai-key">OpenAI API key[^<]*sentences and Marin audio/);
- assert.match(page,/for="teacher-openrouter-key">OpenRouter API key[^<]*word and image extraction/);
- for(const id of ['teacher-openai-status','teacher-delete-openai','teacher-openrouter-status','teacher-delete-openrouter'])assert(page.includes('id="'+id+'"'));
- for(const removed of ['teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
- assert(page.includes('Each teacher needs their own OpenAI API key'));
+ assert.match(page,/for="teacher-openai-key">OpenAI API key[^<]*sentences, vocabulary, Marin audio, and word extraction/);
+ for(const id of ['teacher-openai-status','teacher-delete-openai'])assert(page.includes('id="'+id+'"'));
+ for(const removed of ['teacher-openrouter-key','teacher-openrouter-status','teacher-delete-openrouter','teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
+ assert(page.includes('Each invited teacher needs their own OpenAI API key'));
  assert(page.includes('New recordings use Marin: word'));
- assert(!page.includes('Paul'));
+ assert(!/Paul|OpenRouter|Gemini/.test(page));
 });
 
-test('profile rendering preserves extraction and legacy key metadata without retired controls',()=>{
+test('profile rendering retains legacy key metadata without creating retired controls',()=>{
  const h=harness();h.run('refreshTeacher=()=>{}');
  h.context.profile={teacher:{name:'Teacher',username:'teacher'},config:{dictationEnabled:true},keys:{groq:true,openrouter:true,openai:true}};
  h.run('renderTeacherProfile(profile)');
  assert.equal(h.context.$('teacher-openai-status').textContent,'— key saved');
- assert.equal(h.context.$('teacher-openrouter-status').textContent,'— key saved');
- assert.equal(h.run('ai.keys.groq'),true);
- assert(!h.elements.has('teacher-groq-key'));assert(!h.elements.has('teacher-paid-text'));
+ assert.equal(h.run('ai.keys.groq && ai.keys.openrouter'),true);
+ for(const id of ['teacher-openrouter-key','teacher-openrouter-status','teacher-delete-openrouter','teacher-groq-key','teacher-paid-text'])assert(!h.elements.has(id));
 });
 
-test('saved key testing labels OpenAI generation and OpenRouter extraction independently',async()=>{
- const h=harness();h.run("ai.token='fixture';ai.root='https://example.test';service=async()=>({openai:'connected',openrouter:'invalid'});initTeacherAccounts()");
+test('saved key testing shows only OpenAI for generation and extraction',async()=>{
+ const h=harness();h.run("ai.token='fixture';ai.root='https://example.test';service=async()=>({openai:'connected',openrouter:'invalid',groq:'missing'});initTeacherAccounts()");
  await h.context.$('teacher-test-keys').onclick();
- assert.match(h.context.$('teacher-account-status').textContent,/OpenAI \(sentences and audio\): connected/);
- assert.match(h.context.$('teacher-account-status').textContent,/OpenRouter \(extraction\): key rejected/);
- assert(!h.context.$('teacher-account-status').textContent.includes('Groq'));
+ assert.match(h.context.$('teacher-account-status').textContent,/OpenAI \(sentences, audio, and extraction\): connected/);
+ assert(!/OpenRouter|Groq/.test(h.context.$('teacher-account-status').textContent));
 });

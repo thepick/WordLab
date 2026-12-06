@@ -694,13 +694,9 @@ async function loadTeacherWorkspace() {
 }
 
 function teacherKeyChanges() {
- const body = {};
- for (const provider of ['openai','openrouter']) {
-  const value = $('teacher-' + provider + '-key').value.trim();
-  if ($('teacher-delete-' + provider).checked) body[provider] = null;
-  else if (value) body[provider] = value;
- }
- return body;
+ const value = $('teacher-openai-key').value.trim();
+ if ($('teacher-delete-openai').checked) return {openai:null};
+ return value ? {openai:value} : {};
 }
 
 function renderTeacherProfile(profile) {
@@ -708,11 +704,9 @@ function renderTeacherProfile(profile) {
  ai.config = profile.config;
  ai.keys = {...profile.keys};
  $('teacher-account-name').textContent = profile.teacher.name + ' · ' + profile.teacher.username;
- for (const provider of ['openai','openrouter']) {
-  $('teacher-' + provider + '-status').textContent = profile.keys[provider] ? '— key saved' : '— no key saved';
-  $('teacher-' + provider + '-key').value = '';
-  $('teacher-delete-' + provider).checked = false;
- }
+ $('teacher-openai-status').textContent = profile.keys.openai ? '— key saved' : '— no key saved';
+ $('teacher-openai-key').value = '';
+ $('teacher-delete-openai').checked = false;
  if (profile.message || profile.reconnect?.length) $('teacher-account-status').textContent = profile.message || 'Reenter your '+profile.reconnect.join(' and ')+' key to reconnect.';
  refreshTeacher();
 }
@@ -982,7 +976,7 @@ function initTeacherAccounts() {
    const result = await service('/teacher/testkeys',{root,token,method:'POST'});
    if (ai.token !== token) return;
    const labels = {connected:'connected',missing:'no key saved',invalid:'key rejected — reenter it',unavailable:'could not verify — retry later'};
-   $('teacher-account-status').textContent = ['openai','openrouter'].map(provider=>(provider==='openai'?'OpenAI (sentences and audio)':'OpenRouter (extraction)')+': '+(labels[result[provider]] || 'could not verify')).join('. ')+'.';
+   $('teacher-account-status').textContent = 'OpenAI (sentences, audio, and extraction): '+(labels[result.openai] || 'could not verify')+'.';
   } finally { $('teacher-test-keys').disabled = !ai.token; }
  });
  $('teacher-keys-form').onsubmit = async event => {
@@ -1665,7 +1659,7 @@ function initTeacher() {
   const shared = new URLSearchParams(location.hash.slice(1));
   if (entryPage === 'teacher' && !shared.has('pack')) showTeacherEntry();
   else if (shared.has('pack') && serviceOrigin(shared.get('service') || ONLINE_CONFIG) === root) { $('teacher-dialog').close(); await openSharedReview(); }
-  if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences and paid Marin recordings. Add OpenRouter to extract words from files or images.'); $('teacher-openai-key').focus(); }
+  if (invite) { await showTeacherTools('setup'); teacherStatus('Account created. Add your own OpenAI API key for sentences, vocabulary, paid Marin recordings, and extracting words from files or images.'); $('teacher-openai-key').focus(); }
  });
  $('teacher-logout').onclick = () => {
   ++teacherLoginRequest;
@@ -1675,7 +1669,7 @@ function initTeacher() {
   resetTeacherWorkspace(); KEY = entryPage === 'teacher' ? 'spell.teacher.signed-out' : 'spell.state';
   $('ai-context').value = ''; $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden = true;
   $('ai-usage-result').textContent = '';
-  for (const id of ['teacher-openai-status','teacher-openrouter-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
+  for (const id of ['teacher-openai-status','teacher-account-name','teacher-account-status','teacher-invite-status','ai-progress','teacher-private-audio-status']) $(id).textContent = '';
   $('teacher-login-kind').value = invitationToken() ? 'teacher' : 'owner';
   teacherStatus('Signed out.'); refreshTeacher();
   if (entryPage === 'teacher') showTeacherEntry();

@@ -148,14 +148,14 @@ const draft = (word) => {
   return { word, definition, partOfSpeech, examples, clozeQuestions: clozeQuestions.map(({ id, ...question }) => question), meaningDistractors, acceptedSpellings };
 };
 
-const extractionResponse=(value={words:[{word:"don't",uncertain:false},{word:'well-known',uncertain:true}],tooMany:false})=>Response.json({status:'completed',output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify(value)}]}],usage:{total_tokens:80}});
+const extractionResponse=(value={words:[{word:"don't",uncertain:false},{word:'well-known',uncertain:true}],tooMany:false})=>Response.json({model:'gpt-6-luna',status:'completed',output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify(value)}]}],usage:{total_tokens:80}});
 test('word-list extraction returns only a reviewed draft and uses the authenticated key',async()=>{
  const f=fixture();let body,auth,calls=0;
- f.service.connectionFetcher=async(url,init)=>{calls++;auth=init.headers.Authorization;body=JSON.parse(init.body);return extractionResponse();};
+ f.service.connectionFetcher=async(url,init)=>{assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(init.signal.aborted,false);calls++;auth=init.headers.Authorization;body=JSON.parse(init.body);return extractionResponse();};
  const r=await f.call('POST','/teacher/wordlist',{consent:true,text:'1. don\'t\n2. well-known'});
  assert.equal(r.status,200);assert.deepEqual(r.data,{words:["don't",'well-known'],uncertain:['well-known']});
- assert.equal(auth,'Bearer fake-router');assert.equal(calls,1);assert.equal(body.store,false);
- assert.equal(body.text.format.type,'json_schema');assert.equal(body.input.at(-1).content[0].type,'input_text');
+ assert.equal(auth,'Bearer fake-openai');assert.equal(calls,1);assert.equal(body.store,false);
+ assert.equal(body.model,'gpt-6-luna');assert.deepEqual(body.reasoning,{effort:'none'});assert.equal(body.max_output_tokens,6000);assert.equal(body.provider,undefined);assert.equal(body.text.format.strict,true);assert.equal(body.text.format.type,'json_schema');assert.equal(body.input.at(-1).content[0].type,'input_text');
  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM teacher_sets').get().n,0);
  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM packs').get().n,0);
 });
@@ -216,15 +216,48 @@ test('word-list extraction uses only each invited teacher key and respects disab
  const auth=[];f.service.connectionFetcher=async(url,init)=>{auth.push(init.headers.Authorization);return extractionResponse();};
  const input={consent:true,text:'1. cat'};
  assert.equal((await f.call('POST','/teacher/wordlist',input,one.token)).status,503);
- assert.equal((await f.call('PUT','/teacher/keys',{openrouter:'personal-one-router-key'},one.token)).status,200);
- assert.equal((await f.call('PUT','/teacher/keys',{openrouter:'personal-two-router-key'},two.token)).status,200);
+ assert.equal((await f.call('PUT','/teacher/keys',{openrouter:'router-only-key-for-extraction'},one.token)).status,200);
+ assert.equal((await f.call('POST','/teacher/wordlist',input,one.token)).status,503);assert.equal(auth.length,0);
+ assert.equal((await f.call('PUT','/teacher/keys',{openai:'personal-one-openai-key'},one.token)).status,200);
+ assert.equal((await f.call('PUT','/teacher/keys',{openai:'personal-two-openai-key'},two.token)).status,200);
  assert.equal((await f.call('POST','/teacher/wordlist',input,one.token)).status,200);
  assert.equal((await f.call('POST','/teacher/wordlist',input,two.token)).status,200);
- assert.deepEqual(auth,['Bearer personal-one-router-key','Bearer personal-two-router-key']);
- for(const vars of [{AI_ENABLED:'false'},{OPENROUTER_API_KEY:undefined}]) {
+ assert.deepEqual(auth,['Bearer personal-one-openai-key','Bearer personal-two-openai-key']);
+ const day=Math.floor(f.service.now()/86400000);
+ for(const teacher of [one,two]){assert.equal(f.service.meter(day,teacher.teacher.id+':wordListCalls'),1);assert.equal(f.service.meter(day,teacher.teacher.id+':wordListTokens'),80);}
+ assert.equal(f.service.meter(day,'operator:wordListCalls'),0);
+ for(const vars of [{AI_ENABLED:'false'},{OPENAI_API_KEY:undefined}]) {
   const g=fixture(vars);let calls=0;g.service.connectionFetcher=async()=>{calls++;return extractionResponse();};
   assert.equal((await g.call('POST','/teacher/wordlist',input)).status,503);assert.equal(calls,0);
  }
+});
+
+test('word-list OpenAI failures are bounded, classified and never automatically retried',async()=>{
+ const output={model:'gpt-6-luna',status:'completed',output:[{type:'message',status:'completed',content:[{type:'output_text',text:'{"words":[{"word":"cat","uncertain":false}],"tooMany":false}'}]}]};
+ for(const [make,expected] of [
+  [()=>Response.json({error:{code:'invalid_api_key'}},{status:401}),'provider_auth'],
+  [()=>Response.json({error:{code:'credit_balance_exhausted'}},{status:429}),'provider_credits'],
+  [()=>Response.json({error:{code:'insufficient_quota'}},{status:429}),'provider_credits'],
+  [()=>Response.json({error:{code:'rate_limit_exceeded'}},{status:429}),'provider_busy'],
+  [()=>Response.json({...output,model:'wrong-model'}),'extraction_output'],
+  [()=>Response.json({...output,status:'incomplete'}),'extraction_output'],
+  [()=>Response.json({...output,output:[{type:'message',status:'completed',content:[{type:'refusal',refusal:'private-provider-detail'}]}]}),'extraction_output'],
+  [()=>new Response('{broken'),'extraction_output'],
+  [()=>new Response('x'.repeat(512*1024+1)),'extraction_output'],
+  [()=>new Response('x'.repeat(16384+1),{status:429}),'extraction_provider']
+ ]) {
+  const f=fixture();let calls=0;f.service.connectionFetcher=async()=>{calls++;return make();};
+  const result=await f.call('POST','/teacher/wordlist',{consent:true,text:'cat'});
+  assert.equal(result.data.error.code,expected);assert.equal(calls,1);assert.equal(f.service.wordListInFlight.size,0);
+  assert(!JSON.stringify(result.data).includes('private-provider-detail'));
+ }
+});
+test('word-list OpenAI deadline covers response body and releases single flight',async t=>{
+ const controller=new AbortController();let calls=0,cancelled=false;
+ t.mock.method(AbortSignal,'timeout',ms=>{assert.equal(ms,30000);return controller.signal;});
+ const f=fixture();f.service.connectionFetcher=async()=>{calls++;return new Response(new ReadableStream({start(){queueMicrotask(()=>controller.abort());},cancel(){cancelled=true;}}));};
+ const result=await f.call('POST','/teacher/wordlist',{consent:true,text:'cat'});
+ assert.equal(result.status,502);assert.equal(calls,1);assert.equal(cancelled,true);assert.equal(f.service.wordListInFlight.size,0);
 });
 
 test('teacher spelling jobs request only sentences and recover their purpose without vocabulary cache reuse',async()=>{

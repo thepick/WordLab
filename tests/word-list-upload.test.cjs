@@ -105,3 +105,14 @@ test('reviewed candidates cannot be added after a source or account change',asyn
  const h=harness();h.get('word-list-source-text').value='cat';await h.get('word-list-extract').onclick();
  h.context.ai.token='other';h.get('word-list-add').onclick();assert.equal(h.get('create-list-words').value,'');
 });
+
+
+test('extraction disclosure names OpenAI credits and retains source and retry warnings',()=>{
+ const page=fs.readFileSync('src/page.html','utf8');
+ const notice=page.match(/<p id="word-list-cost"[^>]*>([^<]+)<\/p>/)[1];
+ assert.match(notice,/OpenAI.*your.*OpenAI key.*paid credits/);
+ assert.match(notice,/source is sent to OpenAI for analysis/);
+ assert.match(notice,/not saved with the set/);
+ assert.match(notice,/Each retry may use additional credits/);
+ assert(!/Gemini|OpenRouter/.test(notice));
+});

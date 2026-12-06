@@ -247,17 +247,18 @@ let listDraft=null,importRequest=0;
 function draftWords(){return wordsUnique($('create-list-words').value.split(/\r?\n/));}
 function draftDefinitions(ws){const defs=dictionary();ws.forEach(w=>{if(listDraft.defs[w])defs[w]=listDraft.defs[w];});return defs;}
 function editorStatus(message){$('list-editor-status').textContent=message;}
-function openListEditor(l){
+function openListEditor(l,renameOnly=false){
  listDraft={id:l?.id||null,defs:{...(l?.defs||{})},folderId:typeof libraryDestination==='function'?libraryDestination():null};
  $('create-list-form').reset();$('create-list-grade-field').hidden=!!l;$('create-list-grade').value=String(l?.generationSettings?.readingLevel||5);$('create-list-name').setCustomValidity('');$('create-list-words').setCustomValidity('');
- $('create-list-title').textContent=entryPage==='teacher'?(l?'Edit words':'Create a set'):(l?'Edit word list':'Create a word list');
- $('create-list-intro').textContent=l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose a grade preset, and add its words.':'Give your list a name, then add or import the words to practice.';
+ $('create-list-words-field').hidden=renameOnly;$('create-list-word-tools').hidden=renameOnly;
+ $('create-list-title').textContent=renameOnly?'Rename set':entryPage==='teacher'?(l?'Edit words':'Create a set'):(l?'Edit word list':'Create a word list');
+ $('create-list-intro').textContent=renameOnly?'Update the set name, then save your changes.':l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose a grade preset, and add its words.':'Give your list a name, then add or import the words to practice.';
  $('create-list-folder').hidden=!!l || !libraryEnabled();$('create-list-folder').textContent='Folder: '+libraryDestinationText(listDraft.folderId);
  $('create-list-name').value=l?.name||'';$('create-list-words').value=l?l.words.join('\n'):'';
  $('save-list-draft').textContent=l?'Save changes':entryPage==='teacher'?'Create set':'Create this list';$('save-list-draft').disabled=false;
  $('split-list').hidden=true;
  $('split-list').textContent=l?'Split into new lists':'Split into lists';
- resetWordListUpload();$('word-list-upload').open=false;
+ resetWordListUpload();if(renameOnly)$('word-list-upload').hidden=true;$('word-list-upload').open=false;
  editorStatus('');$('create-list-dialog').showModal();$('create-list-name').focus();
 }
 $('new-list').onclick=async()=>{if(entryPage==='teacher' && !$('prepare-share-screen').hidden){if(!await leaveTeacherSetWorkspace())return;show('setup-screen');}openListEditor(null);};

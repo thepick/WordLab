@@ -6,15 +6,15 @@ const Library = (() => {
  const empty = () => ({v:1,folders:[],placements:{}});
  const compare = (a,b) => a<b?-1:a>b?1:0;
  function validate(value) {
-  check(shape(value,['v','folders','placements']) && value.v===1 && Array.isArray(value.folders) && value.folders.length<=500 && object(value.placements) && Object.keys(value.placements).length<=10000);
+  check(shape(value,['v','folders','placements',...(object(value) && Object.hasOwn(value,'folderOrder')?['folderOrder']:[])]) && value.v===1 && Array.isArray(value.folders) && value.folders.length<=500 && object(value.placements) && Object.keys(value.placements).length<=10000);
   const seen=new Map(),siblings=new Set(),folders=[];
   for(const row of value.folders){
-   check(shape(row,['id','parentId','name']) && id(row.id) && row.id.startsWith('f_') && (row.parentId===null || id(row.parentId)) && typeof row.name==='string');
+   check(shape(row,['id','parentId','name',...(object(row) && Object.hasOwn(row,'color')?['color']:[])]) && id(row.id) && row.id.startsWith('f_') && (row.parentId===null || id(row.parentId)) && typeof row.name==='string');
    const name=row.name.normalize('NFC').trim();
    check(name.length>0 && [...name].length<=80 && !/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(row.name),'Enter a folder name of 1–80 characters without control characters.');
    check(!seen.has(row.id),'Folder IDs must be unique.');
    const key=JSON.stringify([row.parentId,name.toLowerCase()]);check(!siblings.has(key),'A folder with this name already exists here.');siblings.add(key);
-   const next={id:row.id,parentId:row.parentId,name};seen.set(row.id,next);folders.push(next);
+   const next={id:row.id,parentId:row.parentId,name};if(Object.hasOwn(row,'color')){check(typeof row.color==='string' && /^#[0-9a-f]{6}$/i.test(row.color),'Choose a valid folder color.');next.color=row.color.toLowerCase();}seen.set(row.id,next);folders.push(next);
   }
   for(const folder of folders){
    let current=folder,depth=0;const visited=new Set();
@@ -24,7 +24,9 @@ const Library = (() => {
   }
   const placements={};
   for(const key of Object.keys(value.placements).sort(compare)){check(id(key) && typeof value.placements[key]==='string' && seen.has(value.placements[key]),'A set refers to an unavailable folder.');Object.defineProperty(placements,key,{value:value.placements[key],enumerable:true,writable:true,configurable:true});}
-  return {v:1,folders:folders.sort((a,b)=>compare(a.id,b.id)),placements};
+  const result={v:1,folders:folders.sort((a,b)=>compare(a.id,b.id)),placements};
+  if(Object.hasOwn(value,'folderOrder')){check(Array.isArray(value.folderOrder) && value.folderOrder.length<=folders.length && new Set(value.folderOrder).size===value.folderOrder.length && value.folderOrder.every(id=>seen.has(id)),'Folder order must contain unique, available folders.');result.folderOrder=[...value.folderOrder];}
+  return result;
  }
  function path(snapshot,folderId){
   if(folderId===null)return[];
@@ -33,26 +35,36 @@ const Library = (() => {
   return out;
  }
  function apply(snapshot,operation){
-  const result=validate(snapshot),types={createFolder:['type','id','parentId','name'],renameFolder:['type','id','name'],moveFolder:['type','id','parentId'],deleteFolder:['type','id'],moveSets:['type','setIds','folderId']};
+  const result=validate(snapshot),types={createFolder:['type','id','parentId','name'],renameFolder:['type','id','name'],moveFolder:['type','id','parentId'],deleteFolder:['type','id'],moveSets:['type','setIds','folderId'],reorderFolders:['type','parentId','folderIds'],setFolderColor:['type','id','color']};
   check(object(operation) && Object.hasOwn(types,operation.type) && shape(operation,types[operation.type]));
-  if(operation.type==='moveSets'){
+  if(operation.type==='reorderFolders'){
+   check(operation.parentId===null || result.folders.some(folder=>folder.id===operation.parentId),'Choose an available parent folder.');
+   const siblings=new Set(result.folders.filter(folder=>folder.parentId===operation.parentId).map(folder=>folder.id));
+   check(Array.isArray(operation.folderIds) && operation.folderIds.length===siblings.size && siblings.size>0 && new Set(operation.folderIds).size===siblings.size && operation.folderIds.every(id=>siblings.has(id)),'Folder order must include every sibling exactly once.');
+   result.folderOrder=[...(result.folderOrder || []).filter(id=>!siblings.has(id)),...operation.folderIds];
+  }else if(operation.type==='moveSets'){
    check(Array.isArray(operation.setIds) && operation.setIds.length>0 && operation.setIds.length<=10000 && operation.setIds.every(id));
    check(operation.folderId===null || result.folders.some(f=>f.id===operation.folderId),'Choose an available destination folder.');
    for(const setId of new Set(operation.setIds)){if(operation.folderId===null)delete result.placements[setId];else Object.defineProperty(result.placements,setId,{value:operation.folderId,enumerable:true,writable:true,configurable:true});}
   }else if(operation.type==='createFolder')result.folders.push({id:operation.id,parentId:operation.parentId,name:operation.name});
   else{
    const folder=result.folders.find(f=>f.id===operation.id);check(folder,'This folder is unavailable.');
+   if(operation.type==='setFolderColor'){if(operation.color===null)delete folder.color;else folder.color=operation.color;}
    if(operation.type==='renameFolder')folder.name=operation.name;
    if(operation.type==='moveFolder')folder.parentId=operation.parentId;
    if(operation.type==='deleteFolder'){
     check(!result.folders.some(f=>f.parentId===folder.id) && !Object.values(result.placements).includes(folder.id),'Move the sets and subfolders out before deleting this folder.');
-    result.folders=result.folders.filter(f=>f.id!==folder.id);
+    result.folders=result.folders.filter(f=>f.id!==folder.id);if(result.folderOrder)result.folderOrder=result.folderOrder.filter(id=>id!==folder.id);
    }
   }
   return validate(result);
  }
+ function sortFolders(snapshot,folders){
+  const order=snapshot.folderOrder || [],ranks=new Map(order.map((id,index)=>[id,index])),collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  return [...folders].sort((a,b)=>(ranks.get(a.id) ?? order.length)-(ranks.get(b.id) ?? order.length) || collator.compare(a.name,b.name) || compare(a.id,b.id));
+ }
  const equal = (a,b) => JSON.stringify(validate(a))===JSON.stringify(validate(b));
  const folderOf=(snapshot,setId)=>Object.hasOwn(snapshot.placements,setId)?snapshot.placements[setId]:null;
- return {empty,validate,apply,path,equal,folderOf};
+ return {empty,validate,apply,path,equal,folderOf,sortFolders};
 })();
 if(typeof module==='object' && module.exports)module.exports=Library;

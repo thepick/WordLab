@@ -1796,3 +1796,8 @@ test('automatic direct success works at full Router quota and preserves noncredi
  const day=Math.floor((f.service.now()+7*3600000)/86400000);f.service.charge(day,'openRouterCalls',50);const block='audioBlocked:openai:gpt-realtime-2.1-mini:marin:operator';f.service.save(block,{revision:identity.keyRevision,code:'provider_auth',message:'Reconnect'});
  const job=await f.call('POST','/generate',{words:['textile']});assert.equal(job.status,201);assert.equal((await f.call('POST','/jobs/'+job.data.id+'/step')).data.status,'complete');assert.deepEqual(seen,['openai']);assert.equal(f.service.meter(day,'openRouterCalls'),50);assert.equal(f.service.saved(block).code,'provider_auth');assert.equal(f.service.aiRouteState(identity).directExhausted,false);
 });
+
+test('private library round-trips folder order and colors through the service with CAS intact',async()=>{
+ const f=fixture(),library={v:1,folders:[{id:'f_english',parentId:null,name:'English',color:'#AA33FF'},{id:'f_tj',parentId:null,name:'TJ IP4/9'}],placements:{},folderOrder:['f_tj','f_english']};
+ const saved=await f.call('PUT','/teacher/library',{expectedRevision:0,library});assert.equal(saved.status,200);const read=await f.call('GET','/teacher/library');assert.deepEqual(read.data.library.folderOrder,['f_tj','f_english']);assert.equal(read.data.library.folders.find(folder=>folder.id==='f_english').color,'#aa33ff');assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:0,library})).status,409);assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:1,library:{...library,folderOrder:['f_missing']}})).status,400);
+});

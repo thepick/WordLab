@@ -36,3 +36,18 @@ test('strict shape, canonical equality, and collection limits',()=>{
  const many={v:1,folders:Array.from({length:500},(_,i)=>folder('n'+i)),placements:{}};assert.equal(Library.validate(many).folders.length,500);many.folders.push(folder('overflow'));assert.throws(()=>Library.validate(many));
  const placements=Object.fromEntries(Array.from({length:10000},(_,i)=>['set'+i,'f_unit']));assert.equal(Object.keys(Library.validate({...a,placements}).placements).length,10000);placements.overflow='f_unit';assert.throws(()=>Library.validate({...a,placements}));
 });
+
+test('custom sibling orders persist independently without changing parents or set placement',()=>{
+ let t=tree();t.placements.lesson='f_unit';const original=t,before=JSON.stringify(t);
+ t=Library.apply(t,{type:'reorderFolders',parentId:null,folderIds:['f_tj','f_class']});assert.deepEqual(Library.sortFolders(t,t.folders.filter(f=>f.parentId===null)).map(f=>f.id),['f_tj','f_class']);
+ t=Library.apply(t,{type:'createFolder',id:'f_other',parentId:'f_tj',name:'Other'});t=Library.apply(t,{type:'reorderFolders',parentId:'f_tj',folderIds:['f_other','f_english']});
+ const clean=Library.validate(JSON.parse(JSON.stringify(t)));assert.deepEqual(Library.sortFolders(clean,clean.folders.filter(f=>f.parentId===null)).map(f=>f.id),['f_tj','f_class']);assert.deepEqual(Library.sortFolders(clean,clean.folders.filter(f=>f.parentId==='f_tj')).map(f=>f.id),['f_other','f_english']);assert.equal(clean.placements.lesson,'f_unit');assert.equal(JSON.stringify(original),before);
+ assert.throws(()=>Library.apply(t,{type:'reorderFolders',parentId:null,folderIds:['f_tj','f_tj']}));assert.throws(()=>Library.apply(t,{type:'reorderFolders',parentId:null,folderIds:['f_tj','f_unit']}));assert.throws(()=>Library.validate({...t,folderOrder:['f_missing']}));assert.throws(()=>Library.validate({...t,folderOrder:['f_tj','f_tj']}));
+});
+test('folder colors are validated, normalized, retained through edits and reset to default',()=>{
+ let t=Library.apply(tree(),{type:'setFolderColor',id:'f_unit',color:'#AA33FF'});assert.equal(t.folders.find(f=>f.id==='f_unit').color,'#aa33ff');
+ t=Library.apply(t,{type:'renameFolder',id:'f_unit',name:'Renamed'});t=Library.apply(t,{type:'moveFolder',id:'f_unit',parentId:'f_tj'});assert.equal(t.folders.find(f=>f.id==='f_unit').color,'#aa33ff');
+ t=Library.apply(t,{type:'setFolderColor',id:'f_unit',color:null});assert.equal(Object.hasOwn(t.folders.find(f=>f.id==='f_unit'),'color'),false);
+ for(const color of ['red','#fff','#12345678','url(javascript:x)',{},undefined])assert.throws(()=>Library.apply(tree(),{type:'setFolderColor',id:'f_unit',color}));
+ const ordered=Library.apply(tree(),{type:'reorderFolders',parentId:'f_class',folderIds:['f_unit']});const deleted=Library.apply(ordered,{type:'deleteFolder',id:'f_unit'});assert.equal(deleted.folderOrder.includes('f_unit'),false);
+});

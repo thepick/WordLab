@@ -138,3 +138,38 @@ test('context mutations are unavailable until private library organization is re
  const h=harness();teacher(h);h.run('renderLibrary()');const button=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');h.run('libraryRuntime.ready=false');button.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});assert.equal(h.run('libraryRuntime.context'),null);
  h.run("libraryRuntime.ready=true;state.library.authority='restored'");button.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});assert.equal(h.run('libraryRuntime.context'),null);
 });
+
+test('context Rename and Move use the clicked set and respect workspace exit guards',async()=>{
+ const h=harness();teacher(h);h.run("opened=[];openListEditor=(list,renameOnly)=>opened.push([list.id,renameOnly]);renderLibrary()");const set=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-item-name ghost');
+ set.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});assert.equal(h.nodes.get('library-context-new-subfolder').hidden,true);await h.nodes.get('library-context-move').onclick();assert.equal(h.run('libraryRuntime.moveTarget.localIds[0]'),'b');
+ h.run('leaveTeacherSetWorkspace=async()=>false');set.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});await h.nodes.get('library-context-rename').onclick();assert.equal(h.run('opened.length'),0);
+ h.run('leaveTeacherSetWorkspace=async()=>true');set.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});await h.nodes.get('library-context-rename').onclick();assert.equal(h.run("JSON.stringify(opened)"),'[["b",true]]');
+});
+test('folder context Rename, Move and New subfolder use the clicked folder rather than selected destination',async()=>{
+ const h=harness();teacher(h);h.run("libraryRuntime.folderId='f_unit';renderLibrary()");const folder=descendants(h.nodes.get('library-items')).find(n=>n.className==='library-folder-toggle');
+ const open=()=>folder.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});open();assert.equal(h.nodes.get('library-context-new-subfolder').hidden,false);await h.nodes.get('library-context-new-subfolder').onclick();assert.equal(h.run('libraryRuntime.folderDraft.parentId'),'f_class');
+ open();await h.nodes.get('library-context-rename').onclick();assert.equal(h.run('libraryRuntime.folderDraft.id'),'f_class');open();await h.nodes.get('library-context-move').onclick();assert.equal(h.run('libraryRuntime.moveTarget.id'),'f_class');
+});
+
+test('folder edge drops reorder siblings, center drops still nest, and cross-parent edges reject',async()=>{
+ for(const y of [102,119]){
+  const h=dragFixture();h.run("state.library.snapshot.folders.push({id:'f_tj',parentId:null,name:'TJ IP4/9'});renderLibrary()");const source=descendants(h.nodes.get('library-items')).find(n=>n.title==='TJ IP4/9'),target=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row'));
+  target.closest=selector=>['[data-library-drop]','.library-folder-row'].includes(selector)?target:null;target.getBoundingClientRect=()=>({top:100,bottom:138,height:38});startDrag(source);h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20,y));await source.onpointerup(pointer(20,y));
+  if(y===102){assert.equal(h.run("libraryTreeRows().folders[0].folder.id"),'f_tj');assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_tj').parentId"),null);}else assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_tj').parentId"),'f_class');
+ }
+ const h=dragFixture();h.run("state.library.snapshot.folders.push({id:'f_tj',parentId:null,name:'TJ'});libraryRuntime.expandedFolderIds.add('f_class');renderLibrary()");const source=descendants(h.nodes.get('library-items')).find(n=>n.title==='Unit 4'),target=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row') && n.children.some(child=>child.title==='TJ'));target.closest=selector=>['[data-library-drop]','.library-folder-row'].includes(selector)?target:null;target.getBoundingClientRect=()=>({top:100,bottom:138,height:38});startDrag(source);h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20,102));await source.onpointerup(pointer(20,102));assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_unit').parentId"),'f_class');
+});
+test('folder color context targets its folder, persists, resets, and rejects a changed account',async()=>{
+ const h=dragFixture();h.run("libraryRuntime.folderId='f_unit';renderLibrary()");const folder=descendants(h.nodes.get('library-items')).find(n=>n.title==='IP5/9 English');const open=()=>folder.oncontextmenu({clientX:20,clientY:30,preventDefault(){}});
+ open();assert.equal(h.nodes.get('library-context-color').hidden,false);await h.nodes.get('library-context-color').onclick();assert.equal(h.run('libraryRuntime.colorDraft.id'),'f_class');h.nodes.get('library-color-value').value='#aa33ff';await h.nodes.get('library-color-form').onsubmit({preventDefault(){}});assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_class').color"),'#aa33ff');
+ open();await h.nodes.get('library-context-color').onclick();await h.nodes.get('library-color-reset').onclick();assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_class').color"),undefined);
+ open();await h.nodes.get('library-context-color').onclick();h.run("ai.token='other'");h.nodes.get('library-color-value').value='#000000';await h.nodes.get('library-color-form').onsubmit({preventDefault(){}});assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_class').color"),undefined);
+});
+
+test('cross-parent center drops still nest while busy drags cannot reorder',async()=>{
+ const h=dragFixture();h.run("state.library.snapshot.folders.push({id:'f_tj',parentId:null,name:'TJ'});libraryRuntime.expandedFolderIds.add('f_class');renderLibrary()");const source=descendants(h.nodes.get('library-items')).find(n=>n.title==='Unit 4'),target=descendants(h.nodes.get('library-items')).find(n=>n.className?.includes('library-folder-row') && n.children.some(child=>child.title==='TJ'));target.closest=selector=>['[data-library-drop]','.library-folder-row'].includes(selector)?target:null;target.getBoundingClientRect=()=>({top:100,bottom:138,height:38});startDrag(source);h.c.document.elementFromPoint=()=>target;source.onpointermove(pointer(20,119));await source.onpointerup(pointer(20,119));assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_unit').parentId"),'f_tj');
+ startDrag(source);h.run('libraryRuntime.busy=1');assert.equal(h.run('libraryFolderReorderAt(20,102,libraryRuntime.drag)'),null);assert.equal(h.run("libraryDropAllowed('f_tj',libraryRuntime.drag)"),false);
+});
+test('invalid folder color surfaces validation without writing to the service',async()=>{
+ const h=harness();teacher(h);h.run("state.library.revision=0;openLibraryFolderColor('f_class');service=()=>{throw Error('Unexpected service write')}");await h.run("saveLibraryFolderColor('#fff')");assert.match(h.nodes.get('library-color-error').textContent,/valid folder color/i);assert.equal(h.run("state.library.snapshot.folders.find(f=>f.id==='f_class').color"),undefined);
+});

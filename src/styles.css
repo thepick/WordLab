@@ -880,4 +880,9 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 #library-drag-preview:not([data-kind=folder]) .drag-folder-icon, #library-drag-preview[data-kind=folder] .drag-file-icon { display:none; }
 #library-context-menu { position:fixed; z-index:101; max-width:calc(100vw - 16px); width:220px; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); box-shadow:var(--shadow); }
 #library-context-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0 0 8px; }
-#library-context-delete { width:100%; text-align:left; }
+#library-context-menu [role=menuitem] { width:100%; text-align:left; margin-top:3px; }
+
+#teacher-sidebar .library-folder-row:is(.is-drop-before,.is-drop-after)::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--accent); border-radius:2px; pointer-events:none; }
+#teacher-sidebar .library-folder-row.is-drop-before::after { top:-4px; }
+#teacher-sidebar .library-folder-row.is-drop-after::after { bottom:-4px; }
+#library-color-value { width:96px; height:44px; padding:4px; }

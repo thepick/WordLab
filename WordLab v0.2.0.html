@@ -912,7 +912,12 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 #library-drag-preview:not([data-kind=folder]) .drag-folder-icon, #library-drag-preview[data-kind=folder] .drag-file-icon { display:none; }
 #library-context-menu { position:fixed; z-index:101; max-width:calc(100vw - 16px); width:220px; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); box-shadow:var(--shadow); }
 #library-context-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0 0 8px; }
-#library-context-delete { width:100%; text-align:left; }
+#library-context-menu [role=menuitem] { width:100%; text-align:left; margin-top:3px; }
+
+#teacher-sidebar .library-folder-row:is(.is-drop-before,.is-drop-after)::after { content:''; position:absolute; left:0; right:0; height:3px; background:var(--accent); border-radius:2px; pointer-events:none; }
+#teacher-sidebar .library-folder-row.is-drop-before::after { top:-4px; }
+#teacher-sidebar .library-folder-row.is-drop-after::after { bottom:-4px; }
+#library-color-value { width:96px; height:44px; padding:4px; }
 
 </style></head><body data-entry="offline">
 <div class="app"><header class="topbar"><div class="brand"><img class="brand-icon" src="data:image/x-icon;base64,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" width="32" height="32" alt=""><span>WordLab</span></div><div class="topbar-actions"><label class="theme-control" for="theme-select"><span>Theme</span><select id="theme-select"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button id="teacher-global-settings" type="button" class="ghost" hidden><span aria-hidden="true">⚙</span> Teacher settings</button></div><div id="storage-warning" class="notice" hidden role="status">Your progress will not be saved in this browser.</div></header><div class="teacher-shell"><aside id="teacher-sidebar" hidden aria-label="Set library"><details id="teacher-library-disclosure" open><summary>My sets</summary><div id="teacher-library-search-slot"></div><div id="teacher-library-actions" class="stack"></div><div id="teacher-library-slot"></div></details><div id="teacher-library-footer"></div></aside><div id="library-resizer" hidden role="separator" tabindex="0" aria-label="Resize set library" aria-orientation="vertical" aria-controls="teacher-sidebar" title="Drag to resize the library, or use the Left and Right arrow keys"></div><main><p id="local-preview-notice" class="notice" role="status" hidden>Draft preview uses this device’s voice. Use recording previews in the teacher workspace to check saved recordings. This preview makes no AI requests.</p>
@@ -930,7 +935,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 <section id="setup-screen" class="screen panel" hidden><div class="row between setup-heading"><div><h1 id="setup-title" tabindex="-1">Spelling &amp; vocabulary</h1><p id="setup-intro" class="subhead">Create a list to get started. Give it a name and add one word or phrase per line.</p></div><div class="actions"><button id="open-tools" class="secondary">Tools</button><button id="teacher-workspace-logout" type="button" class="ghost" hidden>Sign out</button></div></div><div id="setup-status" class="status" role="status" aria-live="polite"></div>
 <section id="library-browser" class="library-browser" aria-label="My sets and folders" hidden>
  <label class="sr" for="library-search">Search all sets and folders</label><input id="library-search" type="search" placeholder="Search sets and folders" autocomplete="off">
- <details id="library-management"><summary>Library actions</summary><div class="stack"><button id="library-new-folder" type="button" class="ghost small">＋ New folder</button><p id="library-current-set" class="hint"></p><div id="library-folder-actions" class="stack" hidden><p id="library-current-folder" class="hint"></p><div class="actions"><button id="library-new-subfolder" type="button" class="ghost small">New subfolder</button><button id="library-rename-folder" type="button" class="ghost small">Rename folder</button><button id="library-move-folder" type="button" class="ghost small">Move folder</button><button id="library-delete-folder" type="button" class="danger small">Delete empty folder</button></div></div><button id="library-select-sets" type="button" class="ghost small" aria-pressed="false">Select sets</button><div class="actions"><button id="library-move-selected" type="button" class="secondary small" disabled>Move selected</button><button id="library-delete-selected" type="button" class="danger small" disabled>Delete selected</button><button id="library-reload" type="button" class="ghost small">Reload folders</button></div><nav id="library-navigation" aria-label="Library views"></nav><nav id="library-breadcrumbs" class="library-breadcrumbs" aria-label="Folder path"></nav></div></details>
+ <details id="library-management"><summary>Library actions</summary><div class="stack"><button id="library-new-folder" type="button" class="ghost small">＋ New folder</button><p id="library-current-set" class="hint"></p><div id="library-folder-actions" class="stack" hidden><p id="library-current-folder" class="hint"></p><div class="actions"><button id="library-new-subfolder" type="button" class="ghost small">New subfolder</button><button id="library-rename-folder" type="button" class="ghost small">Rename folder</button><button id="library-move-folder" type="button" class="ghost small">Move folder</button><button id="library-folder-up" type="button" class="ghost small">Move folder up</button><button id="library-folder-down" type="button" class="ghost small">Move folder down</button><button id="library-delete-folder" type="button" class="danger small">Delete empty folder</button></div></div><button id="library-select-sets" type="button" class="ghost small" aria-pressed="false">Select sets</button><div class="actions"><button id="library-move-selected" type="button" class="secondary small" disabled>Move selected</button><button id="library-delete-selected" type="button" class="danger small" disabled>Delete selected</button><button id="library-reload" type="button" class="ghost small">Reload folders</button></div><nav id="library-navigation" aria-label="Library views"></nav><nav id="library-breadcrumbs" class="library-breadcrumbs" aria-label="Folder path"></nav></div></details>
  <div id="library-drop-root" class="library-drop-root hint" hidden aria-hidden="true">My sets · Drop here to move out of folders</div><ul id="library-items" class="library-items" aria-label="Sets and subfolders"></ul>
  <p id="library-status" class="status" role="status" aria-live="polite"></p>
  <div class="actions"><button id="library-retry" type="button" class="secondary small" hidden>Retry folder change</button><button id="library-dismiss" type="button" class="ghost small" hidden>Dismiss change</button><button id="library-save-restored" type="button" class="secondary small" hidden>Save restored organization to this account</button><button id="library-use-server" type="button" class="ghost small" hidden>Use server organization</button></div>
@@ -1015,8 +1020,8 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 614792583ba5</span></div><button id="done-tools">Close</button></div>
-</div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build eaa8cf1fb0bf</span></div><button id="done-tools">Close</button></div>
+</div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
  <summary>Upload word list</summary>
  <div class="stack">
   <p>Extract spelling or vocabulary words from a workbook screenshot, a text file, or pasted text. Review the words before adding them to your list.</p>
@@ -1039,7 +1044,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   </div>
  </div>
 </details>
-<div class="actions"><button id="create-import-terms" type="button" class="secondary">Import terms, definitions, and images</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><details><summary>Export words</summary><button id="copy-list" type="button" class="ghost">Copy as CSV</button></details></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p><input id="csv-file" type="file" accept=".csv,text/csv" hidden><div id="list-editor-status" class="status" role="status" aria-live="polite"></div><div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button><button id="save-list-draft" type="submit">Create this list</button></div></form></dialog>
+<div id="create-list-word-tools"><div class="actions"><button id="create-import-terms" type="button" class="secondary">Import terms, definitions, and images</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><details><summary>Export words</summary><button id="copy-list" type="button" class="ghost">Copy as CSV</button></details></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p></div><input id="csv-file" type="file" accept=".csv,text/csv" hidden><div id="list-editor-status" class="status" role="status" aria-live="polite"></div><div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button><button id="save-list-draft" type="submit">Create this list</button></div></form></dialog>
 <section id="practice-screen" class="screen practice panel" hidden><div class="practice-head"><div><div id="list-name-practice" class="hint"></div><h1>Listen, then spell</h1></div><button id="pause-button" class="ghost">Pause practice <span class="kbd">Esc</span></button></div><div id="spelling-mastery" class="mastery-meter"><div class="mastery-meta"><span class="mastery-label">Progress toward mastery</span><span class="mastery-percent"></span></div><div id="mastery-progress" class="progressline" role="progressbar" aria-label="Progress toward mastery" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0"><div id="progress-fill" class="progressfill"></div></div><div class="mastery-foot"><span id="progress-text" class="mastery-count" aria-live="polite"></span><span id="round-text"></span></div><p class="hint">Two correct spellings in a row to master each word.</p></div><div id="tiles" class="tiles" aria-label="Word progress"></div>
 <div class="prompt"><div class="actions" style="justify-content:center"><button id="replay-button" class="secondary">Replay word <span class="kbd">R</span></button><button id="slow-replay" class="ghost">Replay slowly <span class="kbd">S</span></button></div><div id="definition" class="definition"></div><form id="answer-form"><div id="spelling-correction" class="correction" hidden><span>Correct answer</span><strong></strong><span>Type it to continue.</span><p class="correction-detail" hidden></p></div><label class="sr" for="answer-input">Type the word you hear</label><input id="answer-input" class="word-input" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"><div class="hint">Type the word and press Enter to submit your answer.</div><div class="actions" style="justify-content:center;margin-top:10px"><button id="dont-know" type="button" class="ghost">I’m not sure</button><button id="submit-answer" type="submit">Submit answer</button></div></form></div><div id="feedback" class="feedback" aria-live="polite"></div></section>
 <section id="summary-screen" class="screen panel" hidden><div class="row between"><div><div id="summary-list" class="hint"></div><h1 id="summary-title">Practice summary</h1></div><button id="summary-setup" class="ghost">Return to setup</button></div><div id="summary-stats" class="summary-stat"></div><div class="grid section"><div><h2>Words for more practice</h2><div id="missed-empty" class="hint">No words need additional review from this session.</div><ol id="missed-list" class="missed"></ol><div class="actions"><button id="practice-missed" disabled>Practice these words</button><button id="copy-missed" class="secondary" disabled>Copy review words</button></div></div><div><details><summary>Recent practice sessions</summary><ol id="history-list" class="history"></ol></details></div></div></section>
@@ -1229,8 +1234,9 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 <dialog id="image-viewer" class="image-viewer" aria-labelledby="image-viewer-title"><div class="row between"><h2 id="image-viewer-title">Vocabulary image</h2><button id="image-viewer-close" type="button">Close image</button></div><div class="image-viewer-scroll"><img id="image-viewer-image" alt=""></div><p id="image-viewer-credit" class="hint"></p></dialog>
 
 
-<div id="library-drag-preview" hidden aria-hidden="true"><svg class="drag-file-icon" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/></svg><svg class="drag-folder-icon" viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v12H3z"/></svg><span id="library-drag-name"></span></div>
-<div id="library-context-menu" role="menu" tabindex="-1" hidden><p id="library-context-name" class="hint"></p><button id="library-context-delete" type="button" class="danger small" role="menuitem">Delete</button></div>
+<div id="library-drag-preview" hidden aria-hidden="true"><svg class="drag-file-icon" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/></svg><svg id="library-drag-folder-icon" class="drag-folder-icon" viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v12H3z"/></svg><span id="library-drag-name"></span></div>
+<div id="library-context-menu" role="menu" tabindex="-1" hidden><p id="library-context-name" class="hint"></p><button id="library-context-rename" type="button" class="ghost small" role="menuitem">Rename</button><button id="library-context-move" type="button" class="ghost small" role="menuitem">Move</button><button id="library-context-new-subfolder" type="button" class="ghost small" role="menuitem">New subfolder</button><button id="library-context-color" type="button" class="ghost small" role="menuitem">Change color</button><button id="library-context-delete" type="button" class="danger small" role="menuitem">Delete</button></div>
+<dialog id="library-color-dialog" class="tools-dialog" aria-labelledby="library-color-title"><form id="library-color-form" class="tools-panel"><h2 id="library-color-title">Folder color</h2><label for="library-color-value">Folder icon color</label><input id="library-color-value" type="color" value="#4f46e5"><p id="library-color-error" class="status" role="alert"></p><div class="actions"><button type="submit">Save color</button><button id="library-color-reset" type="button" class="secondary">Use default</button><button id="library-color-cancel" type="button" class="ghost">Cancel</button></div></form></dialog>
 <dialog id="library-folder-dialog" class="tools-dialog" aria-labelledby="library-folder-title"><form id="library-folder-form" class="tools-panel">
  <h2 id="library-folder-title">New folder</h2><p id="library-folder-parent" class="hint"></p><label for="library-folder-name">Folder name</label><input id="library-folder-name" required autocomplete="off" aria-describedby="library-folder-error">
  <p id="library-folder-error" class="status" role="alert"></p><div class="actions"><button type="submit">Save folder</button><button id="library-folder-cancel" type="button" class="secondary">Cancel</button></div>
@@ -5382,15 +5388,15 @@ const Library = (() => {
  const empty = () => ({v:1,folders:[],placements:{}});
  const compare = (a,b) => a<b?-1:a>b?1:0;
  function validate(value) {
-  check(shape(value,['v','folders','placements']) && value.v===1 && Array.isArray(value.folders) && value.folders.length<=500 && object(value.placements) && Object.keys(value.placements).length<=10000);
+  check(shape(value,['v','folders','placements',...(object(value) && Object.hasOwn(value,'folderOrder')?['folderOrder']:[])]) && value.v===1 && Array.isArray(value.folders) && value.folders.length<=500 && object(value.placements) && Object.keys(value.placements).length<=10000);
   const seen=new Map(),siblings=new Set(),folders=[];
   for(const row of value.folders){
-   check(shape(row,['id','parentId','name']) && id(row.id) && row.id.startsWith('f_') && (row.parentId===null || id(row.parentId)) && typeof row.name==='string');
+   check(shape(row,['id','parentId','name',...(object(row) && Object.hasOwn(row,'color')?['color']:[])]) && id(row.id) && row.id.startsWith('f_') && (row.parentId===null || id(row.parentId)) && typeof row.name==='string');
    const name=row.name.normalize('NFC').trim();
    check(name.length>0 && [...name].length<=80 && !/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(row.name),'Enter a folder name of 1–80 characters without control characters.');
    check(!seen.has(row.id),'Folder IDs must be unique.');
    const key=JSON.stringify([row.parentId,name.toLowerCase()]);check(!siblings.has(key),'A folder with this name already exists here.');siblings.add(key);
-   const next={id:row.id,parentId:row.parentId,name};seen.set(row.id,next);folders.push(next);
+   const next={id:row.id,parentId:row.parentId,name};if(Object.hasOwn(row,'color')){check(typeof row.color==='string' && /^#[0-9a-f]{6}$/i.test(row.color),'Choose a valid folder color.');next.color=row.color.toLowerCase();}seen.set(row.id,next);folders.push(next);
   }
   for(const folder of folders){
    let current=folder,depth=0;const visited=new Set();
@@ -5400,7 +5406,9 @@ const Library = (() => {
   }
   const placements={};
   for(const key of Object.keys(value.placements).sort(compare)){check(id(key) && typeof value.placements[key]==='string' && seen.has(value.placements[key]),'A set refers to an unavailable folder.');Object.defineProperty(placements,key,{value:value.placements[key],enumerable:true,writable:true,configurable:true});}
-  return {v:1,folders:folders.sort((a,b)=>compare(a.id,b.id)),placements};
+  const result={v:1,folders:folders.sort((a,b)=>compare(a.id,b.id)),placements};
+  if(Object.hasOwn(value,'folderOrder')){check(Array.isArray(value.folderOrder) && value.folderOrder.length<=folders.length && new Set(value.folderOrder).size===value.folderOrder.length && value.folderOrder.every(id=>seen.has(id)),'Folder order must contain unique, available folders.');result.folderOrder=[...value.folderOrder];}
+  return result;
  }
  function path(snapshot,folderId){
   if(folderId===null)return[];
@@ -5409,27 +5417,37 @@ const Library = (() => {
   return out;
  }
  function apply(snapshot,operation){
-  const result=validate(snapshot),types={createFolder:['type','id','parentId','name'],renameFolder:['type','id','name'],moveFolder:['type','id','parentId'],deleteFolder:['type','id'],moveSets:['type','setIds','folderId']};
+  const result=validate(snapshot),types={createFolder:['type','id','parentId','name'],renameFolder:['type','id','name'],moveFolder:['type','id','parentId'],deleteFolder:['type','id'],moveSets:['type','setIds','folderId'],reorderFolders:['type','parentId','folderIds'],setFolderColor:['type','id','color']};
   check(object(operation) && Object.hasOwn(types,operation.type) && shape(operation,types[operation.type]));
-  if(operation.type==='moveSets'){
+  if(operation.type==='reorderFolders'){
+   check(operation.parentId===null || result.folders.some(folder=>folder.id===operation.parentId),'Choose an available parent folder.');
+   const siblings=new Set(result.folders.filter(folder=>folder.parentId===operation.parentId).map(folder=>folder.id));
+   check(Array.isArray(operation.folderIds) && operation.folderIds.length===siblings.size && siblings.size>0 && new Set(operation.folderIds).size===siblings.size && operation.folderIds.every(id=>siblings.has(id)),'Folder order must include every sibling exactly once.');
+   result.folderOrder=[...(result.folderOrder || []).filter(id=>!siblings.has(id)),...operation.folderIds];
+  }else if(operation.type==='moveSets'){
    check(Array.isArray(operation.setIds) && operation.setIds.length>0 && operation.setIds.length<=10000 && operation.setIds.every(id));
    check(operation.folderId===null || result.folders.some(f=>f.id===operation.folderId),'Choose an available destination folder.');
    for(const setId of new Set(operation.setIds)){if(operation.folderId===null)delete result.placements[setId];else Object.defineProperty(result.placements,setId,{value:operation.folderId,enumerable:true,writable:true,configurable:true});}
   }else if(operation.type==='createFolder')result.folders.push({id:operation.id,parentId:operation.parentId,name:operation.name});
   else{
    const folder=result.folders.find(f=>f.id===operation.id);check(folder,'This folder is unavailable.');
+   if(operation.type==='setFolderColor'){if(operation.color===null)delete folder.color;else folder.color=operation.color;}
    if(operation.type==='renameFolder')folder.name=operation.name;
    if(operation.type==='moveFolder')folder.parentId=operation.parentId;
    if(operation.type==='deleteFolder'){
     check(!result.folders.some(f=>f.parentId===folder.id) && !Object.values(result.placements).includes(folder.id),'Move the sets and subfolders out before deleting this folder.');
-    result.folders=result.folders.filter(f=>f.id!==folder.id);
+    result.folders=result.folders.filter(f=>f.id!==folder.id);if(result.folderOrder)result.folderOrder=result.folderOrder.filter(id=>id!==folder.id);
    }
   }
   return validate(result);
  }
+ function sortFolders(snapshot,folders){
+  const order=snapshot.folderOrder || [],ranks=new Map(order.map((id,index)=>[id,index])),collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  return [...folders].sort((a,b)=>(ranks.get(a.id) ?? order.length)-(ranks.get(b.id) ?? order.length) || collator.compare(a.name,b.name) || compare(a.id,b.id));
+ }
  const equal = (a,b) => JSON.stringify(validate(a))===JSON.stringify(validate(b));
  const folderOf=(snapshot,setId)=>Object.hasOwn(snapshot.placements,setId)?snapshot.placements[setId]:null;
- return {empty,validate,apply,path,equal,folderOf};
+ return {empty,validate,apply,path,equal,folderOf,sortFolders};
 })();
 if(typeof module==='object' && module.exports)module.exports=Library;
 
@@ -5452,7 +5470,7 @@ function libraryEnabled(){return entryPage!=='student' && !sharedReview && (ai.r
 function libraryStandalone(){return entryPage==='offline' && !ai.token;}
 function libraryScope(){return {owner:state,token:ai.token,root:ai.root,runtime:libraryRuntime};}
 function libraryActive(scope){return state===scope.owner && ai.token===scope.token && ai.root===scope.root && libraryRuntime===scope.runtime;}
-function resetLibraryRuntime(){closeLibraryContext();clearLibraryDrag();for(const id of ['library-search','library-folder-name','library-restore-current','library-restore-next']){const node=$(id);if(node)node.value='';}for(const id of ['library-items','library-pending','library-breadcrumbs','library-navigation','library-status']){const node=$(id);if(node){node.replaceChildren();node.textContent='';}}if($('library-browser'))$('library-browser').hidden=true;libraryRuntime={epoch:++libraryEpoch,chain:Promise.resolve(),ready:false,busy:0,loading:null,proposal:null,view:'folder',folderId:null,query:'',expandedFolderIds:new Set(),selecting:false,checkedLocalIds:new Set(),message:'',restoredServer:null};}
+function resetLibraryRuntime(){closeLibraryContext();clearLibraryDrag();$('library-color-dialog').close?.();for(const id of ['library-search','library-folder-name','library-restore-current','library-restore-next']){const node=$(id);if(node)node.value='';}for(const id of ['library-items','library-pending','library-breadcrumbs','library-navigation','library-status']){const node=$(id);if(node){node.replaceChildren();node.textContent='';}}if($('library-browser'))$('library-browser').hidden=true;libraryRuntime={epoch:++libraryEpoch,chain:Promise.resolve(),ready:false,busy:0,loading:null,proposal:null,view:'folder',folderId:null,query:'',expandedFolderIds:new Set(),selecting:false,checkedLocalIds:new Set(),message:'',restoredServer:null};}
 function libraryMessage(text){libraryRuntime.message=text;const node=$('library-status');if(node)node.textContent=text;}
 function libraryResponse(response){
  if(!response || !Number.isSafeInteger(response.revision) || response.revision<0)throw Error('The service returned invalid folder organization.');
@@ -5596,12 +5614,18 @@ function initLibraryUI(){
  document.addEventListener?.('keydown',event=>{if(event.key==='Escape')closeLibraryContext(true);});
  globalThis.addEventListener?.('resize',()=>closeLibraryContext());
  document.addEventListener?.('scroll',()=>closeLibraryContext(),true);
- $('library-context-delete').onclick=async()=>{
-  const context=libraryRuntime.context;closeLibraryContext(true);
-  if(!context || !libraryActive(context.scope) || context.revision!==state.library.revision || !libraryMutable())return;
-  if(context.target.type==='folder')await deleteLibraryFolder(context.target.id);
-  else await deleteLibrarySelection(context.target.localIds);
+ for(const action of ['rename','move','new-subfolder','color','delete'])$('library-context-'+action).onclick=()=>runLibraryContextAction(action);
+ $('library-context-menu').onkeydown=event=>{
+  const items=[...$('library-context-menu').querySelectorAll('[role=menuitem]')].filter(item=>!item.hidden && !item.disabled),index=items.indexOf(document.activeElement);
+  let next;if(event.key==='ArrowDown')next=(index+1)%items.length;else if(event.key==='ArrowUp')next=(index-1+items.length)%items.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=items.length-1;
+  if(next!==undefined && items.length){event.preventDefault();items[next].focus();}else if(event.key==='Tab')closeLibraryContext(true);
  };
+ $('library-folder-up').onclick=()=>shiftLibraryFolder(libraryRuntime.folderId,-1);
+ $('library-folder-down').onclick=()=>shiftLibraryFolder(libraryRuntime.folderId,1);
+ $('library-color-cancel').onclick=()=>$('library-color-dialog').close();
+ $('library-color-form').onsubmit=event=>{event.preventDefault();return saveLibraryFolderColor($('library-color-value').value);};
+ $('library-color-reset').onclick=()=>saveLibraryFolderColor(null);
+ $('library-color-dialog').addEventListener('close',()=>{const draft=libraryRuntime.colorDraft;libraryRuntime.colorDraft=null;if(draft?.opener?.isConnected)draft.opener.focus();});
  $('library-new-subfolder').onclick=()=>openLibraryFolder(null,libraryRuntime.folderId);
  $('library-rename-folder').onclick=()=>openLibraryFolder(libraryRuntime.folderId);
  $('library-move-folder').onclick=()=>openLibraryMove({type:'folder',id:libraryRuntime.folderId});
@@ -5652,6 +5676,22 @@ async function deleteLibraryFolder(id){
  if(!folder || !libraryMutable() || !libraryFolderEmpty(id))return;
  if(confirm('Delete empty folder “'+folder.name+'”? Sets are never deleted by this action.') && await saveTeacherLibrary({type:'deleteFolder',id}) && libraryActive(scope))$('library-search').focus();
 }
+async function runLibraryContextAction(action){
+ const context=libraryRuntime.context;closeLibraryContext(true);
+ if(!context || !libraryActive(context.scope) || context.revision!==state.library.revision || !libraryMutable())return;
+ const target=context.target;
+ if(action==='move')openLibraryMove(target);
+ else if(action==='color' && target.type==='folder')openLibraryFolderColor(target.id,context.opener);
+ else if(action==='new-subfolder' && target.type==='folder')openLibraryFolder(null,target.id);
+ else if(action==='rename'){
+  if(target.type==='folder')openLibraryFolder(target.id);
+  else if(await selectLibrarySet(target.localIds[0]) && libraryActive(context.scope) && libraryMutable()){
+   const list=state.lists.find(list=>list.id===target.localIds[0]);if(list)openListEditor(list,true);
+  }
+ }else if(action==='delete'){
+  if(target.type==='folder')await deleteLibraryFolder(target.id);else await deleteLibrarySelection(target.localIds);
+ }
+}
 function closeLibraryContext(restoreFocus=false){
  const context=libraryRuntime.context;libraryRuntime.context=null;$('library-context-menu').hidden=true;
  if(restoreFocus && context?.opener.isConnected)context.opener.focus();
@@ -5663,11 +5703,12 @@ function bindLibraryContext(node,target){
   runtime.context={target,scope,revision:state.library.revision,opener:node};
   const name=target.type==='folder'?state.library.snapshot.folders.find(folder=>folder.id===target.id)?.name:state.lists.find(list=>list.id===target.localIds[0])?.name;
   const menu=$('library-context-menu');$('library-context-name').textContent=name || '';menu.setAttribute('aria-label','Actions for '+name);
+  $('library-context-new-subfolder').hidden=target.type!=='folder';$('library-context-color').hidden=target.type!=='folder';
   $('library-context-delete').disabled=target.type==='folder' && !libraryFolderEmpty(target.id);menu.hidden=false;
   const box=menu.getBoundingClientRect(),viewport=document.documentElement,anchor=node.getBoundingClientRect();
   const x=event.clientX || anchor.left,y=event.clientY || anchor.bottom;
   menu.style.left=Math.max(8,Math.min(x,viewport.clientWidth-box.width-8))+'px';menu.style.top=Math.max(8,Math.min(y,viewport.clientHeight-box.height-8))+'px';
-  if($('library-context-delete').disabled)menu.focus();else $('library-context-delete').focus();
+  $('library-context-rename').focus();
  };
  node.onkeydown=event=>{
   if(event.key==='ContextMenu' || event.key==='F10' && event.shiftKey)node.oncontextmenu(event);
@@ -5682,9 +5723,35 @@ function libraryDropTarget(x,y){
 function showLibraryDragPreview(x,y){
  const preview=$('library-drag-preview'),target=libraryRuntime.drag.target;
  $('library-drag-name').textContent=target.type==='folder'?state.library.snapshot.folders.find(folder=>folder.id===target.id)?.name || 'Folder':state.lists.find(list=>list.id===target.localIds[0])?.name || 'Set';
- preview.setAttribute('data-kind',target.type);preview.hidden=false;
+ preview.setAttribute('data-kind',target.type);$('library-drag-folder-icon').style.color=target.type==='folder'?state.library.snapshot.folders.find(folder=>folder.id===target.id)?.color || '':'';preview.hidden=false;
  const box=preview.getBoundingClientRect(),viewport=document.documentElement;
  preview.style.left=Math.max(8,Math.min(x+16,viewport.clientWidth-box.width-8))+'px';preview.style.top=Math.max(8,Math.min(y+16,viewport.clientHeight-box.height-8))+'px';
+}
+function openLibraryFolderColor(id,opener){
+ const folder=state.library.snapshot.folders.find(folder=>folder.id===id);if(!folder)return;
+ libraryRuntime.colorDraft={id,scope:libraryScope(),revision:state.library.revision,opener};
+ $('library-color-title').textContent='Color: '+folder.name;$('library-color-value').value=folder.color || '#4f46e5';$('library-color-error').textContent='';$('library-color-dialog').showModal();$('library-color-value').focus();
+}
+async function saveLibraryFolderColor(color){
+ const draft=libraryRuntime.colorDraft;if(!draft || !libraryActive(draft.scope))return;
+ if(draft.revision!==state.library.revision || !libraryMutable()){$('library-color-error').textContent='Folders changed. Close this dialog and try again.';return;}
+ if(await saveTeacherLibrary({type:'setFolderColor',id:draft.id,color}) && libraryActive(draft.scope)){$('library-color-dialog').close();renderLibrary();($('library-folder-toggle-'+draft.id) || $('library-search')).focus();}
+ else if(libraryActive(draft.scope))$('library-color-error').textContent=libraryRuntime.message;
+}
+async function shiftLibraryFolder(id,direction){
+ if(!libraryMutable())return;const scope=libraryScope(),folder=state.library.snapshot.folders.find(folder=>folder.id===id);if(!folder)return;
+ const ids=Library.sortFolders(state.library.snapshot,state.library.snapshot.folders.filter(row=>row.parentId===folder.parentId)).map(row=>row.id),index=ids.indexOf(id),next=index+direction;if(next<0 || next>=ids.length)return;
+ [ids[index],ids[next]]=[ids[next],ids[index]];
+ if(await saveTeacherLibrary({type:'reorderFolders',parentId:folder.parentId,folderIds:ids}) && libraryActive(scope))renderLibrary();
+}
+function libraryFolderReorderAt(x,y,drag){
+ if(drag?.target.type!=='folder' || !libraryDragActive(drag))return null;
+ const row=document.elementFromPoint(x,y)?.closest('.library-folder-row');if(!row)return null;
+ const box=row.getBoundingClientRect(),edge=Math.min(10,box.height/3),position=y<=box.top+edge?'before':y>=box.bottom-edge?'after':null;if(!position)return null;
+ const snapshot=state.library.snapshot,source=snapshot.folders.find(folder=>folder.id===drag.target.id),target=snapshot.folders.find(folder=>folder.id===row.getAttribute('data-library-drop'));
+ if(!source || !target || source.id===target.id || source.parentId!==target.parentId)return {row,operation:null,position};
+ const ids=Library.sortFolders(snapshot,snapshot.folders.filter(folder=>folder.parentId===source.parentId)).map(folder=>folder.id).filter(id=>id!==source.id),index=ids.indexOf(target.id)+(position==='after'?1:0);ids.splice(index,0,source.id);
+ return {row,position,operation:{type:'reorderFolders',parentId:source.parentId,folderIds:ids}};
 }
 function libraryMoveOperation(target,destination){
  if(target.type==='folder'){
@@ -5707,14 +5774,14 @@ async function saveLibraryMove(target,destination){
 }
 function clearLibraryDrag(runtime=libraryRuntime){
  const drag=runtime.drag;
- for(const node of runtime.dragHighlights || [])node.classList.toggle('is-drop-target',false);
+ for(const node of runtime.dragHighlights || [])for(const name of ['is-drop-target','is-drop-before','is-drop-after'])node.classList.toggle(name,false);
  drag?.node.classList.toggle('is-dragging',false);runtime.dragHighlights=new Set();runtime.drag=null;
  $('library-drop-root').hidden=true;$('library-drag-preview').hidden=true;if(drag?.started)document.body?.classList.toggle('library-dragging',false);
  if(drag?.node.hasPointerCapture?.(drag.pointerId))drag.node.releasePointerCapture(drag.pointerId);
 }
+function libraryDragActive(drag){return !!drag?.started && libraryActive(drag.scope) && drag.revision===state.library.revision && drag.snapshot===state.library.snapshot && libraryMutable();}
 function libraryDropAllowed(destination,drag=libraryRuntime.drag){
- const runtime=libraryRuntime;
- if(!drag?.started || !libraryActive(drag.scope) || drag.revision!==state.library.revision || drag.snapshot!==state.library.snapshot || runtime.busy || runtime.deleting || runtime.proposal || !libraryEnabled())return false;
+ if(!libraryDragActive(drag))return false;
  try{
   const operation=libraryMoveOperation(drag.target,destination),snapshot=state.library.snapshot;
   if(operation.type==='moveFolder'){
@@ -5739,16 +5806,18 @@ function bindLibraryDrag(node,target,mutable){
   const drag=libraryRuntime.drag;if(drag?.node!==node || drag.pointerId!==event.pointerId)return;
   if(!drag.started && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
   event.preventDefault();drag.started=true;skipClick=true;showLibraryDragPreview(event.clientX,event.clientY);$('library-drop-root').hidden=false;node.classList.toggle('is-dragging',true);document.body?.classList.toggle('library-dragging',true);
-  for(const row of libraryRuntime.dragHighlights)row.classList.toggle('is-drop-target',false);libraryRuntime.dragHighlights.clear();
+  for(const row of libraryRuntime.dragHighlights)for(const name of ['is-drop-target','is-drop-before','is-drop-after'])row.classList.toggle(name,false);libraryRuntime.dragHighlights.clear();
+  const reorder=libraryFolderReorderAt(event.clientX,event.clientY,drag);
+  if(reorder){if(reorder.operation){reorder.row.classList.toggle(reorder.position==='before'?'is-drop-before':'is-drop-after',true);libraryRuntime.dragHighlights.add(reorder.row);}return;}
   const row=libraryDropTarget(event.clientX,event.clientY);
   if(row && libraryDropAllowed(row.getAttribute('data-library-drop') || null,drag)){row.classList.toggle('is-drop-target',true);libraryRuntime.dragHighlights.add(row);}
  };
  node.onpointerup=async event=>{
   const drag=libraryRuntime.drag;if(drag?.node!==node || drag.pointerId!==event.pointerId)return;
-  const row=libraryDropTarget(event.clientX,event.clientY),destination=row?.getAttribute('data-library-drop') || null,valid=!!row && libraryDropAllowed(destination,drag);
+  const reorder=libraryFolderReorderAt(event.clientX,event.clientY,drag),row=libraryDropTarget(event.clientX,event.clientY),destination=row?.getAttribute('data-library-drop') || null,valid=reorder?!!reorder.operation:!!row && libraryDropAllowed(destination,drag);
   if(drag.started){event.preventDefault();event.stopPropagation();}clearLibraryDrag();if(!valid)return;
-  if(await saveLibraryMove(drag.target,destination) && libraryActive(drag.scope)){
-   for(const folder of Library.path(state.library.snapshot,destination))libraryRuntime.expandedFolderIds.add(folder.id);
+  if((reorder?await saveTeacherLibrary(reorder.operation):await saveLibraryMove(drag.target,destination)) && libraryActive(drag.scope)){
+   if(!reorder)for(const folder of Library.path(state.library.snapshot,destination))libraryRuntime.expandedFolderIds.add(folder.id);
    renderLibrary();$('library-search').focus();
   }
  };
@@ -5763,7 +5832,7 @@ function libraryViewRows(){
  const folders=snapshot.folders.filter(f=>matches(f.name) && (query || runtime.view==='folder' && f.parentId===runtime.folderId));
  const lists=state.lists.filter(l=>matches(l.name) && (query || runtime.view==='all' || runtime.view==='unfiled' && !Library.folderOf(snapshot,librarySetId(l)) || runtime.view==='folder' && (Library.folderOf(snapshot,librarySetId(l)) || null)===runtime.folderId));
  const collator=new Intl.Collator('en',{numeric:true,sensitivity:'base'}),compare=(a,b)=>collator.compare(a.name,b.name) || (a.id<b.id?-1:a.id>b.id?1:0);
- return {folders:folders.sort(compare),lists:lists.sort(compare)};
+ return {folders:Library.sortFolders(snapshot,folders),lists:lists.sort(compare)};
 }
 function libraryTreeRows(){
  const runtime=libraryRuntime,snapshot=state.library.snapshot,query=runtime.query.normalize('NFC').trim().toLowerCase();
@@ -5774,7 +5843,7 @@ function libraryTreeRows(){
  for(const folder of snapshot.folders){if(!folders.has(folder.parentId))folders.set(folder.parentId,[]);folders.get(folder.parentId).push(folder);}
  for(const list of state.lists){const parentId=Library.folderOf(snapshot,librarySetId(list)) || null;if(!lists.has(parentId))lists.set(parentId,[]);lists.get(parentId).push(list);}
  const children=parentId=>({
-  folders:(folders.get(parentId)||[]).slice().sort(compare).map(folder=>({folder,children:children(folder.id),expanded:!!query || runtime.expandedFolderIds.has(folder.id)})).filter(row=>matches(row.folder.name) || row.children.folders.length || row.children.lists.length),
+  folders:Library.sortFolders(snapshot,folders.get(parentId)||[]).map(folder=>({folder,children:children(folder.id),expanded:!!query || runtime.expandedFolderIds.has(folder.id)})).filter(row=>matches(row.folder.name) || row.children.folders.length || row.children.lists.length),
   lists:(lists.get(parentId)||[]).filter(list=>matches(list.name)).sort(compare)
  });
  return children(null);
@@ -5803,7 +5872,7 @@ function renderLibraryTree(host,mutable){
    const item=libraryNode('li',undefined,'library-tree-folder'),row=libraryNode('div',undefined,'library-row library-folder-row'+(runtime.folderId===folder.id?' is-selected':''));
    const toggle=libraryButton('',()=>{if(runtime.deleting)return;runtime.folderId=folder.id;runtime.view='folder';runtime.expandedFolderIds.has(folder.id)?runtime.expandedFolderIds.delete(folder.id):runtime.expandedFolderIds.add(folder.id);renderLibrary();$('library-folder-toggle-'+folder.id)?.focus();});
    toggle.className='library-folder-toggle';toggle.title=folder.name;toggle.id='library-folder-toggle-'+folder.id;toggle.disabled=!!runtime.deleting;toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-label',(expanded?'Collapse ':'Expand ')+folder.name);toggle.setAttribute('aria-current',runtime.folderId===folder.id?'location':'false');
-   const chevron=libraryNode('span',expanded?'▾':'▸','library-folder-chevron'),icon=libraryNode('span','▰','library-folder-icon');chevron.setAttribute('aria-hidden','true');icon.setAttribute('aria-hidden','true');toggle.append(chevron,icon,libraryNode('span',folder.name));bindLibraryDrag(toggle,{type:'folder',id:folder.id},mutable);bindLibraryDrop(row,folder.id);row.append(toggle);
+   const chevron=libraryNode('span',expanded?'▾':'▸','library-folder-chevron'),icon=libraryNode('span','▰','library-folder-icon');icon.style.color=folder.color || '';chevron.setAttribute('aria-hidden','true');icon.setAttribute('aria-hidden','true');toggle.append(chevron,icon,libraryNode('span',folder.name));bindLibraryDrag(toggle,{type:'folder',id:folder.id},mutable);bindLibraryDrop(row,folder.id);row.append(toggle);
    bindLibraryContext(toggle,{type:'folder',id:folder.id});bindLibraryDrop(item,folder.id);item.append(row);
    if(expanded){const nested=libraryNode('ul',undefined,'library-tree-children');render(nested,children);if(!children.folders.length && !children.lists.length)nested.append(libraryNode('li','This folder is empty.','hint library-empty'));item.append(nested);}
    parent.append(item);
@@ -5837,6 +5906,8 @@ function renderLibrary(){
  $('library-folder-actions').hidden=!folder;$('library-current-folder').textContent=folder?'Folder: '+folder.name:'';
  for(const id of ['library-new-subfolder','library-rename-folder','library-move-folder'])$(id).disabled=!mutable || !folder;
  $('library-delete-folder').disabled=!mutable || !folder || !libraryFolderEmpty(folder.id);
+ const siblings=folder?Library.sortFolders(snapshot,snapshot.folders.filter(row=>row.parentId===folder.parentId)):[],folderIndex=siblings.findIndex(row=>row.id===folder?.id);
+ $('library-folder-up').disabled=!mutable || folderIndex<=0;$('library-folder-down').disabled=!mutable || folderIndex<0 || folderIndex===siblings.length-1;
  $('library-reload').hidden=libraryStandalone();$('library-reload').disabled=!!runtime.busy || !!runtime.deleting;
  $('library-retry').hidden=!runtime.proposal;$('library-retry').disabled=!!runtime.busy;$('library-dismiss').hidden=!runtime.proposal;
  $('library-save-restored').hidden=state.library.authority!=='restored' || libraryStandalone();$('library-save-restored').disabled=!!runtime.busy;
@@ -10840,17 +10911,18 @@ let listDraft=null,importRequest=0;
 function draftWords(){return wordsUnique($('create-list-words').value.split(/\r?\n/));}
 function draftDefinitions(ws){const defs=dictionary();ws.forEach(w=>{if(listDraft.defs[w])defs[w]=listDraft.defs[w];});return defs;}
 function editorStatus(message){$('list-editor-status').textContent=message;}
-function openListEditor(l){
+function openListEditor(l,renameOnly=false){
  listDraft={id:l?.id||null,defs:{...(l?.defs||{})},folderId:typeof libraryDestination==='function'?libraryDestination():null};
  $('create-list-form').reset();$('create-list-grade-field').hidden=!!l;$('create-list-grade').value=String(l?.generationSettings?.readingLevel||5);$('create-list-name').setCustomValidity('');$('create-list-words').setCustomValidity('');
- $('create-list-title').textContent=entryPage==='teacher'?(l?'Edit words':'Create a set'):(l?'Edit word list':'Create a word list');
- $('create-list-intro').textContent=l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose a grade preset, and add its words.':'Give your list a name, then add or import the words to practice.';
+ $('create-list-words-field').hidden=renameOnly;$('create-list-word-tools').hidden=renameOnly;
+ $('create-list-title').textContent=renameOnly?'Rename set':entryPage==='teacher'?(l?'Edit words':'Create a set'):(l?'Edit word list':'Create a word list');
+ $('create-list-intro').textContent=renameOnly?'Update the set name, then save your changes.':l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose a grade preset, and add its words.':'Give your list a name, then add or import the words to practice.';
  $('create-list-folder').hidden=!!l || !libraryEnabled();$('create-list-folder').textContent='Folder: '+libraryDestinationText(listDraft.folderId);
  $('create-list-name').value=l?.name||'';$('create-list-words').value=l?l.words.join('\n'):'';
  $('save-list-draft').textContent=l?'Save changes':entryPage==='teacher'?'Create set':'Create this list';$('save-list-draft').disabled=false;
  $('split-list').hidden=true;
  $('split-list').textContent=l?'Split into new lists':'Split into lists';
- resetWordListUpload();$('word-list-upload').open=false;
+ resetWordListUpload();if(renameOnly)$('word-list-upload').hidden=true;$('word-list-upload').open=false;
  editorStatus('');$('create-list-dialog').showModal();$('create-list-name').focus();
 }
 $('new-list').onclick=async()=>{if(entryPage==='teacher' && !$('prepare-share-screen').hidden){if(!await leaveTeacherSetWorkspace())return;show('setup-screen');}openListEditor(null);};

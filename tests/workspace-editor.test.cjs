@@ -24,7 +24,7 @@ function harness() {
   ai:{role:'teacher',token:'teacher-a'},state:{lists:[],learning:{},familiar:{},settings:{selected:{}}},
   save:()=>true,now:()=> 'now',newListId:()=> 'new-id',status:message=>events.push('status:'+message),
   renderStudyImage(){},initTeacher(){},initDictation(){},initSharedReview(){},prefillTroySentence(){},renderRecordingControls(){},
-  backToSetup(){},show(){},speech:false,sharedReview:null,
+  wordListCanSave:()=>true,backToSetup(){},show(){},speech:false,sharedReview:null,
   stopRecording:()=>events.push('stop'),refreshSetWorkspace:async()=>events.push('refresh'),confirm:()=>true,
  });
  vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);

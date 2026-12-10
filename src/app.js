@@ -253,13 +253,13 @@ function openListEditor(l,renameOnly=false){
  $('create-list-form').reset();$('create-list-grade-field').hidden=!!l;$('create-list-grade').value=String(l?.generationSettings?.readingLevel||5);$('create-list-name').setCustomValidity('');$('create-list-words').setCustomValidity('');
  $('create-list-words-field').hidden=renameOnly;$('create-list-word-tools').hidden=renameOnly;
  $('create-list-title').textContent=renameOnly?'Rename set':entryPage==='teacher'?(l?'Edit words':'Create a set'):(l?'Edit word list':'Create a word list');
- $('create-list-intro').textContent=renameOnly?'Update the set name, then save your changes.':l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose a grade preset, and add its words.':'Give your list a name, then add or import the words to practice.';
+ $('create-list-intro').textContent=renameOnly?'Update the set name, then save your changes.':l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose how to add words, then review and save.':'Give your list a name, then add or import the words to practice.';
  $('create-list-folder').hidden=!!l || !libraryEnabled();$('create-list-folder').textContent='Folder: '+libraryDestinationText(listDraft.folderId);
  $('create-list-name').value=l?.name||'';$('create-list-words').value=l?l.words.join('\n'):'';
  $('save-list-draft').textContent=l?'Save changes':entryPage==='teacher'?'Create set':'Create this list';$('save-list-draft').disabled=false;
  $('split-list').hidden=true;
  $('split-list').textContent=l?'Split into new lists':'Split into lists';
- resetWordListUpload();if(renameOnly)$('word-list-upload').hidden=true;$('word-list-upload').open=false;
+ resetWordListUpload();if(renameOnly){$('word-entry-methods').hidden=true;$('create-list-save-cost').hidden=true;$('create-list-words-field').hidden=true;$('create-list-word-tools').hidden=true;}
  editorStatus('');$('create-list-dialog').showModal();$('create-list-name').focus();
 }
 $('new-list').onclick=async()=>{if(entryPage==='teacher' && !$('prepare-share-screen').hidden){if(!await leaveTeacherSetWorkspace())return;show('setup-screen');}openListEditor(null);};
@@ -273,7 +273,7 @@ $('create-list-words').oninput=()=>{
  $('split-list').hidden=draftWords().length<=Vocabulary.MAX_WORDS;
 };
 $('create-list-form').onsubmit=async e=>{
- e.preventDefault();if(!listDraft||$('save-list-draft').disabled)return;
+ e.preventDefault();if(!listDraft||$('save-list-draft').disabled||!wordListCanSave())return;
  const owner=state,token=ai.token;
  const name=$('create-list-name').value.trim();
  let ws;try{ws=Vocabulary.normalizeWords(draftWords());}catch(error){editorStatus(error.message+' Split the list into smaller lists if needed.');return;}

@@ -1,20 +1,45 @@
-let wordListUpload={version:0,source:null,url:'',busy:false,review:null};
+let wordListUpload={version:0,source:null,url:'',busy:false,review:null,mode:'manual',stage:'source'};
+function wordListCanSave() {
+ return !wordListUpload.busy && (wordListUpload.mode!=='upload' || wordListUpload.stage==='review');
+}
+function renderWordListEntry() {
+ const teacher=entryPage==='teacher' && ai.role==='teacher' && !!ai.token;
+ const upload=teacher && wordListUpload.mode==='upload',review=wordListUpload.stage==='review';
+ $('word-entry-methods').hidden=!teacher;
+ $('word-entry-manual').setAttribute('aria-pressed',String(!upload));
+ $('word-entry-upload').setAttribute('aria-pressed',String(upload));
+ $('word-list-upload').hidden=!upload;
+ $('word-list-source-controls').hidden=review;
+ $('word-list-review').hidden=!review;
+ $('create-list-words-field').hidden=upload && !review;
+ $('create-list-words').required=!upload || review;
+ $('word-list-source-figure').hidden=!upload || !wordListUpload.url;
+ $('word-list-preview').classList.toggle('has-image',upload && review && !!wordListUpload.url);
+ $('word-list-uncertain').hidden=!upload || !review;
+ $('word-list-extract').hidden=!upload || review;
+ $('word-list-cost').hidden=!upload || review;
+ $('save-list-draft').hidden=upload && !review;
+ $('create-list-save-cost').hidden=!teacher || upload && !review;
+ $('word-list-return').hidden=!draftWords().length;
+ $('create-list-word-tools').hidden=upload;
+}
 function resetWordListUpload() {
  wordListUpload.version++;
  if(wordListUpload.url)URL.revokeObjectURL(wordListUpload.url);
  wordListUpload.source=null;wordListUpload.url='';wordListUpload.review=null;
- $('word-list-file').value='';$('word-list-source-text').value='';$('word-list-candidates').value='';
+ wordListUpload.mode='manual';wordListUpload.stage='source';
+ $('word-list-file').value='';$('word-list-source-text').value='';$('word-list-paste').open=false;
  $('word-list-source-image').removeAttribute('src');$('word-list-source-figure').hidden=true;
- $('word-list-text-input').hidden=false;$('word-list-review').hidden=true;$('word-list-clear').hidden=true;
+ $('word-list-text-input').hidden=false;$('word-list-clear').hidden=true;
  $('word-list-status').textContent='';$('word-list-uncertain').textContent='';
  $('word-list-preview').classList.toggle('has-image',false);
- $('word-list-upload').hidden=entryPage!=='teacher' || ai.role!=='teacher' || !ai.token;
  setWordListUploadBusy(false);
+ renderWordListEntry();
 }
 function setWordListUploadBusy(busy) {
  if(busy===wordListUpload.busy)return;
  wordListUpload.busy=busy;
- for(const id of ['word-list-file','word-list-source-text','word-list-candidates','word-list-extract','word-list-add','save-list-draft','import-csv','create-import-terms','split-list'])$(id).disabled=busy;
+ for(const id of ['word-list-file','word-list-source-text','create-list-words','word-list-extract','word-entry-manual','word-entry-upload','word-list-change','word-list-return','word-list-clear','save-list-draft','import-csv','create-import-terms','split-list'])$(id).disabled=busy;
 }
 function wordListUploadCurrent(snapshot) {
  return wordListUpload.version===snapshot.version && listDraft===snapshot.draft && state===snapshot.owner
@@ -29,17 +54,22 @@ async function wordListUploadBase64(blob) {
  return btoa(binary);
 }
 function initWordListUpload() {
- $('word-list-clear').onclick=()=>{if(!$('save-list-draft').disabled || wordListUpload.busy)resetWordListUpload();};
+ const available=()=>!wordListUpload.busy && !$('save-list-draft').disabled;
+ $('word-entry-manual').onclick=()=>{if(!available())return;wordListUpload.mode='manual';renderWordListEntry();$('create-list-words').focus();};
+ $('word-entry-upload').onclick=()=>{if(!available())return;wordListUpload.mode='upload';renderWordListEntry();if(wordListUpload.stage==='source')$('word-list-file').focus();};
+ $('word-list-change').onclick=()=>{if(!available())return;wordListUpload.stage='source';renderWordListEntry();$('word-list-file').focus();};
+ $('word-list-return').onclick=()=>{if(!available() || !draftWords().length)return;wordListUpload.stage='review';renderWordListEntry();$('create-list-words').focus();};
+ $('word-list-clear').onclick=()=>{if(!available())return;resetWordListUpload();wordListUpload.mode='upload';renderWordListEntry();$('word-list-file').focus();};
  $('create-list-dialog').addEventListener('close',resetWordListUpload);
  $('word-list-source-text').oninput=()=>{
-  wordListUpload.version++;wordListUpload.review=null;$('word-list-review').hidden=true;$('word-list-candidates').value='';$('word-list-status').textContent='';
+  wordListUpload.version++;wordListUpload.review=null;$('word-list-status').textContent='';
   try {WordListImport.validateSourceText($('word-list-source-text').value);}
   catch(error){$('word-list-status').textContent=error.message;}
  };
  $('word-list-file').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';
   if(!file || !listDraft || wordListUpload.busy || $('save-list-draft').disabled)return;
-  resetWordListUpload();const snapshot=wordListUploadSnapshot();
+  resetWordListUpload();wordListUpload.mode='upload';renderWordListEntry();const snapshot=wordListUploadSnapshot();
   setWordListUploadBusy(true);$('word-list-status').textContent='Reading source...';
   try {
    if(/\.(txt|csv|tsv)$/i.test(file.name)) {
@@ -50,14 +80,15 @@ function initWordListUpload() {
     WordListImport.validateSourceText(text);
     if(!wordListUploadCurrent(snapshot))return;
     $('word-list-source-text').value=text;
+    $('word-list-paste').open=true;
    } else {
     const {image,blob}=await processTermImage(file),base64=await wordListUploadBase64(blob);
     if(!wordListUploadCurrent(snapshot))return;
     wordListUpload.source={image,base64};wordListUpload.url=URL.createObjectURL(blob);
     $('word-list-source-image').src=wordListUpload.url;$('word-list-source-figure').hidden=false;
-    $('word-list-text-input').hidden=true;$('word-list-preview').classList.toggle('has-image',true);
+    $('word-list-text-input').hidden=true;
    }
-   $('word-list-clear').hidden=false;$('word-list-status').textContent='Source ready. Choose Extract words, then check the results.';
+   $('word-list-clear').hidden=false;renderWordListEntry();$('word-list-status').textContent='Source ready. Choose Extract words, then check the results.';
   }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent=error.message;}
   finally{if(wordListUploadCurrent(snapshot))setWordListUploadBusy(false);}
  };
@@ -74,23 +105,15 @@ function initWordListUpload() {
    if(!wordListUploadCurrent(snapshot))return;
    if(!Array.isArray(result.words) || !Array.isArray(result.uncertain) || result.uncertain.some(word=>!result.words.includes(word)))throw Error('The word list response was incomplete. Try again.');
    const checked=WordListImport.validateResult({tooMany:false,words:result.words.map(word=>({word,uncertain:result.uncertain.includes(word)}))});
-   $('word-list-candidates').value=checked.words.join('\n');$('word-list-review').hidden=false;
-   wordListUpload.review=snapshot;
-   $('word-list-uncertain').textContent=checked.uncertain.length?'Check these readings carefully: '+checked.uncertain.join(', '):'Check every word against the source before adding it.';
-   $('word-list-status').textContent=checked.words.length+' words found. Edit the draft below, then choose Add words to list.';
-   setWordListUploadBusy(false);$('word-list-candidates').focus();
-  }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent='Could not extract words: '+error.message;}
-  finally{if(wordListUploadCurrent(snapshot))setWordListUploadBusy(false);}
- };
- $('word-list-add').onclick=()=>{
-  if(!listDraft || wordListUpload.busy || $('save-list-draft').disabled || $('word-list-review').hidden || !wordListUpload.review || !wordListUploadCurrent(wordListUpload.review))return;
-  try {
-   const candidates=Vocabulary.normalizeWords($('word-list-candidates').value.split(/\r?\n/).map(word=>word.trim()).filter(Boolean));
-   if(!candidates.length)throw Error('Keep at least one word in the extraction draft.');
-   const words=Vocabulary.normalizeWords([...draftWords(),...candidates]);
+   const before=Vocabulary.normalizeWords(draftWords());
+   const words=Vocabulary.normalizeWords([...before,...checked.words]);
    $('create-list-words').value=words.join('\n');$('create-list-words').setCustomValidity('');$('split-list').hidden=true;
-   $('word-list-status').textContent='Words added to the list above. Review it, then save when ready.';
-   editorStatus('Extracted words added to your draft. Nothing has been saved yet.');
-  }catch(error){$('word-list-status').textContent=error.message;}
+   wordListUpload.mode='upload';wordListUpload.stage='review';
+   wordListUpload.review=snapshot;
+   $('word-list-uncertain').textContent=checked.uncertain.length?'Check these readings carefully: '+checked.uncertain.join(', '):'Check every word against the source before saving.';
+   $('word-list-status').textContent=words.length===before.length?'These words are already in your draft. Review and save when ready.':'Words added to your draft. Review and save when ready.';
+   setWordListUploadBusy(false);renderWordListEntry();$('create-list-words').setSelectionRange(0,0);$('create-list-words').focus();
+  }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent='Could not extract words: '+error.message;}
+  finally{if(wordListUploadCurrent(snapshot)){setWordListUploadBusy(false);renderWordListEntry();}}
  };
 }

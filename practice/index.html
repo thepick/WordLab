@@ -123,8 +123,23 @@ h2{margin:.1rem 0 1rem;font-size:1.2rem}
 .practice-head{align-items:flex-start;flex-direction:column}
 }
 dialog.tools-dialog{width:min(760px,calc(100vw - 28px));max-height:90vh;overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--line);border-radius:var(--panel-radius);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
-dialog.create-list-dialog{width:min(560px,calc(100vw - 28px))}
-.create-list-form{display:grid;gap:var(--space)}
+dialog.create-list-dialog{width:min(820px,calc(100vw - 28px));overflow:hidden}
+.tools-panel.create-list-form{display:flex;flex-direction:column;max-height:90vh;max-height:90dvh;padding:0;gap:0}
+.create-list-body{padding:18px;overflow:auto;min-height:0;display:grid;gap:16px}
+.create-list-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.word-entry-methods{display:flex;flex-wrap:wrap;gap:8px}
+.word-entry-methods button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--button-ink)}
+.create-list-footer{flex-shrink:0;padding:12px 18px;background:var(--panel);border-top:1px solid var(--line)}
+.create-list-footer .row{gap:12px}
+.create-list-footer :is(.hint,.status){margin:0 0 8px}
+#create-list-word-tools .actions{margin-top:12px}
+#word-list-upload{margin:0}
+#word-list-review{align-items:start;gap:8px}
+#word-list-review p{flex:1}
+#word-list-source-text{min-height:6rem}
+#word-list-paste[open] summary{margin-bottom:8px}
+#word-list-source-figure{min-width:0}
+@media(max-width:600px){.create-list-details{grid-template-columns:minmax(0,1fr);gap:12px}.create-list-body{padding:14px;gap:12px}.create-list-footer{padding:10px 14px}.create-list-footer .hint{font-size:.8rem}}
 .create-list-form textarea{min-height:10rem}
 .create-list-form .tools-heading{margin-bottom:0}
 dialog.tools-dialog::backdrop{background:#111827aa;backdrop-filter:blur(3px)}
@@ -185,14 +200,14 @@ a { color: var(--accent); text-underline-offset: .18em; }
 #vocab-form details > .stack, #vocab-filters > .settings { padding-top: .75rem; }
 #vocab-cloze-help { margin: .35rem 0 0; }
 #ai-qr-result img { display: block; width: min(100%, 300px); height: auto; }
-#word-list-upload { margin: 14px 0; }
+
 #word-list-upload > .stack { padding-top: 12px; }
 .word-list-preview { display: grid; gap: 20px; align-items: start; }
 .word-list-preview.has-image { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 #word-list-source-figure { margin: 0; min-width: 0; }
 #word-list-source-image { display: block; max-width: 100%; max-height: 440px; object-fit: contain; background: white; }
 #word-list-source-figure figcaption { margin-top: 8px; color: var(--muted); font-size: .875rem; }
-#word-list-candidates { min-height: 240px; }
+
 #word-list-status:empty { display: none; }
 @media (max-width: 600px) { .word-list-preview.has-image { grid-template-columns: minmax(0,1fr); } }
 #mode-help:empty, #ai-progress:empty, #ai-publish-status:empty { display: none; }
@@ -1044,31 +1059,38 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 1090dfbd880a</span></div><button id="done-tools">Close</button></div>
-</div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form"><div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Give your list a name, then add or import the words to practice.</p></div><div class="stack"><div><p id="create-list-folder" class="hint" hidden></p><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div><div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select><p class="hint">Copies your grade defaults into this set. You can adjust them in Prepare &amp; share.</p></div><div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help" required></textarea><div id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</div></div></div><details id="word-list-upload" hidden>
- <summary>Upload word list</summary>
- <div class="stack">
-  <p>Extract spelling or vocabulary words from a workbook screenshot, a text file, or pasted text. Review the words before adding them to your list.</p>
-  <label for="word-list-file">Choose a screenshot or text file</label>
-  <input id="word-list-file" type="file" accept="image/png,image/jpeg,image/webp,.txt,.csv,.tsv" aria-describedby="word-list-file-help">
-  <p id="word-list-file-help" class="hint">JPEG, PNG, or still WebP up to 10 MB, or TXT, CSV, or TSV with up to 20000 characters. Up to 200 words per list.</p>
-  <div id="word-list-text-input"><label for="word-list-source-text">Or paste text to extract</label><textarea id="word-list-source-text" rows="4" aria-describedby="word-list-file-help word-list-status" placeholder="Paste a numbered word list or workbook text here."></textarea></div>
-  <div class="actions"><button id="word-list-clear" type="button" class="ghost" hidden>Clear upload</button></div>
-  <p id="word-list-cost" class="hint">Extract words uses OpenAI through your saved OpenAI key and paid credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
-  <div class="actions"><button id="word-list-extract" type="button" class="secondary" aria-describedby="word-list-cost">Extract words</button></div>
-  <p id="word-list-status" class="status" role="status" aria-live="polite"></p>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 455714d9ac5f</span></div><button id="done-tools">Close</button></div>
+</div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
+ <div class="create-list-body">
+  <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>
+  <p id="create-list-folder" class="hint" hidden></p>
+  <div class="create-list-details"><div><label for="create-list-name">Name</label><input id="create-list-name" type="text" maxlength="80" autocomplete="off" placeholder="For example, Week 3 spelling" required autofocus></div>
+   <div id="create-list-grade-field"><label for="create-list-grade">Grade preset for this new set</label><select id="create-list-grade"><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5" selected>Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select></div></div>
+  <div id="word-entry-methods" class="word-entry-methods" role="group" aria-label="How to add words" hidden><button id="word-entry-manual" type="button" class="secondary" aria-pressed="true">Type or paste</button><button id="word-entry-upload" type="button" class="secondary" aria-pressed="false">Upload image or file</button></div>
+  <section id="word-list-upload" class="stack" aria-label="Extract words from a source" hidden>
+   <div id="word-list-source-controls" class="stack">
+    <p class="hint">Choose a workbook screenshot or text file. Extract words, then check them before saving.</p>
+    <label for="word-list-file">Choose a screenshot or text file</label><input id="word-list-file" type="file" accept="image/png,image/jpeg,image/webp,.txt,.csv,.tsv" aria-describedby="word-list-file-help">
+    <p id="word-list-file-help" class="hint">JPEG, PNG, or still WebP up to 10 MB, or TXT, CSV, or TSV with up to 20000 characters. Up to 200 words per list.</p>
+    <div id="word-list-text-input"><details id="word-list-paste"><summary>Or extract from pasted text</summary><label for="word-list-source-text">Workbook text to extract</label><textarea id="word-list-source-text" rows="4" aria-describedby="word-list-file-help word-list-status" placeholder="Paste a numbered word list or workbook text here."></textarea></details></div>
+    <div class="actions"><button id="word-list-clear" type="button" class="ghost" hidden>Clear source</button><button id="word-list-return" type="button" class="ghost" hidden>Return to words</button></div>
+   </div>
+   <div id="word-list-review" class="row between" hidden><p class="hint">Review your words against the source. Changes stay in this draft until you save.</p><button id="word-list-change" type="button" class="ghost small">Change source</button></div>
+  </section>
   <div id="word-list-preview" class="word-list-preview">
    <figure id="word-list-source-figure" hidden><img id="word-list-source-image" alt="Workbook screenshot to check against the extracted words"><figcaption>Source screenshot</figcaption></figure>
-   <div id="word-list-review" class="stack" hidden>
-    <label for="word-list-candidates">Extracted words - review and edit</label>
-    <textarea id="word-list-candidates" rows="10" spellcheck="false" aria-describedby="word-list-uncertain"></textarea>
-    <p id="word-list-uncertain" class="hint"></p>
-    <div class="actions"><button id="word-list-add" type="button" class="secondary">Add words to list</button></div>
-   </div>
+   <div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help word-list-uncertain" required></textarea><p id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</p><p id="word-list-uncertain" class="hint"></p></div>
   </div>
+  <details id="create-list-word-tools"><summary>Other import and export options</summary><div class="actions"><button id="create-import-terms" type="button" class="secondary">Import Set</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><button id="copy-list" type="button" class="ghost">Copy as CSV</button></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p></details>
+  <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
  </div>
-</details>
-<div id="create-list-word-tools"><div class="actions"><button id="create-import-terms" type="button" class="secondary">Import terms, definitions, and images</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><details><summary>Export words</summary><button id="copy-list" type="button" class="ghost">Copy as CSV</button></details></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p></div><input id="csv-file" type="file" accept=".csv,text/csv" hidden><div id="list-editor-status" class="status" role="status" aria-live="polite"></div><div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button><button id="save-list-draft" type="submit">Create this list</button></div></form></dialog>
+ <footer class="create-list-footer">
+  <p id="word-list-status" class="status" role="status" aria-live="polite"></p><div id="list-editor-status" class="status" role="status" aria-live="polite"></div>
+  <p id="word-list-cost" class="hint" hidden>Extract words uses OpenAI through your saved OpenAI key and paid credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
+  <p id="create-list-save-cost" class="hint" hidden>Saving word changes prepares paid AI recordings. Existing recordings are reused. Student links change only when you publish or update them.</p>
+  <div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button><button id="word-list-extract" type="button" aria-describedby="word-list-cost" hidden>Extract words</button><button id="save-list-draft" type="submit">Create this list</button></div>
+ </footer>
+</form></dialog>
 <section id="practice-screen" class="screen practice panel" hidden><div class="practice-head"><div><div id="list-name-practice" class="hint"></div><h1>Listen, then spell</h1></div><button id="pause-button" class="ghost">Pause practice <span class="kbd">Esc</span></button></div><div id="spelling-mastery" class="mastery-meter"><div class="mastery-meta"><span class="mastery-label">Progress toward mastery</span><span class="mastery-percent"></span></div><div id="mastery-progress" class="progressline" role="progressbar" aria-label="Progress toward mastery" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0"><div id="progress-fill" class="progressfill"></div></div><div class="mastery-foot"><span id="progress-text" class="mastery-count" aria-live="polite"></span><span id="round-text"></span></div><p class="hint">Two correct spellings in a row to master each word.</p></div><div id="tiles" class="tiles" aria-label="Word progress"></div>
 <div class="prompt"><div class="actions" style="justify-content:center"><button id="replay-button" class="secondary">Replay word <span class="kbd">R</span></button><button id="slow-replay" class="ghost">Replay slowly <span class="kbd">S</span></button></div><div id="definition" class="definition"></div><form id="answer-form"><div id="spelling-correction" class="correction" hidden><span>Correct answer</span><strong></strong><span>Type it to continue.</span><p class="correction-detail" hidden></p></div><label class="sr" for="answer-input">Type the word you hear</label><input id="answer-input" class="word-input" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"><div class="hint">Type the word and press Enter to submit your answer.</div><div class="actions" style="justify-content:center;margin-top:10px"><button id="dont-know" type="button" class="ghost">I’m not sure</button><button id="submit-answer" type="submit">Submit answer</button></div></form></div><div id="feedback" class="feedback" aria-live="polite"></div></section>
 <section id="summary-screen" class="screen panel" hidden><div class="row between"><div><div id="summary-list" class="hint"></div><h1 id="summary-title">Practice summary</h1></div><button id="summary-setup" class="ghost">Return to setup</button></div><div id="summary-stats" class="summary-stat"></div><div class="grid section"><div><h2>Words for more practice</h2><div id="missed-empty" class="hint">No words need additional review from this session.</div><ol id="missed-list" class="missed"></ol><div class="actions"><button id="practice-missed" disabled>Practice these words</button><button id="copy-missed" class="secondary" disabled>Copy review words</button></div></div><div><details><summary>Recent practice sessions</summary><ol id="history-list" class="history"></ol></details></div></div></section>
@@ -10696,23 +10718,48 @@ const WordListImport=(()=>{
 })();
 if(typeof module==='object' && module.exports)module.exports=WordListImport;
 
-let wordListUpload={version:0,source:null,url:'',busy:false,review:null};
+let wordListUpload={version:0,source:null,url:'',busy:false,review:null,mode:'manual',stage:'source'};
+function wordListCanSave() {
+ return !wordListUpload.busy && (wordListUpload.mode!=='upload' || wordListUpload.stage==='review');
+}
+function renderWordListEntry() {
+ const teacher=entryPage==='teacher' && ai.role==='teacher' && !!ai.token;
+ const upload=teacher && wordListUpload.mode==='upload',review=wordListUpload.stage==='review';
+ $('word-entry-methods').hidden=!teacher;
+ $('word-entry-manual').setAttribute('aria-pressed',String(!upload));
+ $('word-entry-upload').setAttribute('aria-pressed',String(upload));
+ $('word-list-upload').hidden=!upload;
+ $('word-list-source-controls').hidden=review;
+ $('word-list-review').hidden=!review;
+ $('create-list-words-field').hidden=upload && !review;
+ $('create-list-words').required=!upload || review;
+ $('word-list-source-figure').hidden=!upload || !wordListUpload.url;
+ $('word-list-preview').classList.toggle('has-image',upload && review && !!wordListUpload.url);
+ $('word-list-uncertain').hidden=!upload || !review;
+ $('word-list-extract').hidden=!upload || review;
+ $('word-list-cost').hidden=!upload || review;
+ $('save-list-draft').hidden=upload && !review;
+ $('create-list-save-cost').hidden=!teacher || upload && !review;
+ $('word-list-return').hidden=!draftWords().length;
+ $('create-list-word-tools').hidden=upload;
+}
 function resetWordListUpload() {
  wordListUpload.version++;
  if(wordListUpload.url)URL.revokeObjectURL(wordListUpload.url);
  wordListUpload.source=null;wordListUpload.url='';wordListUpload.review=null;
- $('word-list-file').value='';$('word-list-source-text').value='';$('word-list-candidates').value='';
+ wordListUpload.mode='manual';wordListUpload.stage='source';
+ $('word-list-file').value='';$('word-list-source-text').value='';$('word-list-paste').open=false;
  $('word-list-source-image').removeAttribute('src');$('word-list-source-figure').hidden=true;
- $('word-list-text-input').hidden=false;$('word-list-review').hidden=true;$('word-list-clear').hidden=true;
+ $('word-list-text-input').hidden=false;$('word-list-clear').hidden=true;
  $('word-list-status').textContent='';$('word-list-uncertain').textContent='';
  $('word-list-preview').classList.toggle('has-image',false);
- $('word-list-upload').hidden=entryPage!=='teacher' || ai.role!=='teacher' || !ai.token;
  setWordListUploadBusy(false);
+ renderWordListEntry();
 }
 function setWordListUploadBusy(busy) {
  if(busy===wordListUpload.busy)return;
  wordListUpload.busy=busy;
- for(const id of ['word-list-file','word-list-source-text','word-list-candidates','word-list-extract','word-list-add','save-list-draft','import-csv','create-import-terms','split-list'])$(id).disabled=busy;
+ for(const id of ['word-list-file','word-list-source-text','create-list-words','word-list-extract','word-entry-manual','word-entry-upload','word-list-change','word-list-return','word-list-clear','save-list-draft','import-csv','create-import-terms','split-list'])$(id).disabled=busy;
 }
 function wordListUploadCurrent(snapshot) {
  return wordListUpload.version===snapshot.version && listDraft===snapshot.draft && state===snapshot.owner
@@ -10727,17 +10774,22 @@ async function wordListUploadBase64(blob) {
  return btoa(binary);
 }
 function initWordListUpload() {
- $('word-list-clear').onclick=()=>{if(!$('save-list-draft').disabled || wordListUpload.busy)resetWordListUpload();};
+ const available=()=>!wordListUpload.busy && !$('save-list-draft').disabled;
+ $('word-entry-manual').onclick=()=>{if(!available())return;wordListUpload.mode='manual';renderWordListEntry();$('create-list-words').focus();};
+ $('word-entry-upload').onclick=()=>{if(!available())return;wordListUpload.mode='upload';renderWordListEntry();if(wordListUpload.stage==='source')$('word-list-file').focus();};
+ $('word-list-change').onclick=()=>{if(!available())return;wordListUpload.stage='source';renderWordListEntry();$('word-list-file').focus();};
+ $('word-list-return').onclick=()=>{if(!available() || !draftWords().length)return;wordListUpload.stage='review';renderWordListEntry();$('create-list-words').focus();};
+ $('word-list-clear').onclick=()=>{if(!available())return;resetWordListUpload();wordListUpload.mode='upload';renderWordListEntry();$('word-list-file').focus();};
  $('create-list-dialog').addEventListener('close',resetWordListUpload);
  $('word-list-source-text').oninput=()=>{
-  wordListUpload.version++;wordListUpload.review=null;$('word-list-review').hidden=true;$('word-list-candidates').value='';$('word-list-status').textContent='';
+  wordListUpload.version++;wordListUpload.review=null;$('word-list-status').textContent='';
   try {WordListImport.validateSourceText($('word-list-source-text').value);}
   catch(error){$('word-list-status').textContent=error.message;}
  };
  $('word-list-file').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';
   if(!file || !listDraft || wordListUpload.busy || $('save-list-draft').disabled)return;
-  resetWordListUpload();const snapshot=wordListUploadSnapshot();
+  resetWordListUpload();wordListUpload.mode='upload';renderWordListEntry();const snapshot=wordListUploadSnapshot();
   setWordListUploadBusy(true);$('word-list-status').textContent='Reading source...';
   try {
    if(/\.(txt|csv|tsv)$/i.test(file.name)) {
@@ -10748,14 +10800,15 @@ function initWordListUpload() {
     WordListImport.validateSourceText(text);
     if(!wordListUploadCurrent(snapshot))return;
     $('word-list-source-text').value=text;
+    $('word-list-paste').open=true;
    } else {
     const {image,blob}=await processTermImage(file),base64=await wordListUploadBase64(blob);
     if(!wordListUploadCurrent(snapshot))return;
     wordListUpload.source={image,base64};wordListUpload.url=URL.createObjectURL(blob);
     $('word-list-source-image').src=wordListUpload.url;$('word-list-source-figure').hidden=false;
-    $('word-list-text-input').hidden=true;$('word-list-preview').classList.toggle('has-image',true);
+    $('word-list-text-input').hidden=true;
    }
-   $('word-list-clear').hidden=false;$('word-list-status').textContent='Source ready. Choose Extract words, then check the results.';
+   $('word-list-clear').hidden=false;renderWordListEntry();$('word-list-status').textContent='Source ready. Choose Extract words, then check the results.';
   }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent=error.message;}
   finally{if(wordListUploadCurrent(snapshot))setWordListUploadBusy(false);}
  };
@@ -10772,24 +10825,16 @@ function initWordListUpload() {
    if(!wordListUploadCurrent(snapshot))return;
    if(!Array.isArray(result.words) || !Array.isArray(result.uncertain) || result.uncertain.some(word=>!result.words.includes(word)))throw Error('The word list response was incomplete. Try again.');
    const checked=WordListImport.validateResult({tooMany:false,words:result.words.map(word=>({word,uncertain:result.uncertain.includes(word)}))});
-   $('word-list-candidates').value=checked.words.join('\n');$('word-list-review').hidden=false;
-   wordListUpload.review=snapshot;
-   $('word-list-uncertain').textContent=checked.uncertain.length?'Check these readings carefully: '+checked.uncertain.join(', '):'Check every word against the source before adding it.';
-   $('word-list-status').textContent=checked.words.length+' words found. Edit the draft below, then choose Add words to list.';
-   setWordListUploadBusy(false);$('word-list-candidates').focus();
-  }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent='Could not extract words: '+error.message;}
-  finally{if(wordListUploadCurrent(snapshot))setWordListUploadBusy(false);}
- };
- $('word-list-add').onclick=()=>{
-  if(!listDraft || wordListUpload.busy || $('save-list-draft').disabled || $('word-list-review').hidden || !wordListUpload.review || !wordListUploadCurrent(wordListUpload.review))return;
-  try {
-   const candidates=Vocabulary.normalizeWords($('word-list-candidates').value.split(/\r?\n/).map(word=>word.trim()).filter(Boolean));
-   if(!candidates.length)throw Error('Keep at least one word in the extraction draft.');
-   const words=Vocabulary.normalizeWords([...draftWords(),...candidates]);
+   const before=Vocabulary.normalizeWords(draftWords());
+   const words=Vocabulary.normalizeWords([...before,...checked.words]);
    $('create-list-words').value=words.join('\n');$('create-list-words').setCustomValidity('');$('split-list').hidden=true;
-   $('word-list-status').textContent='Words added to the list above. Review it, then save when ready.';
-   editorStatus('Extracted words added to your draft. Nothing has been saved yet.');
-  }catch(error){$('word-list-status').textContent=error.message;}
+   wordListUpload.mode='upload';wordListUpload.stage='review';
+   wordListUpload.review=snapshot;
+   $('word-list-uncertain').textContent=checked.uncertain.length?'Check these readings carefully: '+checked.uncertain.join(', '):'Check every word against the source before saving.';
+   $('word-list-status').textContent=words.length===before.length?'These words are already in your draft. Review and save when ready.':'Words added to your draft. Review and save when ready.';
+   setWordListUploadBusy(false);renderWordListEntry();$('create-list-words').setSelectionRange(0,0);$('create-list-words').focus();
+  }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent='Could not extract words: '+error.message;}
+  finally{if(wordListUploadCurrent(snapshot)){setWordListUploadBusy(false);renderWordListEntry();}}
  };
 }
 
@@ -11045,13 +11090,13 @@ function openListEditor(l,renameOnly=false){
  $('create-list-form').reset();$('create-list-grade-field').hidden=!!l;$('create-list-grade').value=String(l?.generationSettings?.readingLevel||5);$('create-list-name').setCustomValidity('');$('create-list-words').setCustomValidity('');
  $('create-list-words-field').hidden=renameOnly;$('create-list-word-tools').hidden=renameOnly;
  $('create-list-title').textContent=renameOnly?'Rename set':entryPage==='teacher'?(l?'Edit words':'Create a set'):(l?'Edit word list':'Create a word list');
- $('create-list-intro').textContent=renameOnly?'Update the set name, then save your changes.':l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose a grade preset, and add its words.':'Give your list a name, then add or import the words to practice.';
+ $('create-list-intro').textContent=renameOnly?'Update the set name, then save your changes.':l?'Update the name or words, then save your changes.':entryPage==='teacher'?'Name your set, choose how to add words, then review and save.':'Give your list a name, then add or import the words to practice.';
  $('create-list-folder').hidden=!!l || !libraryEnabled();$('create-list-folder').textContent='Folder: '+libraryDestinationText(listDraft.folderId);
  $('create-list-name').value=l?.name||'';$('create-list-words').value=l?l.words.join('\n'):'';
  $('save-list-draft').textContent=l?'Save changes':entryPage==='teacher'?'Create set':'Create this list';$('save-list-draft').disabled=false;
  $('split-list').hidden=true;
  $('split-list').textContent=l?'Split into new lists':'Split into lists';
- resetWordListUpload();if(renameOnly)$('word-list-upload').hidden=true;$('word-list-upload').open=false;
+ resetWordListUpload();if(renameOnly){$('word-entry-methods').hidden=true;$('create-list-save-cost').hidden=true;$('create-list-words-field').hidden=true;$('create-list-word-tools').hidden=true;}
  editorStatus('');$('create-list-dialog').showModal();$('create-list-name').focus();
 }
 $('new-list').onclick=async()=>{if(entryPage==='teacher' && !$('prepare-share-screen').hidden){if(!await leaveTeacherSetWorkspace())return;show('setup-screen');}openListEditor(null);};
@@ -11065,7 +11110,7 @@ $('create-list-words').oninput=()=>{
  $('split-list').hidden=draftWords().length<=Vocabulary.MAX_WORDS;
 };
 $('create-list-form').onsubmit=async e=>{
- e.preventDefault();if(!listDraft||$('save-list-draft').disabled)return;
+ e.preventDefault();if(!listDraft||$('save-list-draft').disabled||!wordListCanSave())return;
  const owner=state,token=ai.token;
  const name=$('create-list-name').value.trim();
  let ws;try{ws=Vocabulary.normalizeWords(draftWords());}catch(error){editorStatus(error.message+' Split the list into smaller lists if needed.');return;}

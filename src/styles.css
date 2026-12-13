@@ -841,6 +841,12 @@ dialog.tools-dialog h2 { font-size:1.15rem; }
 .image-settings-fields > label { margin:0; font-size:.95rem; }
 .image-settings-fields > label > :is(input,select) { display:block; margin-top:4px; }
 .image-settings-fields .actions { padding-top:2px; }
+.image-settings-fields > .status:empty { display:none; }
+.image-generation-row { grid-column:1 / -1; display:flex; align-items:flex-end; gap:12px; }
+.image-generation-row > label { flex:1; min-width:0; margin:0; font-size:.95rem; }
+.image-generation-row > button { flex:1; min-width:0; }
+.vocabulary-generation-actions { align-items:center; }
+.vocabulary-generation-actions #pictures-cost { margin:0; }
 .image-viewer { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:var(--panel-radius); }
 .image-viewer::backdrop { background:#111827aa; }
 #terms-mapping .settings { margin-top:8px; }
@@ -863,6 +869,8 @@ button:disabled { box-shadow:none; }
 }
 @media(max-width:560px) {
  .image-settings-fields { grid-template-columns:minmax(0,1fr); }
+ .image-generation-row { flex-direction:column; align-items:stretch; }
+ .image-generation-row > :is(label,button) { flex:auto; width:100%; }
  .generated-word > summary { flex-wrap:wrap; }
  .generated-word-name { flex-basis:calc(100% - 24px); }
 }

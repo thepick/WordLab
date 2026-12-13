@@ -1,22 +1,39 @@
 // Candidates stay private until explicitly approved; jobs never change display preferences.
 let picturesContext=null,picturesTimer,picturesEpoch=0;
-function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();}
+function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();$('pictures-generate-main').hidden=true;$('pictures-cost').textContent='';}
 function picturesActive(ctx){return picturesContext===ctx && ctx.owner===state && ctx.token===ai.token && ctx.root===ai.root && selectedList()===ctx.list;}
 function picturesClean(list){if(workspaceSavePending() || editorInline || hasSpellingDrafts(list))throw Error('Save or discard unfinished edits before changing pictures.');if(list.remoteConflict)throw Error('Resolve the saved set conflict before changing pictures.');}
 function pictureStatus(message){$('pictures-status').textContent=message;}
+function renderPictureActions(ctx){
+ if(!picturesActive(ctx))return;
+ const button=$('pictures-generate-main'),cost=$('pictures-cost'),rows=ctx.records || [],missing=rows.filter(row=>!row.image),limit=Number($('pictures-max').value),budget=Number($('pictures-budget').value),rate=Number(ctx.config?.estimatePerPictureUsd);
+ const count=Number.isInteger(limit)&&limit>0&&limit<=200?Math.min(missing.length,limit):0,estimate=count*rate;
+ const working=ctx.jobs.some(job=>['queued','running'].includes(job.status));
+ button.hidden=false;button.textContent=working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
+ const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !count || !Number.isFinite(estimate) || !Number.isFinite(budget) || budget<estimate || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
+ button.disabled=$('pictures-generate').disabled=!!disabled;
+ cost.textContent=!ctx.config?'Checking image cost…':!missing.length?'No missing images':count&&rate>0?'Estimated cost: $'+estimate.toFixed(2):'Choose a valid picture limit';
+ cost.title='Conservative allowance for up to '+count+' missing images, including planning and review. Actual provider charges may differ.';
+}
+async function refreshPictureActions(ctx){
+ const stamp=ctx.list.updatedAt,request=ctx.actionRead=(ctx.actionRead || 0)+1,rows=await loadVocabulary(ctx.list);
+ if(!picturesActive(ctx) || ctx.actionRead!==request || ctx.list.updatedAt!==stamp)return;
+ ctx.records=rows;renderPictureActions(ctx);
+}
 async function refreshPictures(list){
  if(!list || ai.role!=='teacher' || !ai.token){resetPicturesUI();$('pictures-generation').hidden=true;return;}
  $('pictures-generation').hidden=false;
  $('pictures-enabled').checked=(list.media?.display || 'practice')!=='hidden';
- if(picturesContext && picturesActive(picturesContext) && picturesContext.list===list)return;
+ if(picturesContext && picturesActive(picturesContext) && picturesContext.list===list){await refreshPictureActions(picturesContext);return;}
  resetPicturesUI();const ctx=picturesContext={list,owner:state,token:ai.token,root:ai.root,epoch:picturesEpoch,busy:false,config:null,jobs:[]};
- $('pictures-generate').disabled=true;$('pictures-config').textContent='Checking picture generation…';pictureStatus('');
+ $('pictures-generate').disabled=true;$('pictures-generate-main').hidden=false;$('pictures-generate-main').disabled=true;$('pictures-config').textContent='Checking picture generation…';pictureStatus('');
  try{
   const config=await service('/teacher/pictures/config',{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.config=config;
   const estimate=Number(config.estimatePerPictureUsd);
   $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenRouter key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use your OpenRouter credits. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
   $('pictures-generate').disabled=!config.enabled || !config.keyConfigured;
   if(estimate>0){const count=Math.min(200,list.words?.length || 1);$('pictures-budget').value=(estimate*count).toFixed(2);$('pictures-max').value=String(count);}
+  await refreshPictureActions(ctx);
   await pollPictures(ctx);
  }catch(error){if(picturesActive(ctx))$('pictures-config').textContent=error.message;}
 }
@@ -33,7 +50,7 @@ async function generatePictures(replaceWords,feedback=''){
   const maxPictures=Number($('pictures-max').value),maxCostUsd=Number($('pictures-budget').value);
   if(!Number.isInteger(maxPictures) || maxPictures<1 || maxPictures>200)throw Error('Choose a whole-number picture limit from 1 to 200.');
   if(!Number.isFinite(maxCostUsd) || maxCostUsd<=0)throw Error('Enter a positive dollar budget before generating pictures.');
-  ctx.busy=true;$('pictures-generate').disabled=true;
+  ctx.busy=true;renderPictureActions(ctx);
   const stamp=ctx.list.updatedAt;const rows=await loadVocabulary(ctx.list);if(!picturesActive(ctx))return;
   if(ctx.list.updatedAt!==stamp)throw Error('This set changed. Review and save the intended definitions again.');
   const wanted=rows.filter(row=>replaceWords?replaceWords.includes(row.word):!row.image);
@@ -45,10 +62,10 @@ async function generatePictures(replaceWords,feedback=''){
   const job=await service('/teacher/pictures/jobs',{root:ctx.root,token:ctx.token,method:'POST',requestId:newListId(),body:{setId:ctx.list.packId || ctx.list.id,expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion,maxPictures,maxCostUsd,...(replaceWords?{replaceWords,feedback}:{})}});
   if(!picturesActive(ctx))return;ctx.jobs=[job,...ctx.jobs.filter(j=>j.id!==job.id)];renderPictureJobs(ctx);pictureStatus('Picture request saved. Review each candidate before approval. Existing pictures stay unchanged until you approve a replacement.');await pollPictures(ctx);
  }catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
- finally{if(picturesActive(ctx)){ctx.busy=false;$('pictures-generate').disabled=!ctx.config?.enabled || !ctx.config.keyConfigured;}}
+ finally{if(picturesActive(ctx)){ctx.busy=false;renderPictureActions(ctx);}}
 }
 function renderPictureJobs(ctx){
- if(!picturesActive(ctx))return;const host=$('pictures-gallery');
+ if(!picturesActive(ctx))return;renderPictureActions(ctx);const host=$('pictures-gallery');
  if(document.activeElement?.tagName==='TEXTAREA' && host.contains?.(document.activeElement))return;
  // Keep typed regeneration feedback intact while background jobs update.
  const drafts=new Map();for(const card of host.querySelectorAll?.('.picture-candidate') || [])if(card.dataset?.key)drafts.set(card.dataset.key,card.querySelector?.('textarea')?.value || '');
@@ -90,8 +107,10 @@ async function pictureJobAction(ctx,job,action,word){
 }
 function initPicturesUI(){
  $('pictures-generate').onclick=()=>generatePictures();
+ $('pictures-generate-main').onclick=()=>{$('pictures-panel').open=true;return generatePictures();};
  $('pictures-refresh').onclick=async()=>{const list=selectedList(),count=$('pictures-max').value,budget=$('pictures-budget').value;if(picturesContext?.busy)return;resetPicturesUI();await refreshPictures(list);if(selectedList()===list){$('pictures-max').value=count;$('pictures-budget').value=budget;}};
- $('pictures-max').oninput=()=>{const estimate=Number(picturesContext?.config?.estimatePerPictureUsd);if(estimate>0)$('pictures-budget').value=(Number($('pictures-max').value)*estimate).toFixed(2);};
+ $('pictures-max').oninput=()=>{const estimate=Number(picturesContext?.config?.estimatePerPictureUsd);if(estimate>0)$('pictures-budget').value=(Number($('pictures-max').value)*estimate).toFixed(2);if(picturesContext)renderPictureActions(picturesContext);};
+ $('pictures-budget').oninput=()=>{if(picturesContext)renderPictureActions(picturesContext);};
  $('pictures-enabled').onchange=()=>{const enabled=$('pictures-enabled').checked;$('images-display').value=enabled?'practice':'hidden';$('images-display').onchange();};
  $('images-display').addEventListener('change',()=>{$('pictures-enabled').checked=$('images-display').value!=='hidden';});
 }

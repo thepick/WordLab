@@ -291,15 +291,15 @@ test('picture settings use one disclosure and retain the image editor body',()=>
  assert.equal(settings.children[1].className,'stack');
 });
 
-test('real picture controls keep grouped save/remove actions and stale-set guards',async()=>{
+test('real picture controls autosave prompt changes, retain removal and reject stale edits',async()=>{
  const h=cards(true);h.run("let imageWrites=[];loadVocabulary=async()=>rows;saveVocabulary=async(list,next)=>{imageWrites.push(next);rows=next;sharing.records=next};refreshSetWorkspace=async()=>{};rows[0].image={id:'a'.repeat(64),hash:'a'.repeat(64),type:'image/png',width:120,height:80,size:200,alt:'A bowl'};renderWorkspaceVocabulary()");
  const settings=h.get('workspace-generated-list').children[0].querySelector('.generated-word-settings');
  assert.equal(settings.querySelectorAll('details').length,0);
  assert.equal(settings.children[1].className,'stack image-settings-fields');
- const actions=settings.querySelector('.actions');assert.equal(actions.children.length,2);
- assert.equal(actions.children[1].hidden,false);await actions.children[0].onclick();
+ const actions=settings.querySelector('.actions');assert.equal(actions.children.length,1);
+ const prompt=settings.children[1].children.find(node=>node.tagName==='LABEL').children[0];prompt.value='definition';await prompt.onchange();
  assert.equal(h.run('imageWrites.length'),1);assert.equal(h.run('imageWrites[0][0].image.alt'),'A bowl');
- await actions.children[1].onclick();assert.equal(h.run('imageWrites.length'),2);assert.equal(h.run('imageWrites[1][0].image'),undefined);
- h.context.sameVocabularyRevision=()=>false;await actions.children[0].onclick();
+ assert.equal(actions.children[0].hidden,false);await actions.children[0].onclick();assert.equal(h.run('imageWrites.length'),2);assert.equal(h.run('imageWrites[1][0].image'),undefined);
+ h.context.sameVocabularyRevision=()=>false;await prompt.onchange();
  assert.equal(h.run('imageWrites.length'),2);assert.match(settings.querySelectorAll('p').find(node=>node.role==='status').textContent,/changed/);
 });

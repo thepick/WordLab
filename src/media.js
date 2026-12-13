@@ -130,11 +130,11 @@ async function ensureTeacherImages(pack,{root,token,owner}) {
 function imageEditControls(row,list) {
  const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');summary.textContent='Image and prompt settings';details.append(summary,body);body.className='stack image-settings-fields';
  const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.setAttribute('aria-label','Choose image for '+row.word);
- const alt=document.createElement('input'),source=document.createElement('input'),credit=document.createElement('input'),license=document.createElement('input'),prompt=document.createElement('select');
- const field=(label,input,value)=>{const wrap=document.createElement('label');wrap.textContent=label;input.value=value || '';wrap.append(input);body.append(wrap);};
- body.append(file);field('Image description',alt,row.image?.alt);field('Image source',source,row.image?.source);field('Image credit',credit,row.image?.credit);field('Image license',license,row.image?.license);
+ const prompt=document.createElement('select');
+ const field=(label,input,value,host=body)=>{const wrap=document.createElement('label');wrap.textContent=label;input.value=value || '';wrap.append(input);host.append(wrap);};
+ body.append(file);
  for(const [value,label]of [['sentence','Sentence when available'],['definition','Definition']]){const option=document.createElement('option');option.value=value;option.textContent=label;prompt.append(option);}field('Vocabulary prompt',prompt,row.promptType || 'sentence');
- const saveButton=document.createElement('button'),remove=document.createElement('button'),message=document.createElement('p');saveButton.type=remove.type='button';saveButton.className=remove.className='ghost small';saveButton.textContent='Save image settings';remove.textContent='Remove image';remove.hidden=!row.image;message.className='status';message.setAttribute('role','status');const actions=document.createElement('div');actions.className='actions';actions.append(saveButton,remove);body.append(actions,message);
+ const remove=document.createElement('button'),message=document.createElement('p');remove.type='button';remove.className='ghost small';remove.textContent='Remove image';remove.hidden=!row.image;message.className='status';message.setAttribute('role','status');const actions=document.createElement('div');actions.className='actions';actions.hidden=!row.image;actions.append(remove);body.append(actions,message);
  const owner=state,token=ai.token,revision=vocabularyRevision(list),scope=mediaScope();
  const save=async(image)=>{
   if(state!==owner || ai.token!==token || !sameVocabularyRevision(list,revision))throw Error('This set changed. Reopen its image settings.');
@@ -143,17 +143,18 @@ function imageEditControls(row,list) {
   const next=rows.map(r=>r.word!==row.word?r:{...r,image:image || undefined,promptType:prompt.value});
   await saveVocabulary(list,next,{media:list.media || {display:'practice',tests:false},packVersion:(list.packVersion || 1)+1});await refreshSetWorkspace();
  };
- const run=async action=>{saveButton.disabled=remove.disabled=file.disabled=true;message.textContent='Saving...';try{await action();message.textContent='Saved privately. Update the student link to share changes.';}catch(e){message.textContent=e.message;}finally{saveButton.disabled=remove.disabled=file.disabled=false;}};
- file.onchange=()=>run(async()=>{const chosen=file.files[0];if(!chosen)return;const value=await processTermImage(chosen,{alt:alt.value,source:source.value,credit:credit.value,license:license.value});if(state!==owner || ai.token!==token)throw Error('Account changed.');await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});
- body.addEventListener('paste',event=>{const pasted=Array.from(event.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));if(!pasted)return;event.preventDefault();run(async()=>{const value=await processTermImage(pasted,{alt:alt.value,source:source.value,credit:credit.value,license:license.value});await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});});
- saveButton.onclick=()=>run(()=>save(row.image?MediaModel.validate({...row.image,alt:alt.value,source:source.value,credit:credit.value,license:license.value}):null));
+ let saving=false;
+ const run=async action=>{if(saving)return;saving=true;prompt.disabled=remove.disabled=file.disabled=true;message.textContent='Saving...';try{await action();message.textContent='Saved privately. Update the student link to share changes.';}catch(e){message.textContent=e.message;}finally{saving=false;prompt.disabled=remove.disabled=file.disabled=false;}};
+ file.onchange=()=>run(async()=>{const chosen=file.files[0];if(!chosen)return;const value=await processTermImage(chosen);if(state!==owner || ai.token!==token)throw Error('Account changed.');await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});
+ body.addEventListener('paste',event=>{const pasted=Array.from(event.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));if(!pasted)return;event.preventDefault();run(async()=>{const value=await processTermImage(pasted);await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});});
+ prompt.onchange=()=>run(()=>save(row.image));
  remove.onclick=()=>run(()=>save(null));
  if(ai.role==='teacher' && typeof generatePictures==='function') {
-  const feedback=document.createElement('input'),replacement=document.createElement('button');
-  feedback.maxLength=1000;field('Picture generation instructions (optional)',feedback,'');
+  const feedback=document.createElement('input'),replacement=document.createElement('button'),generation=document.createElement('div');generation.className='image-generation-row';
+  feedback.maxLength=1000;field('Picture generation instructions (optional)',feedback,'',generation);
   replacement.type='button';replacement.className='secondary small';replacement.textContent=row.image?'Generate replacement picture':'Generate this picture';
   replacement.onclick=async()=>{await generatePictures([row.word],feedback.value.trim());$('pictures-panel').open=true;$('pictures-panel').scrollIntoView({block:'nearest'});};
-  body.append(replacement);
+  generation.append(replacement);body.append(generation);
  }
  const warning=document.createElement('p');warning.className='hint';warning.textContent='Choose a file or paste a copied image while editing here. Review labels in the picture and its description; they should not reveal the answer during practice.';body.append(warning);return details;
 }

@@ -948,3 +948,5 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 .picture-progress p,.picture-progress-caption{margin:0}
 .picture-progress progress,.picture-candidate progress{width:100%;height:.8rem;accent-color:var(--accent)}
 .image-generation-row .picture-progress-caption,.image-generation-row progress{grid-column:1 / -1;width:100%;margin:0}
+
+#local-learning-actions:not(:has(> button:not([hidden]))){display:none}

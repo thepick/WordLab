@@ -92,7 +92,7 @@ test('mastery meter shows full mastered words, useful text and exact accessible 
 
 test('vocabulary and mixed practice meters follow session mastery, including resumed sessions; assessments hide them',()=>{
  for(const mode of ['vocabulary','mixed']) {
-  const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,2);
+  const h=harness();h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,2);
   h.run("state.learningSession={listId:'a',listName:'Example',session:Learning.createSession(records,{mode:'"+mode+"',phasedVocabulary:true})};renderLearning(false)");
   const meter=h.elements.get('learning-mastery');assert.equal(meter.hidden,false);
   assert.match(meter.querySelector('.mastery-count').textContent,/^0 of 2/);
@@ -149,7 +149,7 @@ test('legacy completion celebrates only the final mastery transition, not summar
 
 test('learning completion celebrates vocabulary and mixed mastery once, never unfinished practice or tests',()=>{
  for(const mode of ['vocabulary','mixed']) {
-  const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,1);
+  const h=harness();h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,1);
   h.run("let blasts=0;celebrateMastery=()=>blasts++;renderLearning=()=>{if(!Learning.current(state.learningSession.session))finishLearningReport()};showPracticeComplete=()=>{};showReport=()=>{};archiveQuestions=()=>{};state.learningHistory=[];state.learningSession={listId:'a',session:Learning.createSession(records,{mode:'"+mode+"',phasedVocabulary:true})};Learning.finish(state.learningSession.session);finishLearningReport()");
   assert.equal(h.run('blasts'),0);
   h.run("state.learningSession={listId:'a',session:Learning.createSession(records,{mode:'"+mode+"',phasedVocabulary:true})};while(Learning.current(state.learningSession.session)){Learning.submit(state.learningSession.session,Learning.current(state.learningSession.session).answer);advanceLearning()}finishLearningReport();finishLearningReport()");
@@ -162,7 +162,7 @@ test('learning completion celebrates vocabulary and mixed mastery once, never un
 });
 
 test('vocabulary questions autoplay masked prompts; mute spans cards without changing dictation or tests',()=>{
- const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,2);
+ const h=harness();h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,2);
  h.run("let clips=[],stops=0,cancels=0;stopRecording=()=>stops++;speechSynthesis={cancel:()=>cancels++};playQuestion=()=>clips.push(Learning.audio(Learning.current(state.learningSession.session)));state.learningSession={listId:'a',listName:'Words',session:Learning.createSession(records,{mode:'vocabulary',phasedVocabulary:true})};renderLearning(true)");
  assert.equal(h.run('clips.length'),1);assert.match(h.run('clips[0]'),/blank/);
  assert.equal(h.run('clips[0].includes(records[0].word)'),false);
@@ -181,7 +181,7 @@ test('vocabulary questions autoplay masked prompts; mute spans cards without cha
 });
 
 test('study autoplay waits for reveal, never leaks reverse cards, and shares the mute preference',()=>{
- const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,2);
+ const h=harness();h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,2);
  h.run("let clips=[];Option=function(text,value){return {text,value}};playStudyRecordings=(card,line)=>clips.push(line);studyState={list:activeList,rows:records,index:0,revealed:false};state.familiar={};$('study-reverse').checked=true;renderStudy()");
  assert.equal(h.run('clips.length'),0);
  h.run('studyState.revealed=true;renderStudy();renderStudy()');assert.equal(h.run('clips.length'),1);
@@ -193,7 +193,7 @@ test('study autoplay waits for reveal, never leaks reverse cards, and shares the
 });
 
 test('shared entry settling respects vocabulary mute while dictation remains audible and initially gated',()=>{
- const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,1);
+ const h=harness();h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,1);
  h.run("let scheduled=[];schedulePracticeAudio=(play,delay)=>scheduled.push(delay);state.settings.vocabularyAutoplay=false;state.learningSession={listId:'a',listName:'Words',session:Learning.createSession(records,{mode:'vocabulary',audioReplay:false})};renderLearning(true,false,1000)");
  assert.equal(h.run('scheduled.length'),0);assert.equal(h.elements.get('learning-input').disabled,false);assert.equal(h.elements.get('learning-submit').disabled,false);
  h.run("state.learningSession.session=Learning.createSession(records,{mode:'mixed'});renderLearning(true,false,1000)");
@@ -201,7 +201,7 @@ test('shared entry settling respects vocabulary mute while dictation remains aud
 });
 
 test('Continue into a saved spelling correction keeps correction input enabled without scheduling audio',()=>{
- const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,1);
+ const h=harness();h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,1);
  h.run("let scheduled=[];schedulePracticeAudio=(play,delay)=>scheduled.push(delay);state.learningSession={listId:'a',listName:'Words',session:Learning.createSession(records,{mode:'mixed',retypeOnMiss:true})};Learning.submit(state.learningSession.session,'wrong');state.learningSession=JSON.parse(JSON.stringify(state.learningSession));renderLearning(true,false,1000)");
  assert.equal(h.run('state.learningSession.session.feedback.correctionRequired'),true);assert.equal(h.run('scheduled.length'),0);
  assert.equal(h.elements.get('learning-input').disabled,false);assert.equal(h.elements.get('learning-submit').disabled,false);assert.equal(h.elements.get('learning-skip').disabled,false);
@@ -209,7 +209,7 @@ test('Continue into a saved spelling correction keeps correction input enabled w
 
 test('actual device speech stops when a revealed example is hidden or a practice answer is submitted',()=>{
  const h=harness(),app=fs.readFileSync('src/app.js','utf8');
- h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,2);
+ h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,2);
  h.context.document.querySelectorAll=()=>[];
  h.run("let activeSpeech='';let voices=[];SpeechSynthesisUtterance=function(text){this.text=text};speechSynthesis={cancel(){activeSpeech=''},speak(utterance){activeSpeech=utterance.text;utterance.onstart?.()}};state.settings.rate=.85;state.familiar={}");
  vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),h.context);

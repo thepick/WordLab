@@ -3,6 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+test('built pages omit the retired sample list and its bundled content',()=>{
+ for(const file of ['index.html','practice/index.html','WordLab v0.2.0.html']){
+  const page=fs.readFileSync(file,'utf8');
+  assert.doesNotMatch(page,/sample-pack|SAMPLE_PACK|weekly-vocabulary-sample|Try the sample list/);
+ }
+});
+
 function harness(options={}) {
  const elements = new Map();
  const node=()=>({textContent:'',value:'',hidden:false,checked:false,dataset:{},replaceChildren(){},append(){}});

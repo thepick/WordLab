@@ -67,6 +67,7 @@ try{
  browser=await chromium.launch({headless:true});page=await browser.newPage({viewport:{width:1280,height:960}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);await page.locator('#teacher-secret').fill(secret);await page.locator('#teacher-login').focus();await page.keyboard.press('Enter');await page.locator('#teacher-open-publishing').waitFor({state:'visible'});
  await page.waitForFunction(()=>document.activeElement===document.querySelector('#setup-title'));
+ assert.equal(await page.locator('#sample-pack').count(),0);assert.equal(await page.locator('#local-learning-actions').isVisible(),false);
  await page.locator('#setup-screen').screenshot({path:path.join(output,'login-workspace.png')});
  const titleFocus=await page.locator('#setup-title').evaluate(el=>({style:getComputedStyle(el).outlineStyle,width:getComputedStyle(el).outlineWidth}));
  assert(titleFocus.style==='none'||parseFloat(titleFocus.width)===0,'Programmatically focused workspace heading must not show a blue outline');

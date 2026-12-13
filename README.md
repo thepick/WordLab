@@ -43,7 +43,6 @@ Open [WordLab](https://wordlab.mtomlinson.ca/). For the offline build, open `Wor
 
 The **Theme** menu defaults to **System** and follows device appearance changes. Choose **Light** or **Dark** to save a manual preference.
 
-Use **Try the sample list** for a Grade 5 vocabulary draft. Its definitions use selected senses because the source passage was unavailable. Review them against the intended text before using the pack for a test.
 
 Teacher access is invitation-only. The site owner creates a private, single-use invitation link. The invited teacher chooses a username and password, then opens **Tools → API keys**. The same **API keys** form is also available under **Teacher settings**. OpenAI GPT-6 Luna supplies sentences and vocabulary text directly, and OpenAI Marin supplies new speech. Each invited teacher needs their own OpenAI API key; the site owner can use the server-configured key. The same OpenAI key funds word extraction from files, screenshots, and pasted text. Legacy keys remain encrypted. The same OpenAI key funds pictures. An optional personal OpenRouter key funds automatic backup with OpenAI models after a verified direct OpenAI billing-exhaustion error. Keys are encrypted on the server and excluded from backups and student links. The hosting operator is trusted to handle these keys. Teachers can replace or remove their keys and test authentication without generating text or audio. The owner can revoke invitations or teacher access. See the [Worker setup](worker/README.md) for the encryption secret and deployment requirements.
 

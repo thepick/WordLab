@@ -135,9 +135,9 @@ test('local fallback keeps the last successful record when a write fails', async
   assert.equal(await reopened.get('week-12'), undefined);
 });
 
-test('classroom sample contains 12 complete Grade 5 draft entries', () => {
+test('vocabulary fixture contains complete Grade 5 draft entries', () => {
   const sample = Vocabulary.validatePack(readFileSync(
-    join(__dirname, '../examples/weekly-vocabulary-sample.json'), 'utf8'
+    join(__dirname, 'fixtures/vocabulary-pack.json'), 'utf8'
   ));
   assert.deepEqual(sample.words.map(r => r.word), [
     'agency', 'arthritis', 'bade', 'contract', 'levying', 'mill',

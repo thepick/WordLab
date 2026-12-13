@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const Learning = require('../src/learning.js');
-const records = JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,3);
+const records = JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,3);
 const options = {mode:'mixed', sequentialPractice:true, retypeOnMiss:false};
 function answer(s, text = Learning.current(s).answer) {
  Learning.submit(s,text); Learning.advance(s);

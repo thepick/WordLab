@@ -94,7 +94,6 @@ function updateCoachSetup() {
  const available = records.filter(row => row.vocabulary && (!test || row.vocabulary.status === 'approved')).length;
  $('open-vocabulary').disabled = !list;
  $('open-report').disabled = !list;
- $('sample-pack').hidden = state.lists.some(row => row.packId === SAMPLE_PACK.id);
  $('type-setting').hidden = study;
  $('difficulty-setting').hidden = true;
  $('test-settings').hidden = !test;
@@ -1122,7 +1121,6 @@ function initCoach() {
  for (const id of ['learning-mode', 'learning-difficulty', 'learning-type', 'test-per-word', 'test-choices', 'test-audio-replay']) {
   $(id).addEventListener('change', updateCoachSetup);
  }
- $('sample-pack').onclick = () => previewPack(SAMPLE_PACK);
  $('open-vocabulary').onclick = () => openVocabularyEditor();
  $('open-report').onclick = () => showReport();
  $('practice-complete-done').onclick = backToSetup;

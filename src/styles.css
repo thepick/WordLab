@@ -228,7 +228,7 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 #setup-set-summary:empty { display: none; }
 :is(#shared-ready, #practice-complete-screen) .subhead { margin: .7rem 0 1.35rem; }
 #practice-complete-list { margin: 0 0 .55rem; }
-#practice-complete-title:focus { outline: none; }
+#setup-title:focus, #practice-complete-title:focus { outline: none; }
 #shared-ready p:empty { display: none; }
 :is(#shared-start, #practice-complete-done) { width: 100%; max-width: 20rem; min-height: 52px; font-size: 1.08rem; }
 .app:has(:is(#shared-ready, #practice-complete-screen):not([hidden])) .topbar:not(:has(#storage-warning:not([hidden]))) { display: none; }

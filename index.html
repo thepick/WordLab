@@ -270,7 +270,7 @@ body[data-entry=teacher] #setup-set-summary { margin: 0; }
 #setup-set-summary:empty { display: none; }
 :is(#shared-ready, #practice-complete-screen) .subhead { margin: .7rem 0 1.35rem; }
 #practice-complete-list { margin: 0 0 .55rem; }
-#practice-complete-title:focus { outline: none; }
+#setup-title:focus, #practice-complete-title:focus { outline: none; }
 #shared-ready p:empty { display: none; }
 :is(#shared-start, #practice-complete-done) { width: 100%; max-width: 20rem; min-height: 52px; font-size: 1.08rem; }
 .app:has(:is(#shared-ready, #practice-complete-screen):not([hidden])) .topbar:not(:has(#storage-warning:not([hidden]))) { display: none; }
@@ -1088,7 +1088,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build cee3bef4d5a3</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build b83dcf90b365</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
  <div class="create-list-body">
   <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>

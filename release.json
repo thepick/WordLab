@@ -1,8 +1,8 @@
 {
-  "buildId": "40e7b9589a0a",
+  "buildId": "feebf33c0e5f",
   "assets": {
-    "index.html": "cdf645855d1d76fab19b06e8d94f05ca05bf34a95606cecda4aebfac81a49130",
-    "practice/index.html": "a3634f884bd09c1520db4541a7017474a75c8b3d0f652c3edebe516083cd3e6c",
-    "WordLab v0.2.0.html": "515b41a647e19d8d4b4f177d9a19cb9d1a64df50c0f826405b8542780ded0174"
+    "index.html": "0e06f62fe9ae8379fe23639bb5fccf4cace39b195b6d3facc444b7b696ad3764",
+    "practice/index.html": "6a6a4a0d20ad6c29100098bd5d7a59c9a92e40c2ba74a67f0161dd3a46be5ec7",
+    "WordLab v0.2.0.html": "4b0b1122c53f682f2697f316e1ceac0fd25d9f1dacfcb4a381421327bbdd6496"
   }
 }

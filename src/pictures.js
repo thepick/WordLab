@@ -1,6 +1,6 @@
 // Candidates stay private until explicitly approved; jobs never change display preferences.
 let picturesContext=null,picturesTimer,picturesEpoch=0;
-function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();$('pictures-generate-main').hidden=true;$('pictures-cost').textContent='';}
+function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();$('pictures-generate-main').hidden=true;$('pictures-balance').hidden=true;$('pictures-cost').textContent='';}
 function picturesActive(ctx){return picturesContext===ctx && ctx.owner===state && ctx.token===ai.token && ctx.root===ai.root && selectedList()===ctx.list;}
 function picturesClean(list){if(workspaceSavePending() || editorInline || hasSpellingDrafts(list))throw Error('Save or discard unfinished edits before changing pictures.');if(list.remoteConflict)throw Error('Resolve the saved set conflict before changing pictures.');}
 function pictureStatus(message){$('pictures-status').textContent=message;}
@@ -9,16 +9,15 @@ function renderPictureActions(ctx){
  const button=$('pictures-generate-main'),cost=$('pictures-cost'),rows=ctx.records || [],missing=rows.filter(row=>!row.image),limit=Number($('pictures-max').value),budget=Number($('pictures-budget').value),rate=Number(ctx.config?.estimatePerPictureUsd);
  const count=Number.isInteger(limit)&&limit>0&&limit<=200?Math.min(missing.length,limit):0,estimate=count*rate;
  const working=ctx.jobs.some(job=>['queued','running'].includes(job.status));
- button.hidden=false;button.textContent=working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
+ button.hidden=false;$('pictures-balance').hidden=false;button.textContent=working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
  const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !count || !Number.isFinite(estimate) || !Number.isFinite(budget) || budget<estimate || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
  button.disabled=$('pictures-generate').disabled=!!disabled;
  cost.textContent=!ctx.config?'Checking image credit use…':!missing.length?'No missing images':count&&rate>0?'Estimated credit use: '+estimate.toFixed(2)+' USD':'Choose a valid picture limit';
  const balance=ctx.config?.balance,remaining=balance?.remainingNanoUsd;
  if(ctx.config&&count&&rate>0){
   if(balance?.expired)cost.textContent+=' · Credit checkpoint expired; refresh it in Usage.';
-  else if(remaining===null||remaining===undefined)cost.textContent+=' · Add a credit checkpoint in Usage to compare with remaining OpenAI credits.';
   else if(remaining===0)cost.textContent+=' · OpenAI: no credits remaining in checkpoint (estimate).';
-  else cost.textContent+=' · OpenAI checkpoint: at most '+(remaining/1e9).toFixed(2)+' USD of API credit remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
+  else if(Number.isFinite(remaining)&&remaining>0)cost.textContent+=' · OpenAI checkpoint: at most '+(remaining/1e9).toFixed(2)+' USD of API credit remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
   if(balance?.unknownRequests)cost.textContent+=' Actual credit balance may be lower: unpriced requests.';
   if(ctx.config.routing?.activeProvider==='openrouter')cost.textContent+=' OpenRouter backup active; its balance is separate.';
  }

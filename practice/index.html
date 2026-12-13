@@ -889,6 +889,9 @@ dialog.tools-dialog h2 { font-size:1.15rem; }
 .image-generation-row > button { flex:1; min-width:0; }
 .vocabulary-generation-actions { align-items:center; }
 .vocabulary-generation-actions #pictures-cost { margin:0; }
+.picture-balance-link{display:inline-flex;align-items:center;justify-content:center;min-height:var(--control-height);padding:.45rem .7rem;border:1px solid var(--line);border-radius:var(--control-radius);color:var(--ink);font-size:.9rem;font-weight:650;text-decoration:none}
+.picture-balance-link[hidden]{display:none}
+.picture-balance-link:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .image-viewer { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:var(--panel-radius); }
 .image-viewer::backdrop { background:#111827aa; }
 #terms-mapping .settings { margin-top:8px; }
@@ -1088,7 +1091,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 40e7b9589a0a</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build feebf33c0e5f</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
  <div class="create-list-body">
   <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>
@@ -1237,7 +1240,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    </div>
    <p class="hint">Original spelling is kept. Definitions use plain English.</p>
    </div></details>
-   <div class="actions vocabulary-generation-actions"><button type="button" id="ai-generate">Generate vocabulary</button><button type="button" id="pictures-generate-main" class="secondary" aria-describedby="pictures-cost" hidden disabled>Generate images</button><span id="pictures-cost" class="hint" role="status" aria-live="polite"></span></div>
+   <div class="actions vocabulary-generation-actions"><button type="button" id="ai-generate">Generate vocabulary</button><button type="button" id="pictures-generate-main" class="secondary" aria-describedby="pictures-cost" hidden disabled>Generate images</button><span id="pictures-cost" class="hint" role="status" aria-live="polite"></span><a id="pictures-balance" class="picture-balance-link" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer" aria-label="Check OpenAI balance (opens in a new tab)" hidden>Check OpenAI balance</a></div>
   </div>
   <p id="ai-progress" class="hint" role="status"></p>
   <div id="teacher-job-actions" class="actions" hidden><button type="button" id="ai-apply">Save drafts to this set</button><button type="button" id="ai-pause" class="secondary">Pause</button><button type="button" id="ai-resume" class="secondary">Resume</button><button type="button" id="ai-cancel" class="ghost">Cancel remaining work</button><button type="button" id="ai-retry-words" class="ghost">Retry failed words</button><button type="button" id="ai-review-saved" class="secondary" hidden>Review saved drafts</button></div>
@@ -10930,7 +10933,7 @@ function initWordListUpload() {
 
 // Candidates stay private until explicitly approved; jobs never change display preferences.
 let picturesContext=null,picturesTimer,picturesEpoch=0;
-function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();$('pictures-generate-main').hidden=true;$('pictures-cost').textContent='';}
+function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();$('pictures-generate-main').hidden=true;$('pictures-balance').hidden=true;$('pictures-cost').textContent='';}
 function picturesActive(ctx){return picturesContext===ctx && ctx.owner===state && ctx.token===ai.token && ctx.root===ai.root && selectedList()===ctx.list;}
 function picturesClean(list){if(workspaceSavePending() || editorInline || hasSpellingDrafts(list))throw Error('Save or discard unfinished edits before changing pictures.');if(list.remoteConflict)throw Error('Resolve the saved set conflict before changing pictures.');}
 function pictureStatus(message){$('pictures-status').textContent=message;}
@@ -10939,16 +10942,15 @@ function renderPictureActions(ctx){
  const button=$('pictures-generate-main'),cost=$('pictures-cost'),rows=ctx.records || [],missing=rows.filter(row=>!row.image),limit=Number($('pictures-max').value),budget=Number($('pictures-budget').value),rate=Number(ctx.config?.estimatePerPictureUsd);
  const count=Number.isInteger(limit)&&limit>0&&limit<=200?Math.min(missing.length,limit):0,estimate=count*rate;
  const working=ctx.jobs.some(job=>['queued','running'].includes(job.status));
- button.hidden=false;button.textContent=working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
+ button.hidden=false;$('pictures-balance').hidden=false;button.textContent=working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
  const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !count || !Number.isFinite(estimate) || !Number.isFinite(budget) || budget<estimate || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
  button.disabled=$('pictures-generate').disabled=!!disabled;
  cost.textContent=!ctx.config?'Checking image credit use…':!missing.length?'No missing images':count&&rate>0?'Estimated credit use: '+estimate.toFixed(2)+' USD':'Choose a valid picture limit';
  const balance=ctx.config?.balance,remaining=balance?.remainingNanoUsd;
  if(ctx.config&&count&&rate>0){
   if(balance?.expired)cost.textContent+=' · Credit checkpoint expired; refresh it in Usage.';
-  else if(remaining===null||remaining===undefined)cost.textContent+=' · Add a credit checkpoint in Usage to compare with remaining OpenAI credits.';
   else if(remaining===0)cost.textContent+=' · OpenAI: no credits remaining in checkpoint (estimate).';
-  else cost.textContent+=' · OpenAI checkpoint: at most '+(remaining/1e9).toFixed(2)+' USD of API credit remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
+  else if(Number.isFinite(remaining)&&remaining>0)cost.textContent+=' · OpenAI checkpoint: at most '+(remaining/1e9).toFixed(2)+' USD of API credit remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
   if(balance?.unknownRequests)cost.textContent+=' Actual credit balance may be lower: unpriced requests.';
   if(ctx.config.routing?.activeProvider==='openrouter')cost.textContent+=' OpenRouter backup active; its balance is separate.';
  }

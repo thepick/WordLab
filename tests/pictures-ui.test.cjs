@@ -30,10 +30,14 @@ test('top image action disables for unsaved edits and fully pictured sets withou
 
 test('picture cost compares with a provisional credit checkpoint and handles unavailable balances',async()=>{
  const h=harness();await h.run('refreshPictures(selectedList())');
- for(const [balance,expected] of [[{remainingNanoUsd:1000000000,unknownRequests:0},/10.0%/],[{remainingNanoUsd:0},/no credits remaining in checkpoint/],[{remainingNanoUsd:null},/Add a credit checkpoint/],[{remainingNanoUsd:1000000000,expired:true},/checkpoint expired/],[{remainingNanoUsd:1000000000,unknownRequests:2},/unpriced requests/]]){
+ for(const [balance,expected] of [[{remainingNanoUsd:1000000000,unknownRequests:0},/10.0%/],[{remainingNanoUsd:0},/no credits remaining in checkpoint/],[{remainingNanoUsd:null},/^Estimated credit use: 0\.10 USD$/],[{remainingNanoUsd:1000000000,expired:true},/checkpoint expired/],[{remainingNanoUsd:1000000000,unknownRequests:2},/unpriced requests/]]){
   h.context.balance=balance;h.run('picturesContext.config.balance=balance;renderPictureActions(picturesContext)');assert.match(h.get('pictures-cost').textContent,expected);
  }
 });
 test('job polling refreshes the credit and routing snapshot',async()=>{
  const h=harness();await h.run('refreshPictures(selectedList())');h.context.service=async path=>path.endsWith('/config')?{enabled:true,keyConfigured:true,estimatePerPictureUsd:.1,balance:{remainingNanoUsd:1000000000,unknownRequests:1},routing:{activeProvider:'openrouter'}}:{jobs:[]};await h.run('pollPictures(picturesContext)');assert.match(h.get('pictures-cost').textContent,/unpriced requests/);assert.match(h.get('pictures-cost').textContent,/OpenRouter backup active/);
+});
+
+test('balance check is offered with the teacher image estimate and hidden on reset',async()=>{
+ const h=harness();await h.run('refreshPictures(selectedList())');assert.equal(h.get('pictures-balance').hidden,false);assert.equal(h.calls.some(c=>c.options?.method==='POST'),false);h.run('resetPicturesUI()');assert.equal(h.get('pictures-balance').hidden,true);
 });

@@ -100,6 +100,17 @@ test('practice policy includes explicit false values and ignores absent or malfo
  assert.deepEqual(SharedReview.practiceRules({retypeOnMiss:'false',allowVariants:null}),{});
 });
 
+test('shared Start threads the one-use settling delay through fresh, active and parked entries',async()=>{
+ for(const mode of ['spelling','mixed','vocabulary'])for(const path of ['fresh','active','parked']){
+  const h=policyHarness({},mode);h.context.delays=[];
+  h.run('renderPractice=(play,delay)=>delays.push(delay);beginLearning=(list,records,options,due,delay)=>delays.push(delay);resumeActivity=delay=>delays.push(delay)');
+  if(path!=='fresh')h.run(mode==='spelling'?'let activity={session:{listId:"local",phase:"prompt"}}':'let activity={learningSession:{listId:"local",session:{mode:assignment.mode,type:"practice",status:"active",settings:{}}}}');
+  if(path==='active')h.run('Object.assign(state,activity)');
+  if(path==='parked')h.run('parkedActivity=async()=>activity');
+  await h.run('startSharedReview()');assert.deepEqual(h.context.delays,[1000],mode+' '+path);
+ }
+});
+
 test('new modern shared practice overrides conflicting device options and older assignments preserve them',async()=>{
  const h=policyHarness({retypeOnMiss:false,allowVariants:false});await h.run('startSharedReview()');
  assert.equal(h.run('created.retypeOnMiss'),false);assert.equal(h.run('created.allowVariants'),false);assert.equal(h.run('created.allowHints'),false);

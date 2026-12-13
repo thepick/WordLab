@@ -192,6 +192,21 @@ test('study autoplay waits for reveal, never leaks reverse cards, and shares the
  assert.equal(h.run('clips.length'),2);
 });
 
+test('shared entry settling respects vocabulary mute while dictation remains audible and initially gated',()=>{
+ const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,1);
+ h.run("let scheduled=[];schedulePracticeAudio=(play,delay)=>scheduled.push(delay);state.settings.vocabularyAutoplay=false;state.learningSession={listId:'a',listName:'Words',session:Learning.createSession(records,{mode:'vocabulary',audioReplay:false})};renderLearning(true,false,1000)");
+ assert.equal(h.run('scheduled.length'),0);assert.equal(h.elements.get('learning-input').disabled,false);assert.equal(h.elements.get('learning-submit').disabled,false);
+ h.run("state.learningSession.session=Learning.createSession(records,{mode:'mixed'});renderLearning(true,false,1000)");
+ assert.equal(h.run('scheduled.length'),1);assert.equal(h.run('scheduled[0]'),1000);assert.equal(h.elements.get('learning-input').disabled,true);assert.equal(h.elements.get('learning-submit').disabled,true);
+});
+
+test('Continue into a saved spelling correction keeps correction input enabled without scheduling audio',()=>{
+ const h=harness();h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,1);
+ h.run("let scheduled=[];schedulePracticeAudio=(play,delay)=>scheduled.push(delay);state.learningSession={listId:'a',listName:'Words',session:Learning.createSession(records,{mode:'mixed',retypeOnMiss:true})};Learning.submit(state.learningSession.session,'wrong');state.learningSession=JSON.parse(JSON.stringify(state.learningSession));renderLearning(true,false,1000)");
+ assert.equal(h.run('state.learningSession.session.feedback.correctionRequired'),true);assert.equal(h.run('scheduled.length'),0);
+ assert.equal(h.elements.get('learning-input').disabled,false);assert.equal(h.elements.get('learning-submit').disabled,false);assert.equal(h.elements.get('learning-skip').disabled,false);
+});
+
 test('actual device speech stops when a revealed example is hidden or a practice answer is submitted',()=>{
  const h=harness(),app=fs.readFileSync('src/app.js','utf8');
  h.context.records=JSON.parse(fs.readFileSync('examples/weekly-vocabulary-sample.json','utf8')).words.slice(0,2);

@@ -13,6 +13,7 @@ function newListId() {
 function listMetadata(list) {
  const keys = ['vocabKey', 'vocabBackend', 'packId', 'packVersion', 'remoteVersion', 'remoteConflict', 'sharedOrigin', 'orderReceipt', 'media'];
  const result = {};
+ if (['mixed','spelling','vocabulary'].includes(list.draftPracticeMode)) result.draftPracticeMode=list.draftPracticeMode;
  for (const key of keys) if (Object.prototype.hasOwnProperty.call(list, key)) result[key] = list[key];
  const settings = GenerationSettings.validate(list.generationSettings);
  if (settings) result.generationSettings = settings;

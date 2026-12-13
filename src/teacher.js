@@ -236,8 +236,9 @@ function renderWorkspaceOverview() {
 }
 function selectWorkspaceSection(id) {
  for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
- $('workspace-terms-section').hidden=id!=='workspace-words-title';
- $('workspace-audio').hidden=id==='workspace-words-title';
+ $('workspace-terms-section').hidden=false;
+ $('workspace-audio').hidden=false;
+ if(arguments[1]!==false){$(id).scrollIntoView?.({block:'start'});$(id).focus?.({preventScroll:true});}
 }
 function renderSetWorkspace() {
  if($('prepare-share-screen').hidden || !sharing.list) return;
@@ -248,7 +249,7 @@ function renderSetWorkspace() {
  $('workspace-set-name').textContent=typeof libraryDestinationText==='function'?libraryDestinationText(Library.folderOf(state.library.snapshot,librarySetId(list))):'My sets';
  $('images-display').value=list.media?.display || 'practice';$('images-tests').checked=!!list.media?.tests;
  $('workspace-words-summary').textContent='· '+list.words.length+' words';
- $('workspace-vocabulary-summary').textContent=!vocabulary.length ? 'Optional' : allApproved ? 'All '+approved+' words approved' :
+ $('workspace-vocabulary-summary').textContent=!vocabulary.length ? ($('shared-mode').value==='spelling'?'Not prepared':'Generate vocabulary to begin') : allApproved ? 'All '+approved+' words approved' :
   approved+' approved · '+(vocabulary.length-approved)+' to review · '+(list.words.length-vocabulary.length)+' missing';
  const sentenceGaps=rows.filter(row=>!row.spelling).length;
  const settings=GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults();
@@ -292,7 +293,7 @@ function renderSetWorkspace() {
  if(workspaceEdit?.error)$('workspace-words-editor').open=true;
  $('workspace-refresh-link').hidden=sharing.linkLookup!=='error';
  $('ai-generate').textContent=jobNeedsContinue() && ai.listId!==list.id ? 'Finish preparation in '+(state.lists.find(row=>row.id===ai.listId)?.name || 'the other set') :
-  ai.listId===list.id && (ai.job?.status==='paused' || jobNeedsContinue()) ? 'Continue sentences and audio' : 'Generate sentences and audio';
+  ai.listId===list.id && (ai.job?.status==='paused' || jobNeedsContinue()) ? 'Continue sentences and audio' : 'Generate vocabulary';
  $('teacher-retry-audio').hidden=!Array.isArray(list.archiveAudio) || !audio || audio.pending || audio.ready>=audio.total;
  $('ai-prepare-audio').hidden=true;
  $('ai-retry-words').hidden=true;
@@ -531,7 +532,7 @@ function renderWorkspaceVocabulary() {
   const card = document.createElement('details'), summary = document.createElement('summary');
   card.className = 'generated-word'; card.dataset.word = row.word;
   card.id='workspace-word-'+index;
-  card.open = expanded.has(row.word) ? expanded.get(row.word).open : false;
+  card.open = expanded.has(row.word) ? expanded.get(row.word).open : true;
   const name=document.createElement('strong');name.className='generated-word-name';name.textContent=row.word;summary.append(name);
   const status = document.createElement('span');
   status.textContent = row.vocabulary?.status === 'approved' ? 'Approved' : row.vocabulary ? 'Needs review' : row.spelling ? 'Spelling sentence saved' : 'Needs spelling sentence';
@@ -542,8 +543,8 @@ function renderWorkspaceVocabulary() {
   const definition = document.createElement('p'); definition.textContent = row.vocabulary?.definition || row.spelling?.sentence || 'Add a spelling sentence below, or prepare suggestions for the set.';
   body.append(definitionCard(row,definition,{list,context:'teacher'}));
   const settings=imageEditControls(row,list);settings.className='generated-word-settings';
-  const extras=document.createElement('details'),extrasTitle=document.createElement('summary');
-  extras.className='generated-extra-audio';extrasTitle.textContent='Practice sentences & examples';extras.append(extrasTitle);
+  const extras=document.createElement('div');extras.className='generated-extra-audio stack';
+  for(const question of row.vocabulary?.clozeQuestions || []){const sentence=document.createElement('p');sentence.className='review-sentence';sentence.textContent='Practice: '+question.sentence.replace(/_{2,}/u,question.answer);extras.append(sentence);}
   for (const prompt of Learning.practiceAudioPrompts(row, index)) {
    const clipRow = document.createElement('div'), text = document.createElement('p'), listen = document.createElement('button');
    clipRow.className = 'generated-clip';
@@ -582,15 +583,15 @@ function renderWorkspaceVocabulary() {
   approve.onclick=teacherAction(async event=>{
    event?.stopPropagation();const owner=state;
    try {await approveWorkspaceVocabulary([row.word]);}
-   finally {if(state===owner && sharing.list===list)Array.from(host.children).find(item=>item.dataset.word===row.word)?.querySelector('summary').focus();}
+   finally {if(state===owner && sharing.list===list)Array.from(host.children).find(item=>item.dataset.word===row.word)?.querySelector('summary').focus({preventScroll:true});}
   });
   summary.append(edit,approve);
-  if(extras.children.length>1)body.append(extras);
+  if(extras.children.length)body.append(extras);
   body.append(settings);card.append(body);
   Array.from(card.querySelectorAll('details')).forEach((detail,i)=>{detail.open=expanded.get(row.word)?.details[i] || false;});
   host.append(card);
  });
- if(focusedWord)Array.from(host.children).find(card=>card.dataset.word===focusedWord)?.querySelector('summary').focus();
+ if(focusedWord)Array.from(host.children).find(card=>card.dataset.word===focusedWord)?.querySelector('summary').focus({preventScroll:true});
 }
 async function refreshSetWorkspace() {
  const list=sharing.list, owner=state, token=ai.token, stamp=list?.updatedAt;
@@ -1523,7 +1524,7 @@ async function showTeacherTools(view = 'tools') {
  const list = selectedList(), changedSet = sharing.list !== list;
  const current = {list, records:null,linkOptionsInitialized:!changedSet && sharing.linkOptionsInitialized,
   linkLoaded:!changedSet && sharing.linkLoaded,linkOptionsTouched:!changedSet && sharing.linkOptionsTouched,
-  linkLookup:!changedSet && sharing.linkLookup};
+  linkLookup:!changedSet && sharing.linkLookup,vocabularyTouched:!changedSet && sharing.vocabularyTouched};
  if(['share','workspace'].includes(view) && !current.linkLoaded && list && ai.token)current.linkLookup='loading';
  sharing = current;
  if (changedSet) {
@@ -1543,7 +1544,7 @@ async function showTeacherTools(view = 'tools') {
  refreshTeacher();
  if(view==='workspace') {
   dialog.close();mountSetWorkspace();show('prepare-share-screen');
-  if(changedSet){$('workspace-audio-search').value='';$('workspace-audio-filter').value='all';selectWorkspaceSection('workspace-audio-title');}
+  if(changedSet){$('workspace-audio-search').value='';$('workspace-audio-filter').value='all';selectWorkspaceSection('workspace-words-title',false);}
   if(!window.matchMedia('(min-width:901px)').matches)$('teacher-library-disclosure').open=false;
   if(!workspaceEdit || workspaceEdit.list!==list || workspaceEdit.owner!==state || workspaceEdit.token!==ai.token) {
    workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:false,error:''};
@@ -1564,9 +1565,9 @@ async function showTeacherTools(view = 'tools') {
   const rows = list ? await loadVocabulary(list) : null;
   if (sharing !== current) return;
   current.records = rows;
-  if (changedSet && rows) $('shared-mode').value = rows.some(row => row.vocabulary) ? 'mixed' : 'spelling';
+  if (changedSet && rows) $('shared-mode').value = ['mixed','spelling','vocabulary'].includes(list.draftPracticeMode) ? list.draftPracticeMode : rows.some(row => row.vocabulary) ? 'mixed' : 'spelling';
   renderSharing();
-  if(view==='workspace') {renderTeacherView('workspace');$('workspace-vocabulary').open=false;}
+  if(view==='workspace') {renderTeacherView('workspace');if(changedSet && !current.vocabularyTouched)$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';}
   if (['share','workspace'].includes(view) && !current.linkLoaded && rows && ai.token) {
    const {token, root} = ai;
    const options=linkPracticeOptions(), generation=ai.linkGeneration || 0;
@@ -1586,7 +1587,7 @@ async function showTeacherTools(view = 'tools') {
    if(remote.id!==id)throw Error('The service returned another set’s student link.');
    const local = outputPack(list, SharedReview.sharingContent(rows, practice.mode).words);
    if(!current.linkOptionsTouched && linkOptionsMatch(options)) {
-    $('shared-mode').value = practice.mode;
+    if(!['mixed','spelling','vocabulary'].includes(list.draftPracticeMode))$('shared-mode').value = practice.mode;
     $('shared-hints').checked = practice.allowHints;
     if(typeof practice.retypeOnMiss==='boolean')$('shared-retype').checked=practice.retypeOnMiss;
     if(typeof practice.allowVariants==='boolean')$('shared-variants').checked=practice.allowVariants;
@@ -1596,7 +1597,7 @@ async function showTeacherTools(view = 'tools') {
     publishedHints:practice.allowHints,publishedRetype:practice.retypeOnMiss,publishedVariants:practice.allowVariants,
     publishedUpdatedAt:JSON.stringify(local)===JSON.stringify(remote)?list.updatedAt:null, audioStatus});
    renderSharing();
-   if(view==='workspace')$('workspace-vocabulary').open=false;
+   if(view==='workspace' && changedSet && !current.linkOptionsTouched && !current.vocabularyTouched)$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';
    watchPracticeAudio();
   }
  } catch (error) { if(sharing===current){current.linkLookup='error';renderSharing();} }
@@ -1693,6 +1694,7 @@ function initTeacher() {
   const filter=sharing.records?.some(row=>row.vocabulary && row.vocabulary.status!=='approved')?'draft':'';
   await openVocabularyEditor(filter,true);
  });
+ $('workspace-vocabulary-toggle').onclick=()=>{sharing.vocabularyTouched=true;};
  $('workspace-approve-all').onclick=teacherAction(async()=>{
   const owner=state,list=sharing.list;
   try {await approveWorkspaceVocabulary();}
@@ -1729,7 +1731,7 @@ function initTeacher() {
  };
  for (const id of ['shared-mode', 'shared-hints','shared-retype','shared-variants']) $(id).onchange = () => {
   sharing.linkOptionsTouched=true;
-  if(id==='shared-mode')$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';
+  if(id==='shared-mode'){const list=sharing.list;if(list){list.draftPracticeMode=$('shared-mode').value;save();}$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';}
   $('ai-publish-status').textContent = '';
   $('ai-qr-result').hidden = true;
   renderSharing();

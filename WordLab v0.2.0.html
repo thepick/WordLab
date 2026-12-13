@@ -132,6 +132,13 @@ dialog.create-list-dialog{width:min(820px,calc(100vw - 28px));overflow:hidden}
 @media(max-width:600px){.create-list-details{grid-template-columns:minmax(0,1fr);gap:12px}.create-list-body{padding:14px;gap:12px}.create-list-footer{padding:10px 14px}.create-list-footer .hint{font-size:.8rem}}
 .create-list-form textarea{min-height:10rem}
 .create-list-form .tools-heading{margin-bottom:0}
+#word-list-extract[data-source-ready=true]{background:#187542;color:#fff;border-color:#187542;font-weight:700}
+#word-list-extract[data-source-ready=true]:hover:not(:disabled){background:#105b32;border-color:#105b32}
+#word-list-extract:disabled{opacity:.65}
+#word-list-source-figure img{max-height:160px;object-fit:contain;width:100%}
+#word-list-source-figure{margin:0}
+.word-list-preview.has-image{grid-template-columns:minmax(0,1fr)}
+#word-list-review{scroll-margin:12px}
 dialog.tools-dialog::backdrop{background:#111827aa;backdrop-filter:blur(3px)}
 .tools-panel{padding:18px}
 .tools-heading{align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:12px}
@@ -193,7 +200,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 
 #word-list-upload > .stack { padding-top: 12px; }
 .word-list-preview { display: grid; gap: 20px; align-items: start; }
-.word-list-preview.has-image { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.word-list-preview.has-image { grid-template-columns: minmax(0,1fr); }
 #word-list-source-figure { margin: 0; min-width: 0; }
 #word-list-source-image { display: block; max-width: 100%; max-height: 440px; object-fit: contain; background: white; }
 #word-list-source-figure figcaption { margin-top: 8px; color: var(--muted); font-size: .875rem; }
@@ -808,6 +815,12 @@ body[data-teacher-shell=true] .share-publication-note::before { content:"ⓘ"; m
 @media(max-width:900px) { body[data-teacher-shell=true] #teacher-sidebar { position:static; height:auto; } #teacher-library-disclosure { overflow:visible; } #teacher-library-disclosure:not([open]) + #teacher-library-footer { display:none; } }
 
 body[data-teacher-shell=true] .workspace-share .share-readiness[data-state=missing] { color:var(--warn); }
+/* Preparation follows the same reading order on wide and narrow screens. */
+body[data-teacher-shell=true] .workspace-content{grid-template-columns:minmax(0,1fr)}
+body[data-teacher-shell=true] .workspace-heading{max-width:none}
+body[data-teacher-shell=true] .workspace-share{max-width:none}
+.generated-word[open]>.generated-word-body{padding-top:12px}
+.review-sentence{margin:0;line-height:1.6}
 #teacher-sidebar .library-folder-icon { position:relative; display:inline-block; flex:none; width:18px; height:13px; margin-top:3px; border:1.5px solid currentColor; border-radius:2px; font-size:0; }
 #teacher-sidebar .library-folder-icon::before { content:""; position:absolute; top:-5px; left:-1.5px; width:8px; height:4px; border:1.5px solid currentColor; border-bottom:0; border-radius:2px 2px 0 0; background:var(--bg); }
 #teacher-sidebar .library-document-icon { display:inline-block; flex:none; width:14px; height:17px; border:1.5px solid currentColor; border-radius:2px; font-size:0; background:linear-gradient(currentColor,currentColor) 3px 5px/7px 1px no-repeat,linear-gradient(currentColor,currentColor) 3px 9px/7px 1px no-repeat; }
@@ -1008,20 +1021,21 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   </details>
   <div class="actions workspace-term-transfer-actions"><button id="workspace-import-terms" type="button" class="ghost">Import Set</button></div>
  </section>
+ <div id="workspace-mode-slot" class="workspace-section"></div>
+ <details id="workspace-vocabulary" class="workspace-section"><summary id="workspace-vocabulary-toggle">Vocabulary <span id="workspace-vocabulary-summary" class="hint">Optional</span></summary><div class="workspace-vocabulary-body stack">
+  <div class="stack"><h2>Generate and review vocabulary</h2><p id="workspace-settings-summary" class="hint"></p><p class="hint">Generate definitions, examples, practice sentences, and their audio using your paid AI credits. Existing wording and recordings are kept. Review and approve vocabulary before sharing it.</p><div id="workspace-generation-slot"></div></div>
+  <div id="workspace-generated-list" class="stack" aria-label="Generated vocabulary and recordings"></div>
+  <details><summary>Image display</summary><div class="stack"><p id="images-storage-usage" class="hint" role="status"></p><label for="images-display">Show images in</label><select id="images-display"><option value="practice">Study and vocabulary practice</option><option value="study">Study only</option><option value="hidden">Hide images</option></select><label class="checkline"><input id="images-tests" type="checkbox"> Also allow images in formal vocabulary tests</label><p class="hint">Images stay hidden during spelling. Save privately, then update the student link to share changes.</p></div></details>
+  <div class="workspace-approval-bar"><p id="workspace-review-count" class="hint" role="status" tabindex="-1"></p><div class="actions"><button id="workspace-edit-vocabulary" type="button" class="secondary">Edit vocabulary</button><button id="workspace-approve-all" type="button">Approve all</button></div></div>
+  <div id="workspace-review" hidden aria-label="Vocabulary review"></div>
+ </div></details>
  <section id="workspace-audio" class="workspace-section stack" aria-labelledby="workspace-audio-title">
   <h2 id="workspace-audio-title" tabindex="-1">Review recordings</h2><p class="audio-subtitle">Word → sentence → word</p><div class="audio-toolbar"><label class="audio-search" for="workspace-audio-search"><span class="sr">Find a term</span><input id="workspace-audio-search" type="search" placeholder="Find a term" autocomplete="off"></label><div class="audio-filter-buttons" aria-label="Filter recordings"><button id="workspace-audio-all" type="button" aria-pressed="true">All terms</button><button id="workspace-audio-attention" type="button" aria-pressed="false">Needs attention</button></div><select id="workspace-audio-filter" hidden aria-label="Filter recordings"><option value="all">All terms</option><option value="attention">Needs attention</option></select></div>
   <p id="audio-word-summary" class="hint" role="status"></p>
   <div class="actions"><button id="workspace-prepare-spelling" type="button">Prepare missing sentences and audio</button><button id="workspace-retry-audio" type="button" class="secondary" hidden>Retry failed recordings</button><button id="workspace-fix-keys" type="button" class="secondary" hidden>Connect OpenAI for recordings</button></div>
   <p id="workspace-audio-progress" class="status" role="status"></p><div id="workspace-audio-job-actions"></div><div id="workspace-audio-list" class="audio-list"></div><p id="workspace-audio-empty" class="hint" role="status" hidden></p>
  </section>
- <details id="workspace-vocabulary" class="workspace-section"><summary>Vocabulary &amp; pictures <span id="workspace-vocabulary-summary" class="hint">Optional</span></summary><div class="workspace-vocabulary-body stack">
-  <div class="stack"><h2>Optional vocabulary</h2><p id="workspace-settings-summary" class="hint"></p><p class="hint">Generate definitions, examples, practice sentences, and their audio. Existing wording and recordings are kept. Review and approve vocabulary before sharing it.</p><div id="workspace-generation-slot"></div></div>
-  <div class="workspace-approval-bar"><p id="workspace-review-count" class="hint" role="status" tabindex="-1"></p><div class="actions"><button id="workspace-edit-vocabulary" type="button" class="secondary">Edit vocabulary</button><button id="workspace-approve-all" type="button">Approve all</button></div></div>
-  <details><summary>Image display</summary><div class="stack"><p id="images-storage-usage" class="hint" role="status"></p><label for="images-display">Show images in</label><select id="images-display"><option value="practice">Study and vocabulary practice</option><option value="study">Study only</option><option value="hidden">Hide images</option></select><label class="checkline"><input id="images-tests" type="checkbox"> Also allow images in formal vocabulary tests</label><p class="hint">Images stay hidden during spelling. Save privately, then update the student link to share changes.</p></div></details><div id="workspace-generated-list" class="stack" aria-label="Generated vocabulary and recordings"></div>
-  <div id="workspace-review" hidden aria-label="Vocabulary review"></div>
- </div></details>
  </div><aside class="workspace-share" aria-labelledby="teacher-publishing-title"><h2 id="teacher-publishing-title" tabindex="-1">Share with students</h2>
- <div id="workspace-mode-slot" class="workspace-section"></div>
  <div id="workspace-share-slot" class="workspace-section"></div>
  </aside></div>
  <p id="workspace-status" class="status" role="status"></p>
@@ -1049,7 +1063,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 455714d9ac5f</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build b590c01c4e29</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
  <div class="create-list-body">
   <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>
@@ -1065,20 +1079,22 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
     <div id="word-list-text-input"><details id="word-list-paste"><summary>Or extract from pasted text</summary><label for="word-list-source-text">Workbook text to extract</label><textarea id="word-list-source-text" rows="4" aria-describedby="word-list-file-help word-list-status" placeholder="Paste a numbered word list or workbook text here."></textarea></details></div>
     <div class="actions"><button id="word-list-clear" type="button" class="ghost" hidden>Clear source</button><button id="word-list-return" type="button" class="ghost" hidden>Return to words</button></div>
    </div>
+   <figure id="word-list-source-figure" hidden><img id="word-list-source-image" alt="Workbook screenshot to check against the extracted words"><figcaption>Source screenshot</figcaption></figure>
+  <p id="word-list-cost" class="hint" hidden>Extract words uses OpenAI through your saved OpenAI key and paid credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
+   <div class="actions"><button id="word-list-extract" type="button" class="secondary" data-source-ready="false" aria-describedby="word-list-cost" hidden>Extract words</button></div>
    <div id="word-list-review" class="row between" hidden><p class="hint">Review your words against the source. Changes stay in this draft until you save.</p><button id="word-list-change" type="button" class="ghost small">Change source</button></div>
   </section>
+  <p id="word-list-status" class="status" role="status" aria-live="polite"></p><div id="list-editor-status" class="status" role="status" aria-live="polite"></div>
   <div id="word-list-preview" class="word-list-preview">
-   <figure id="word-list-source-figure" hidden><img id="word-list-source-image" alt="Workbook screenshot to check against the extracted words"><figcaption>Source screenshot</figcaption></figure>
    <div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help word-list-uncertain" required></textarea><p id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</p><p id="word-list-uncertain" class="hint"></p></div>
   </div>
+  <p id="create-list-save-cost" class="hint" hidden>Saving word changes prepares paid AI recordings. Existing recordings are reused. Student links change only when you publish or update them.</p>
+  <div class="actions"><button id="save-list-draft" type="submit">Create this list</button></div>
   <details id="create-list-word-tools"><summary>Other import and export options</summary><div class="actions"><button id="create-import-terms" type="button" class="secondary">Import Set</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><button id="copy-list" type="button" class="ghost">Copy as CSV</button></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p></details>
   <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
  </div>
  <footer class="create-list-footer">
-  <p id="word-list-status" class="status" role="status" aria-live="polite"></p><div id="list-editor-status" class="status" role="status" aria-live="polite"></div>
-  <p id="word-list-cost" class="hint" hidden>Extract words uses OpenAI through your saved OpenAI key and paid credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
-  <p id="create-list-save-cost" class="hint" hidden>Saving word changes prepares paid AI recordings. Existing recordings are reused. Student links change only when you publish or update them.</p>
-  <div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button><button id="word-list-extract" type="button" aria-describedby="word-list-cost" hidden>Extract words</button><button id="save-list-draft" type="submit">Create this list</button></div>
+  <div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button></div>
  </footer>
 </form></dialog>
 <section id="practice-screen" class="screen practice panel" hidden><div class="practice-head"><div><div id="list-name-practice" class="hint"></div><h1>Listen, then spell</h1></div><button id="pause-button" class="ghost">Pause practice <span class="kbd">Esc</span></button></div><div id="spelling-mastery" class="mastery-meter"><div class="mastery-meta"><span class="mastery-label">Progress toward mastery</span><span class="mastery-percent"></span></div><div id="mastery-progress" class="progressline" role="progressbar" aria-label="Progress toward mastery" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0"><div id="progress-fill" class="progressfill"></div></div><div class="mastery-foot"><span id="progress-text" class="mastery-count" aria-live="polite"></span><span id="round-text"></span></div><p class="hint">Two correct spellings in a row to master each word.</p></div><div id="tiles" class="tiles" aria-label="Word progress"></div>
@@ -1196,7 +1212,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    </div>
    <p class="hint">Original spelling is kept. Definitions use plain English.</p>
    </div></details>
-   <div class="actions"><button type="button" id="ai-generate">Generate sentences and audio</button></div>
+   <div class="actions"><button type="button" id="ai-generate">Generate vocabulary</button></div>
   </div>
   <p id="ai-progress" class="hint" role="status"></p>
   <div id="teacher-job-actions" class="actions" hidden><button type="button" id="ai-apply">Save drafts to this set</button><button type="button" id="ai-pause" class="secondary">Pause</button><button type="button" id="ai-resume" class="secondary">Resume</button><button type="button" id="ai-cancel" class="ghost">Cancel remaining work</button><button type="button" id="ai-retry-words" class="ghost">Retry failed words</button><button type="button" id="ai-review-saved" class="secondary" hidden>Review saved drafts</button></div>
@@ -4357,7 +4373,7 @@ async function saveLegacyTermImport() {
   if(before && mode!=='replace'){unchanged++;continue;}
   const definition=row.definition.trim().replace(/\s+/g,' '),same=before?.vocabulary?.definition===definition;
   const vocabulary=Vocabulary.validateRecord(row.term,{senseId:before?.vocabulary?.senseId || newListId(),partOfSpeech:row.pos || before?.vocabulary?.partOfSpeech || 'unknown',definition,examples:same?before.vocabulary.examples:[],clozeQuestions:same?before.vocabulary.clozeQuestions:[],meaningDistractors:same?before.vocabulary.meaningDistractors:[],acceptedSpellings:same?before.vocabulary.acceptedSpellings:[],readingLevel:before?.vocabulary?.readingLevel || 5,status:'draft',contentType:'definition'});
-  lookup.set(key,{id:before?.id || newListId(),word:before?.word || row.term.trim(),vocabulary,promptType:'definition',...(row.image?{image:MediaModel.validate(row.image)}:typeof selectedImportOptions==='function' && !selectedImportOptions().images && before?.image?{image:before.image}:{})});before?changed++:added++;
+  lookup.set(key,{id:before?.id || newListId(),word:row.term.trim(),vocabulary,promptType:'definition',...(row.image?{image:MediaModel.validate(row.image)}:typeof selectedImportOptions==='function' && !selectedImportOptions().images && before?.image?{image:before.image}:{})});before?changed++:added++;
  }
  if(lookup.size>200)throw Error('The combined set would exceed 200 terms. Choose a new set or exclude rows.');
  const selected=[...lookup.values()];
@@ -6124,6 +6140,7 @@ function newListId() {
 function listMetadata(list) {
  const keys = ['vocabKey', 'vocabBackend', 'packId', 'packVersion', 'remoteVersion', 'remoteConflict', 'sharedOrigin', 'orderReceipt', 'media'];
  const result = {};
+ if (['mixed','spelling','vocabulary'].includes(list.draftPracticeMode)) result.draftPracticeMode=list.draftPracticeMode;
  for (const key of keys) if (Object.prototype.hasOwnProperty.call(list, key)) result[key] = list[key];
  const settings = GenerationSettings.validate(list.generationSettings);
  if (settings) result.generationSettings = settings;
@@ -6498,7 +6515,7 @@ async function beginCoach() {
  } catch (error) { status(error.message); }
 }
 
-function beginLearning(list, records, options, dueLists) {
+function beginLearning(list, records, options, dueLists, entryDelay=0) {
  if (options.type === 'practice') options = {...options, phasedVocabulary:true, sequentialPractice:true};
  const session = Learning.createSession(records, options, dueLists ? dueLists.progress : learningProgress(list));
  session.media=structuredClone(list.media || {display:'practice',tests:false});
@@ -6506,7 +6523,7 @@ function beginLearning(list, records, options, dueLists) {
  if (!session.questions.length) { status('There are no questions for this selection.'); return; }
  state.learningSession = {listId: list.id, listName: list.name, session, dueLists: dueLists?.owners || null};
  save();
- renderLearning(true);
+ renderLearning(true,false,entryDelay);
 }
 
 let stopMasteryCelebration = () => {};
@@ -6625,6 +6642,7 @@ async function playQuestion(initial, slow) {
  const ready = () => {
   if (audioQuestion !== question) return;
   audioReady = true;
+  $('learning-input').disabled = false;
   $('learning-audio-error').hidden = true;
   $('learning-submit').disabled = false;
   $('learning-skip').disabled = false;
@@ -6645,7 +6663,7 @@ async function playQuestion(initial, slow) {
  else fallback();
 }
 
-function renderLearning(play, corrected = false) {
+function renderLearning(play, corrected = false, entryDelay=0) {
  clearTimeout(learningAdvanceTimer);
  const entry = learningEntry();
  if (!entry) return;
@@ -6702,7 +6720,9 @@ function renderLearning(play, corrected = false) {
  $('learning-input').value = '';
  $('learning-submit').textContent = correction ? 'Check correction' : test ? 'Submit answer' : 'Check answer';
  $('learning-input').setCustomValidity('');
- $('learning-submit').disabled = test && question.type === 'dictation' && !audioReady;
+ const settling=entryDelay===1000 && play && !result;
+ $('learning-input').disabled = settling && question.type==='dictation' && !audioReady;
+ $('learning-submit').disabled = !result && (test || settling) && question.type === 'dictation' && !audioReady;
  $('learning-skip').disabled = $('learning-submit').disabled;
  $('learning-skip').hidden = !!result;
  const hintsDisabled = test || session.settings.allowHints === false;
@@ -6743,8 +6763,10 @@ function renderLearning(play, corrected = false) {
  if (correction || play && !result && !$('learning-typed').hidden) $('learning-input').focus();
  else if (!next.hidden) next.focus();
  else if (play && !result) $('learning-choices').querySelector('input')?.focus();
- if (play && !result && question.type === 'dictation') playQuestion(true, false);
- else if(play && !result && !test && session.settings.audioReplay && state.settings.vocabularyAutoplay!==false) playQuestion(true,false);
+ if(play && !result && (question.type==='dictation' || !test && session.settings.audioReplay && state.settings.vocabularyAutoplay!==false)) {
+  if(entryDelay===1000)schedulePracticeAudio(()=>playQuestion(true,false),entryDelay,()=>state.learningSession===entry && Learning.current(session)===question && !session.feedback && !$('learning-screen').hidden);
+  else playQuestion(true,false);
+ }
  if (advance) advanceAfterFeedback(entry, result.correct && !result.assisted || corrected ? state.settings.autoAdvanceMs : state.settings.feedbackMs);
 }
 
@@ -7749,9 +7771,21 @@ let dictationPlayer = null;
 let dictationRequest = 0;
 let dictationDownload = null;
 let publishedRecordingCache = null;
+let practiceAudioTimer = null;
+
+function schedulePracticeAudio(play, delay, current) {
+ if (delay !== 1000) { play(); return; }
+ const owner=state, request=dictationRequest;
+ const valid=()=>state===owner && request===dictationRequest && !document.hidden && current();
+ requestAnimationFrame(()=>{
+  if(!valid())return;
+  practiceAudioTimer=setTimeout(()=>{practiceAudioTimer=null;if(valid())play();},1000);
+ });
+}
 
 function stopRecording() {
  dictationRequest++;
+ if(practiceAudioTimer!==null)clearTimeout(practiceAudioTimer);practiceAudioTimer=null;
  if (dictationDownload) { dictationDownload.abort(); dictationDownload = null; }
  if (dictationPlayer) {
   dictationPlayer.audio.onplaying = null;
@@ -7921,6 +7955,7 @@ async function saveRecording(target, bytes) {
 }
 
 function initDictation() {
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRecording();if(speech)speechSynthesis.cancel();}});
  $('vocab-dialog').addEventListener('close', stopRecording);
  $('troy-sentence').oninput = updateTroyControls;
  $('troy-sign-in').onclick = () => {
@@ -8217,8 +8252,9 @@ function renderWorkspaceOverview() {
 }
 function selectWorkspaceSection(id) {
  for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).setAttribute('aria-current',target===id?'location':'false');
- $('workspace-terms-section').hidden=id!=='workspace-words-title';
- $('workspace-audio').hidden=id==='workspace-words-title';
+ $('workspace-terms-section').hidden=false;
+ $('workspace-audio').hidden=false;
+ if(arguments[1]!==false){$(id).scrollIntoView?.({block:'start'});$(id).focus?.({preventScroll:true});}
 }
 function renderSetWorkspace() {
  if($('prepare-share-screen').hidden || !sharing.list) return;
@@ -8229,7 +8265,7 @@ function renderSetWorkspace() {
  $('workspace-set-name').textContent=typeof libraryDestinationText==='function'?libraryDestinationText(Library.folderOf(state.library.snapshot,librarySetId(list))):'My sets';
  $('images-display').value=list.media?.display || 'practice';$('images-tests').checked=!!list.media?.tests;
  $('workspace-words-summary').textContent='· '+list.words.length+' words';
- $('workspace-vocabulary-summary').textContent=!vocabulary.length ? 'Optional' : allApproved ? 'All '+approved+' words approved' :
+ $('workspace-vocabulary-summary').textContent=!vocabulary.length ? ($('shared-mode').value==='spelling'?'Not prepared':'Generate vocabulary to begin') : allApproved ? 'All '+approved+' words approved' :
   approved+' approved · '+(vocabulary.length-approved)+' to review · '+(list.words.length-vocabulary.length)+' missing';
  const sentenceGaps=rows.filter(row=>!row.spelling).length;
  const settings=GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults();
@@ -8273,7 +8309,7 @@ function renderSetWorkspace() {
  if(workspaceEdit?.error)$('workspace-words-editor').open=true;
  $('workspace-refresh-link').hidden=sharing.linkLookup!=='error';
  $('ai-generate').textContent=jobNeedsContinue() && ai.listId!==list.id ? 'Finish preparation in '+(state.lists.find(row=>row.id===ai.listId)?.name || 'the other set') :
-  ai.listId===list.id && (ai.job?.status==='paused' || jobNeedsContinue()) ? 'Continue sentences and audio' : 'Generate sentences and audio';
+  ai.listId===list.id && (ai.job?.status==='paused' || jobNeedsContinue()) ? 'Continue sentences and audio' : 'Generate vocabulary';
  $('teacher-retry-audio').hidden=!Array.isArray(list.archiveAudio) || !audio || audio.pending || audio.ready>=audio.total;
  $('ai-prepare-audio').hidden=true;
  $('ai-retry-words').hidden=true;
@@ -8512,7 +8548,7 @@ function renderWorkspaceVocabulary() {
   const card = document.createElement('details'), summary = document.createElement('summary');
   card.className = 'generated-word'; card.dataset.word = row.word;
   card.id='workspace-word-'+index;
-  card.open = expanded.has(row.word) ? expanded.get(row.word).open : false;
+  card.open = expanded.has(row.word) ? expanded.get(row.word).open : true;
   const name=document.createElement('strong');name.className='generated-word-name';name.textContent=row.word;summary.append(name);
   const status = document.createElement('span');
   status.textContent = row.vocabulary?.status === 'approved' ? 'Approved' : row.vocabulary ? 'Needs review' : row.spelling ? 'Spelling sentence saved' : 'Needs spelling sentence';
@@ -8523,8 +8559,8 @@ function renderWorkspaceVocabulary() {
   const definition = document.createElement('p'); definition.textContent = row.vocabulary?.definition || row.spelling?.sentence || 'Add a spelling sentence below, or prepare suggestions for the set.';
   body.append(definitionCard(row,definition,{list,context:'teacher'}));
   const settings=imageEditControls(row,list);settings.className='generated-word-settings';
-  const extras=document.createElement('details'),extrasTitle=document.createElement('summary');
-  extras.className='generated-extra-audio';extrasTitle.textContent='Practice sentences & examples';extras.append(extrasTitle);
+  const extras=document.createElement('div');extras.className='generated-extra-audio stack';
+  for(const question of row.vocabulary?.clozeQuestions || []){const sentence=document.createElement('p');sentence.className='review-sentence';sentence.textContent='Practice: '+question.sentence.replace(/_{2,}/u,question.answer);extras.append(sentence);}
   for (const prompt of Learning.practiceAudioPrompts(row, index)) {
    const clipRow = document.createElement('div'), text = document.createElement('p'), listen = document.createElement('button');
    clipRow.className = 'generated-clip';
@@ -8563,15 +8599,15 @@ function renderWorkspaceVocabulary() {
   approve.onclick=teacherAction(async event=>{
    event?.stopPropagation();const owner=state;
    try {await approveWorkspaceVocabulary([row.word]);}
-   finally {if(state===owner && sharing.list===list)Array.from(host.children).find(item=>item.dataset.word===row.word)?.querySelector('summary').focus();}
+   finally {if(state===owner && sharing.list===list)Array.from(host.children).find(item=>item.dataset.word===row.word)?.querySelector('summary').focus({preventScroll:true});}
   });
   summary.append(edit,approve);
-  if(extras.children.length>1)body.append(extras);
+  if(extras.children.length)body.append(extras);
   body.append(settings);card.append(body);
   Array.from(card.querySelectorAll('details')).forEach((detail,i)=>{detail.open=expanded.get(row.word)?.details[i] || false;});
   host.append(card);
  });
- if(focusedWord)Array.from(host.children).find(card=>card.dataset.word===focusedWord)?.querySelector('summary').focus();
+ if(focusedWord)Array.from(host.children).find(card=>card.dataset.word===focusedWord)?.querySelector('summary').focus({preventScroll:true});
 }
 async function refreshSetWorkspace() {
  const list=sharing.list, owner=state, token=ai.token, stamp=list?.updatedAt;
@@ -9504,7 +9540,7 @@ async function showTeacherTools(view = 'tools') {
  const list = selectedList(), changedSet = sharing.list !== list;
  const current = {list, records:null,linkOptionsInitialized:!changedSet && sharing.linkOptionsInitialized,
   linkLoaded:!changedSet && sharing.linkLoaded,linkOptionsTouched:!changedSet && sharing.linkOptionsTouched,
-  linkLookup:!changedSet && sharing.linkLookup};
+  linkLookup:!changedSet && sharing.linkLookup,vocabularyTouched:!changedSet && sharing.vocabularyTouched};
  if(['share','workspace'].includes(view) && !current.linkLoaded && list && ai.token)current.linkLookup='loading';
  sharing = current;
  if (changedSet) {
@@ -9524,7 +9560,7 @@ async function showTeacherTools(view = 'tools') {
  refreshTeacher();
  if(view==='workspace') {
   dialog.close();mountSetWorkspace();show('prepare-share-screen');
-  if(changedSet){$('workspace-audio-search').value='';$('workspace-audio-filter').value='all';selectWorkspaceSection('workspace-audio-title');}
+  if(changedSet){$('workspace-audio-search').value='';$('workspace-audio-filter').value='all';selectWorkspaceSection('workspace-words-title',false);}
   if(!window.matchMedia('(min-width:901px)').matches)$('teacher-library-disclosure').open=false;
   if(!workspaceEdit || workspaceEdit.list!==list || workspaceEdit.owner!==state || workspaceEdit.token!==ai.token) {
    workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:false,error:''};
@@ -9545,9 +9581,9 @@ async function showTeacherTools(view = 'tools') {
   const rows = list ? await loadVocabulary(list) : null;
   if (sharing !== current) return;
   current.records = rows;
-  if (changedSet && rows) $('shared-mode').value = rows.some(row => row.vocabulary) ? 'mixed' : 'spelling';
+  if (changedSet && rows) $('shared-mode').value = ['mixed','spelling','vocabulary'].includes(list.draftPracticeMode) ? list.draftPracticeMode : rows.some(row => row.vocabulary) ? 'mixed' : 'spelling';
   renderSharing();
-  if(view==='workspace') {renderTeacherView('workspace');$('workspace-vocabulary').open=false;}
+  if(view==='workspace') {renderTeacherView('workspace');if(changedSet && !current.vocabularyTouched)$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';}
   if (['share','workspace'].includes(view) && !current.linkLoaded && rows && ai.token) {
    const {token, root} = ai;
    const options=linkPracticeOptions(), generation=ai.linkGeneration || 0;
@@ -9567,7 +9603,7 @@ async function showTeacherTools(view = 'tools') {
    if(remote.id!==id)throw Error('The service returned another set’s student link.');
    const local = outputPack(list, SharedReview.sharingContent(rows, practice.mode).words);
    if(!current.linkOptionsTouched && linkOptionsMatch(options)) {
-    $('shared-mode').value = practice.mode;
+    if(!['mixed','spelling','vocabulary'].includes(list.draftPracticeMode))$('shared-mode').value = practice.mode;
     $('shared-hints').checked = practice.allowHints;
     if(typeof practice.retypeOnMiss==='boolean')$('shared-retype').checked=practice.retypeOnMiss;
     if(typeof practice.allowVariants==='boolean')$('shared-variants').checked=practice.allowVariants;
@@ -9577,7 +9613,7 @@ async function showTeacherTools(view = 'tools') {
     publishedHints:practice.allowHints,publishedRetype:practice.retypeOnMiss,publishedVariants:practice.allowVariants,
     publishedUpdatedAt:JSON.stringify(local)===JSON.stringify(remote)?list.updatedAt:null, audioStatus});
    renderSharing();
-   if(view==='workspace')$('workspace-vocabulary').open=false;
+   if(view==='workspace' && changedSet && !current.linkOptionsTouched && !current.vocabularyTouched)$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';
    watchPracticeAudio();
   }
  } catch (error) { if(sharing===current){current.linkLookup='error';renderSharing();} }
@@ -9674,6 +9710,7 @@ function initTeacher() {
   const filter=sharing.records?.some(row=>row.vocabulary && row.vocabulary.status!=='approved')?'draft':'';
   await openVocabularyEditor(filter,true);
  });
+ $('workspace-vocabulary-toggle').onclick=()=>{sharing.vocabularyTouched=true;};
  $('workspace-approve-all').onclick=teacherAction(async()=>{
   const owner=state,list=sharing.list;
   try {await approveWorkspaceVocabulary();}
@@ -9710,7 +9747,7 @@ function initTeacher() {
  };
  for (const id of ['shared-mode', 'shared-hints','shared-retype','shared-variants']) $(id).onchange = () => {
   sharing.linkOptionsTouched=true;
-  if(id==='shared-mode')$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';
+  if(id==='shared-mode'){const list=sharing.list;if(list){list.draftPracticeMode=$('shared-mode').value;save();}$('workspace-vocabulary').open=$('shared-mode').value!=='spelling';}
   $('ai-publish-status').textContent = '';
   $('ai-qr-result').hidden = true;
   renderSharing();
@@ -10469,7 +10506,7 @@ async function parkCurrentActivity() {
  if (checkpoint) await getStore(checkpoint.backend).then(store => store.remove(checkpoint.key)).catch(() => {});
 }
 
-async function resumeParkedActivity(list, activity) {
+async function resumeParkedActivity(list, activity, entryDelay=0) {
  state.session = activity.session || null;
  state.learningSession = activity.learningSession || null;
  listId = list.id;
@@ -10479,7 +10516,7 @@ async function resumeParkedActivity(list, activity) {
  }
  await checkpointChain;
  if (storageOK) await getStore().then(store => store.remove(parkedKey(list.id, activity.learningSession?.session.type || 'practice'))).catch(() => {});
- resumeActivity();
+ resumeActivity(entryDelay);
 }
 
 function clearParkedActivity(id) {
@@ -10553,7 +10590,7 @@ async function startSharedReview() {
    if (activeMode === 'learning') Object.assign(state.learningSession.session.settings,{allowHints:review.allowHints},rules);
    else if (typeof rules.retypeOnMiss === 'boolean') state.session.retypeOnMiss = rules.retypeOnMiss;
    listId = oldList.id;
-   resumeActivity();
+   resumeActivity(1000);
    return;
   }
   const parked = await parkedActivity(oldList?.id);
@@ -10562,17 +10599,17 @@ async function startSharedReview() {
   if (parkedMode) {
    if (parkedMode === 'learning') Object.assign(parked.learningSession.session.settings,{allowHints:review.allowHints},rules);
    else if (typeof rules.retypeOnMiss === 'boolean') parked.session.retypeOnMiss = rules.retypeOnMiss;
-   await resumeParkedActivity(oldList, parked);
+   await resumeParkedActivity(oldList, parked,1000);
    return;
   }
   await importPack(review.pack, review.origin);
   const list = selectedList();
   const records = await loadVocabulary(list);
   if (sharedReview !== review) return;
-  if (review.mode === 'spelling') await start(records.map(row => row.word), list, rules);
+  if (review.mode === 'spelling') await start(records.map(row => row.word), list, rules,1000);
   else beginLearning(list, records, {...coachOptions(), mode:review.mode, type:'practice', allowHints:review.allowHints,
    bankOrder:review.pack.id === Dictation.demoPackId && review.pack.version === 1 ? matterBankOrder : undefined,
-   difficulty:'adaptive', audioReplay:true, masteryPractice:true,...rules});
+   difficulty:'adaptive', audioReplay:true, masteryPractice:true,...rules},undefined,1000);
  } catch (error) { $('shared-ready-status').textContent = error.message; }
  finally { button.disabled = false; }
 }
@@ -10727,6 +10764,9 @@ function renderWordListEntry() {
  $('word-list-preview').classList.toggle('has-image',upload && review && !!wordListUpload.url);
  $('word-list-uncertain').hidden=!upload || !review;
  $('word-list-extract').hidden=!upload || review;
+ let sourceReady=!!wordListUpload.source;
+ if(!sourceReady)try{WordListImport.validateSourceText($('word-list-source-text').value);sourceReady=true;}catch{}
+ $('word-list-extract').setAttribute('data-source-ready',String(sourceReady));
  $('word-list-cost').hidden=!upload || review;
  $('save-list-draft').hidden=upload && !review;
  $('create-list-save-cost').hidden=!teacher || upload && !review;
@@ -10775,6 +10815,7 @@ function initWordListUpload() {
   wordListUpload.version++;wordListUpload.review=null;$('word-list-status').textContent='';
   try {WordListImport.validateSourceText($('word-list-source-text').value);}
   catch(error){$('word-list-status').textContent=error.message;}
+  renderWordListEntry();
  };
  $('word-list-file').onchange=async event=>{
   const file=event.target.files[0];event.target.value='';
@@ -10797,8 +10838,11 @@ function initWordListUpload() {
     wordListUpload.source={image,base64};wordListUpload.url=URL.createObjectURL(blob);
     $('word-list-source-image').src=wordListUpload.url;$('word-list-source-figure').hidden=false;
     $('word-list-text-input').hidden=true;
+    await $('word-list-source-image').decode?.();
+    if(!wordListUploadCurrent(snapshot))return;
    }
    $('word-list-clear').hidden=false;renderWordListEntry();$('word-list-status').textContent='Source ready. Choose Extract words, then check the results.';
+   setWordListUploadBusy(false);$('word-list-extract').focus({preventScroll:true});$('word-list-status').scrollIntoView?.({block:'nearest'});
   }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent=error.message;}
   finally{if(wordListUploadCurrent(snapshot))setWordListUploadBusy(false);}
  };
@@ -10822,7 +10866,10 @@ function initWordListUpload() {
    wordListUpload.review=snapshot;
    $('word-list-uncertain').textContent=checked.uncertain.length?'Check these readings carefully: '+checked.uncertain.join(', '):'Check every word against the source before saving.';
    $('word-list-status').textContent=words.length===before.length?'These words are already in your draft. Review and save when ready.':'Words added to your draft. Review and save when ready.';
-   setWordListUploadBusy(false);renderWordListEntry();$('create-list-words').setSelectionRange(0,0);$('create-list-words').focus();
+   setWordListUploadBusy(false);renderWordListEntry();
+   const start=words.length>before.length && before.length ? before.join('\n').length+1 : 0;
+   $('create-list-words').focus({preventScroll:true});$('create-list-words').setSelectionRange(start,start);
+   $('word-list-review').scrollIntoView?.({block:'nearest'});
   }catch(error){if(wordListUploadCurrent(snapshot))$('word-list-status').textContent='Could not extract words: '+error.message;}
   finally{if(wordListUploadCurrent(snapshot)){setWordListUploadBusy(false);renderWordListEntry();}}
  };
@@ -10886,7 +10933,7 @@ function selectedGroup(words,selection){
  return -1;
 }
 function selectedWords(){const l=selectedList();if(!l)return[];return Array.isArray(state.settings.selected[l.id])?state.settings.selected[l.id].filter(w=>l.words.includes(w)):[...l.words];}
-function addList(name,ws,defs,generationSettings){const l={id:newListId(),name:name||'New list',words:wordsUnique(ws),defs:dictionary(defs),updatedAt:now()};const settings=GenerationSettings.validate(generationSettings);if(settings)l.generationSettings=settings;state.lists.push(l);state.settings.selected[l.id]=[...l.words];listId=l.id;save();renderSetup();return l;}
+function addList(name,ws,defs,generationSettings){const l={id:newListId(),name:name||'New list',words:wordsUnique(ws),defs:dictionary(defs),updatedAt:now(),...(entryPage==='teacher'&&ai.role==='teacher'&&ai.token?{draftPracticeMode:'mixed'}:{})};const settings=GenerationSettings.validate(generationSettings);if(settings)l.generationSettings=settings;state.lists.push(l);state.settings.selected[l.id]=[...l.words];listId=l.id;save();renderSetup();return l;}
 function clearListLearningData(target,id){delete target.progress[id];delete target.history[id];if(target.learning)delete target.learning[id];if(target.familiar)delete target.familiar[id];if(target.learningHistory)target.learningHistory=target.learningHistory.filter(x=>x.listId!==id);}
 function comparator(s,a,b){const x=s.perWord[a],y=s.perWord[b],review=w=>Number(!!state.learning[s.listId]?.[wordKey(w)]?.spelling?.needsReview);return(review(b)-review(a))||(y.misses-x.misses)||((x.lastSeen||-Infinity)-(y.lastSeen||-Infinity));}
 function buildRound(s){const left=PracticeOrder.shuffle(s.words.filter(w=>!s.perWord[w].mastered)).sort((a,b)=>comparator(s,a,b));s.roundMembers=left.slice(0,state.settings.roundSize);s.queue=[...s.roundMembers];if(!PracticeOrder.valid(s.practiceOrder))s.practiceOrder=PracticeOrder.create();}
@@ -10905,7 +10952,7 @@ function next(s){
  if(s.words.every(w=>s.perWord[w].mastered)){s.current='';s.phase='done';return false;}
  s.round++;buildRound(s);if(!s.queue.length){s.current='';s.phase='done';return false;}takeNext(s);return true;
 }
-async function start(ws,list,practice={}){
+async function start(ws,list,practice={},entryDelay=0){
  if(!ws.length||!list)return;
  const records=await loadVocabulary(list).catch(()=>[]);
  if(state.session||state.learningSession)return;
@@ -10913,7 +10960,7 @@ async function start(ws,list,practice={}){
  const meanings=dictionary();for(const {word,vocabulary} of records)if(vocabulary)meanings[word]={senseId:vocabulary.senseId,partOfSpeech:vocabulary.partOfSpeech,definition:vocabulary.definition};const defs=dictionary();for(const w of ws)defs[w]=(list.defs&&list.defs[w])||'';
  const perWord=dictionary();for(const w of ws){const old=state.progress[list.id]?.words?.[w]||{};perWord[w]={streak:0,misses:Number(old.misses)||0,lastSeen:Number(old.lastSeen)||null,initialDone:false,initialCorrect:false,missed:false,mastered:false,retypeMisses:0};}
  state.session={v:1,retryPolicy:3,practiceOrder:PracticeOrder.create(),listId:list.id,listName:list.name,words:[...ws],defs,meanings,spellingPrompts,startedAt:now(),round:1,roundMembers:[],queue:[],current:'',currentType:'initial',phase:'prompt',perWord,log:[],missed:[],firstCorrect:0,initialCount:0,retypeMisses:0,...(typeof practice.retypeOnMiss==='boolean'?{retypeOnMiss:practice.retypeOnMiss}:{})};
- buildRound(state.session);next(state.session);save();renderPractice(true);
+ buildRound(state.session);next(state.session);save();renderPractice(true,entryDelay);
 }
 function submit(s,text){
  if(!s||s.phase!=='prompt')return null;const w=s.current,p=s.perWord[w],type=s.currentType,ok=equal(text,w),progress=state.progress[s.listId]||(state.progress[s.listId]={words:dictionary()}),cp=progress.words[w]||(progress.words[w]={initialAttempts:0,initialCorrect:0,misses:0,retypeMisses:0,lastSeen:null});
@@ -10995,7 +11042,7 @@ function playPracticeRecording(rate, slow = false){
  else if(sharedReview?.preparedAudio)failed('The prepared recording is unavailable. Ask your teacher to prepare it before practicing.');
  else dictate(s.listId,word,s.meanings?.[word],rate,failed,ready,spoken);
 }
-function renderPractice(play){
+function renderPractice(play,entryDelay=0){
  const s=state.session;if(!s)return;finished=false;show('practice-screen');$('list-name-practice').textContent=s.listName;$('round-text').textContent='Round '+s.round;
  const done=s.words.filter(w=>s.perWord[w].mastered).length;
  const progress=s.words.reduce((sum,w)=>sum+(s.perWord[w].mastered?1:Math.min(2,Math.max(0,s.perWord[w].streak||0))/2),0)/s.words.length;
@@ -11004,7 +11051,7 @@ function renderPractice(play){
  setSpellingAnswerEnabled(s.phase==='retype');$('dont-know').hidden=s.phase==='retype';$('submit-answer').textContent=s.phase==='retype'?'Type it correctly':'Check spelling';
  renderCorrection('spelling-correction', 'answer-input', s.phase==='retype' ? s.current : null);
  if(s.phase==='feedback'){const last=s.log[s.log.length-1];if(last&&last.ok)feedback(s.perWord[s.current]?.mastered?'Mastered: two correct answers in a row.':'Correct. One more correct answer will master this word.','good');else if(last)feedback('Compare your answer with the correct spelling.','bad',diff(last.typed,s.current));}else feedback('','');
- if(play&&s.phase==='prompt')playPracticeRecording(state.settings.rate);if(s.phase==='retype')setTimeout(()=>$('answer-input').focus(),35);
+ if(play&&s.phase==='prompt'){const word=s.current;schedulePracticeAudio(()=>playPracticeRecording(state.settings.rate),entryDelay,()=>state.session===s&&s.phase==='prompt'&&s.current===word&&!$('practice-screen').hidden);}if(s.phase==='retype')setTimeout(()=>$('answer-input').focus(),35);
  if(s.phase==='feedback'){clearTimeout(timer);const last=s.log[s.log.length-1],delay=last&&last.ok?state.settings.autoAdvanceMs:state.settings.feedbackMs;timer=setTimeout(advance,delay);}
 }
 function advance(){const s=state.session;if(!s||s.phase!=='feedback')return;if(s.words.every(w=>s.perWord[w].mastered)){s.current='';s.phase='done';finish(true);celebrateMastery(s);return;}next(s);save();renderPractice(true);}
@@ -11253,8 +11300,8 @@ $('pause-overlay').onkeydown=event=>{
 };
 $('end-session').onclick=()=>{closePauseDialog();end();};
 $('back-setup').onclick=()=>{closePauseDialog();backToSetup();};
-function resumeActivity(){const s=state.session;if(state.learningSession){Learning.resume(state.learningSession.session);Learning.upgradePractice(state.learningSession.session);state.learningSession.recorded=false;save();renderLearning(true);return;}if(!s)return;upgradeSpellingPractice(s);if(s.phase==='done'&&s.summary){showSummary(s.summary);return;}s.phase=s.phase==='paused'?(s.resumePhase||'prompt'):s.phase;delete s.resumePhase;save();renderPractice(s.phase==='prompt');}
-$('resume-button').onclick=resumeActivity;
+function resumeActivity(entryDelay=0){const s=state.session;if(state.learningSession){Learning.resume(state.learningSession.session);Learning.upgradePractice(state.learningSession.session);state.learningSession.recorded=false;save();renderLearning(true,false,entryDelay);return;}if(!s)return;upgradeSpellingPractice(s);if(s.phase==='done'&&s.summary){showSummary(s.summary);return;}s.phase=s.phase==='paused'?(s.resumePhase||'prompt'):s.phase;delete s.resumePhase;save();renderPractice(s.phase==='prompt',entryDelay);}
+$('resume-button').onclick=()=>resumeActivity();
 $('end-saved-button').onclick=()=>{if(!state.learningSession){end();return;}Learning.finish(state.learningSession.session);finishLearningReport();};
 $('summary-setup').onclick=backToSetup;
 $('practice-missed').onclick=practiceMissed;

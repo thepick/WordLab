@@ -74,7 +74,7 @@ async function parkCurrentActivity() {
  if (checkpoint) await getStore(checkpoint.backend).then(store => store.remove(checkpoint.key)).catch(() => {});
 }
 
-async function resumeParkedActivity(list, activity) {
+async function resumeParkedActivity(list, activity, entryDelay=0) {
  state.session = activity.session || null;
  state.learningSession = activity.learningSession || null;
  listId = list.id;
@@ -84,7 +84,7 @@ async function resumeParkedActivity(list, activity) {
  }
  await checkpointChain;
  if (storageOK) await getStore().then(store => store.remove(parkedKey(list.id, activity.learningSession?.session.type || 'practice'))).catch(() => {});
- resumeActivity();
+ resumeActivity(entryDelay);
 }
 
 function clearParkedActivity(id) {
@@ -158,7 +158,7 @@ async function startSharedReview() {
    if (activeMode === 'learning') Object.assign(state.learningSession.session.settings,{allowHints:review.allowHints},rules);
    else if (typeof rules.retypeOnMiss === 'boolean') state.session.retypeOnMiss = rules.retypeOnMiss;
    listId = oldList.id;
-   resumeActivity();
+   resumeActivity(1000);
    return;
   }
   const parked = await parkedActivity(oldList?.id);
@@ -167,17 +167,17 @@ async function startSharedReview() {
   if (parkedMode) {
    if (parkedMode === 'learning') Object.assign(parked.learningSession.session.settings,{allowHints:review.allowHints},rules);
    else if (typeof rules.retypeOnMiss === 'boolean') parked.session.retypeOnMiss = rules.retypeOnMiss;
-   await resumeParkedActivity(oldList, parked);
+   await resumeParkedActivity(oldList, parked,1000);
    return;
   }
   await importPack(review.pack, review.origin);
   const list = selectedList();
   const records = await loadVocabulary(list);
   if (sharedReview !== review) return;
-  if (review.mode === 'spelling') await start(records.map(row => row.word), list, rules);
+  if (review.mode === 'spelling') await start(records.map(row => row.word), list, rules,1000);
   else beginLearning(list, records, {...coachOptions(), mode:review.mode, type:'practice', allowHints:review.allowHints,
    bankOrder:review.pack.id === Dictation.demoPackId && review.pack.version === 1 ? matterBankOrder : undefined,
-   difficulty:'adaptive', audioReplay:true, masteryPractice:true,...rules});
+   difficulty:'adaptive', audioReplay:true, masteryPractice:true,...rules},undefined,1000);
  } catch (error) { $('shared-ready-status').textContent = error.message; }
  finally { button.disabled = false; }
 }

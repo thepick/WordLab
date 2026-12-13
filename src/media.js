@@ -249,7 +249,7 @@ async function saveLegacyTermImport() {
   if(before && mode!=='replace'){unchanged++;continue;}
   const definition=row.definition.trim().replace(/\s+/g,' '),same=before?.vocabulary?.definition===definition;
   const vocabulary=Vocabulary.validateRecord(row.term,{senseId:before?.vocabulary?.senseId || newListId(),partOfSpeech:row.pos || before?.vocabulary?.partOfSpeech || 'unknown',definition,examples:same?before.vocabulary.examples:[],clozeQuestions:same?before.vocabulary.clozeQuestions:[],meaningDistractors:same?before.vocabulary.meaningDistractors:[],acceptedSpellings:same?before.vocabulary.acceptedSpellings:[],readingLevel:before?.vocabulary?.readingLevel || 5,status:'draft',contentType:'definition'});
-  lookup.set(key,{id:before?.id || newListId(),word:before?.word || row.term.trim(),vocabulary,promptType:'definition',...(row.image?{image:MediaModel.validate(row.image)}:typeof selectedImportOptions==='function' && !selectedImportOptions().images && before?.image?{image:before.image}:{})});before?changed++:added++;
+  lookup.set(key,{id:before?.id || newListId(),word:row.term.trim(),vocabulary,promptType:'definition',...(row.image?{image:MediaModel.validate(row.image)}:typeof selectedImportOptions==='function' && !selectedImportOptions().images && before?.image?{image:before.image}:{})});before?changed++:added++;
  }
  if(lookup.size>200)throw Error('The combined set would exceed 200 terms. Choose a new set or exclude rows.');
  const selected=[...lookup.values()];

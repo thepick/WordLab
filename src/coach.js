@@ -158,7 +158,7 @@ async function beginCoach() {
  } catch (error) { status(error.message); }
 }
 
-function beginLearning(list, records, options, dueLists) {
+function beginLearning(list, records, options, dueLists, entryDelay=0) {
  if (options.type === 'practice') options = {...options, phasedVocabulary:true, sequentialPractice:true};
  const session = Learning.createSession(records, options, dueLists ? dueLists.progress : learningProgress(list));
  session.media=structuredClone(list.media || {display:'practice',tests:false});
@@ -166,7 +166,7 @@ function beginLearning(list, records, options, dueLists) {
  if (!session.questions.length) { status('There are no questions for this selection.'); return; }
  state.learningSession = {listId: list.id, listName: list.name, session, dueLists: dueLists?.owners || null};
  save();
- renderLearning(true);
+ renderLearning(true,false,entryDelay);
 }
 
 let stopMasteryCelebration = () => {};
@@ -285,6 +285,7 @@ async function playQuestion(initial, slow) {
  const ready = () => {
   if (audioQuestion !== question) return;
   audioReady = true;
+  $('learning-input').disabled = false;
   $('learning-audio-error').hidden = true;
   $('learning-submit').disabled = false;
   $('learning-skip').disabled = false;
@@ -305,7 +306,7 @@ async function playQuestion(initial, slow) {
  else fallback();
 }
 
-function renderLearning(play, corrected = false) {
+function renderLearning(play, corrected = false, entryDelay=0) {
  clearTimeout(learningAdvanceTimer);
  const entry = learningEntry();
  if (!entry) return;
@@ -362,7 +363,9 @@ function renderLearning(play, corrected = false) {
  $('learning-input').value = '';
  $('learning-submit').textContent = correction ? 'Check correction' : test ? 'Submit answer' : 'Check answer';
  $('learning-input').setCustomValidity('');
- $('learning-submit').disabled = test && question.type === 'dictation' && !audioReady;
+ const settling=entryDelay===1000 && play && !result;
+ $('learning-input').disabled = settling && question.type==='dictation' && !audioReady;
+ $('learning-submit').disabled = !result && (test || settling) && question.type === 'dictation' && !audioReady;
  $('learning-skip').disabled = $('learning-submit').disabled;
  $('learning-skip').hidden = !!result;
  const hintsDisabled = test || session.settings.allowHints === false;
@@ -403,8 +406,10 @@ function renderLearning(play, corrected = false) {
  if (correction || play && !result && !$('learning-typed').hidden) $('learning-input').focus();
  else if (!next.hidden) next.focus();
  else if (play && !result) $('learning-choices').querySelector('input')?.focus();
- if (play && !result && question.type === 'dictation') playQuestion(true, false);
- else if(play && !result && !test && session.settings.audioReplay && state.settings.vocabularyAutoplay!==false) playQuestion(true,false);
+ if(play && !result && (question.type==='dictation' || !test && session.settings.audioReplay && state.settings.vocabularyAutoplay!==false)) {
+  if(entryDelay===1000)schedulePracticeAudio(()=>playQuestion(true,false),entryDelay,()=>state.learningSession===entry && Learning.current(session)===question && !session.feedback && !$('learning-screen').hidden);
+  else playQuestion(true,false);
+ }
  if (advance) advanceAfterFeedback(entry, result.correct && !result.assisted || corrected ? state.settings.autoAdvanceMs : state.settings.feedbackMs);
 }
 

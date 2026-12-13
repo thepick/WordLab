@@ -2,9 +2,21 @@ let dictationPlayer = null;
 let dictationRequest = 0;
 let dictationDownload = null;
 let publishedRecordingCache = null;
+let practiceAudioTimer = null;
+
+function schedulePracticeAudio(play, delay, current) {
+ if (delay !== 1000) { play(); return; }
+ const owner=state, request=dictationRequest;
+ const valid=()=>state===owner && request===dictationRequest && !document.hidden && current();
+ requestAnimationFrame(()=>{
+  if(!valid())return;
+  practiceAudioTimer=setTimeout(()=>{practiceAudioTimer=null;if(valid())play();},1000);
+ });
+}
 
 function stopRecording() {
  dictationRequest++;
+ if(practiceAudioTimer!==null)clearTimeout(practiceAudioTimer);practiceAudioTimer=null;
  if (dictationDownload) { dictationDownload.abort(); dictationDownload = null; }
  if (dictationPlayer) {
   dictationPlayer.audio.onplaying = null;
@@ -174,6 +186,7 @@ async function saveRecording(target, bytes) {
 }
 
 function initDictation() {
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRecording();if(speech)speechSynthesis.cancel();}});
  $('vocab-dialog').addEventListener('close', stopRecording);
  $('troy-sentence').oninput = updateTroyControls;
  $('troy-sign-in').onclick = () => {

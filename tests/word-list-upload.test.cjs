@@ -19,7 +19,7 @@ function harness() {
 test('extraction merges into the single editable draft without another Add step',async()=>{
  const h=harness();h.get('create-list-words').value='old\ncat';h.get('word-list-source-text').value='1. cat\n2. dog';
  await h.get('word-list-extract').onclick();
- assert.equal(h.get('create-list-words').value,'old\ncat\ndog');assert.equal(h.get('create-list-words').focused,true);assert.equal(h.get('create-list-words').selectionStart,0);
+ assert.equal(h.get('create-list-words').value,'old\ncat\ndog');assert.equal(h.get('create-list-words').focused,true);assert.equal(h.get('create-list-words').selectionStart,'old\ncat\n'.length);
  assert.match(h.get('word-list-uncertain').textContent,/dog/);
  assert.equal(h.get('word-list-extract').hidden,true);assert.equal(h.get('save-list-draft').hidden,false);
 });
@@ -28,6 +28,29 @@ test('provider failures preserve manually entered words and show recovery',async
  h.context.service=async()=>{throw Error('Connection interrupted.');};await h.get('word-list-extract').onclick();
  assert.equal(h.get('create-list-words').value,'existing');assert.match(h.get('word-list-status').textContent,/Connection interrupted/);
  assert.equal(h.get('save-list-draft').disabled,false);
+});
+
+test('Extract words is emphasized only when a valid image or text source is ready',async()=>{
+ const h=harness();h.get('word-entry-upload').onclick();
+ assert.equal(h.get('word-list-extract')['data-source-ready'],'false');
+ h.get('word-list-source-text').value='apple';h.get('word-list-source-text').oninput();
+ assert.equal(h.get('word-list-extract')['data-source-ready'],'true');
+ h.get('word-list-source-text').value='';h.get('word-list-source-text').oninput();
+ assert.equal(h.get('word-list-extract')['data-source-ready'],'false');
+ await h.get('word-list-file').onchange({target:{files:[{name:'photo.png'}],value:''}});
+ assert.equal(h.get('word-list-extract')['data-source-ready'],'true');
+ h.get('word-list-clear').onclick();assert.equal(h.get('word-list-extract')['data-source-ready'],'false');
+ h.get('word-list-source-text').value='x'.repeat(20001);h.get('word-list-source-text').oninput();
+ assert.equal(h.get('word-list-extract')['data-source-ready'],'false');
+});
+
+test('image readiness waits for the preview layout before focusing the next action',async()=>{
+ const h=harness();let decoded;
+ h.get('word-list-source-image').decode=()=>new Promise(resolve=>decoded=resolve);
+ const pending=h.get('word-list-file').onchange({target:{files:[{name:'photo.png'}],value:''}});
+ for(let i=0;i<8 && !decoded;i++)await Promise.resolve();
+ assert.equal(typeof decoded,'function');assert.notEqual(h.get('word-list-extract').focused,true);
+ decoded();await pending;assert.equal(h.get('word-list-extract').focused,true);assert.equal(h.get('word-list-extract').disabled,false);
 });
 test('a closed/reopened editor ignores an older extraction without unlocking a newer one',async()=>{
  const h=harness();let release;h.context.service=async()=>{await new Promise(resolve=>release=resolve);return {words:['old'],uncertain:[]};};

@@ -82,8 +82,8 @@ function cards(realMedia=false) {
 
 test('generated rows show sentences, play prepared audio, and edit the requested word in place',async()=>{
  const h=cards(),card=h.get('workspace-generated-list').children[0],body=card.children[1];
- assert.equal(card.open,false);assert.equal(body.children[0].textContent,records[0].vocabulary.definition);
- const clip=body.children.find(x=>x.className==='generated-extra-audio').children[1];
+ assert.equal(card.open,true);assert.equal(body.children[0].textContent,records[0].vocabulary.definition);
+ const clip=body.children.find(x=>x.className==='generated-extra-audio stack').children.find(node=>node.className==='generated-clip');
  assert.equal(clip.children[1].textContent,'Listen');await clip.children[1].onclick();
  assert(h.calls.some(x=>typeof x==='string'&&x.startsWith('/teacher/sets/pack/audio/')));assert(h.calls.includes('play'));
  await card.children[0].children.find(node=>node.textContent==='Edit').onclick();
@@ -181,12 +181,12 @@ test('a cached blocker link is harmless while the same set is reloading',async()
  h.run('sharing.records=null');await link.onclick();assert.equal(messages.length,0);assert(!h.calls.includes('scroll'));
 });
 
-test('word cards offer direct approval and keep extra recordings collapsed',()=>{
+test('word cards expose sentence review and keep picture controls collapsed',()=>{
  const h=cards(),card=h.get('workspace-generated-list').children[0];
  assert(card.children[0].children.some(node=>node.textContent==='Approve'));
  assert(card.children[0].children.some(node=>node.textContent==='Edit'));
- const extras=card.children[1].children.find(node=>node.className==='generated-extra-audio');
- assert(extras);assert.equal(extras.open,false);
+ const extras=card.children[1].children.find(node=>node.className==='generated-extra-audio stack');
+ assert(extras);assert.equal(extras.tag,'div');assert(extras.children.some(node=>node.textContent?.startsWith('Practice: ')));assert.equal(card.children[1].children.find(node=>node.className==='generated-word-settings').open,false);
  assert.equal(card.children[1].children.filter(node=>node.className==='generated-clip').length,0);
 });
 
@@ -205,17 +205,17 @@ test('missing spelling sentence links open the direct audio editor rather than v
 test('audio refresh preserves collapsed rows and never rebuilds an active editor',()=>{
  const h=cards(),host=h.get('workspace-generated-list'),card=host.children[0];card.open=false;
  h.list.audioStatus.recordings[1].status='pending';h.run('renderWorkspaceVocabulary()');
- assert.equal(host.children[0].open,false);assert.equal(host.children[0].children[1].children.find(x=>x.className==='generated-extra-audio').children[1].children[1].disabled,true);
+ assert.equal(host.children[0].open,false);assert.equal(host.children[0].children[1].children.find(x=>x.className==='generated-extra-audio stack').children.find(node=>node.className==='generated-clip').children[1].disabled,true);
  const stable=host.children[0];h.context.editorInline=true;h.list.updatedAt='two';h.run('renderWorkspaceVocabulary()');
  assert.equal(host.children[0],stable);
 });
 
 test('audio polling preserves the focused word and expanded sentence controls',()=>{
  const h=cards(),host=h.get('workspace-generated-list'),first=host.children[0];
- first.children[0].focus();first.children[1].children.find(node=>node.className==='generated-extra-audio').open=true;
+ first.children[0].focus();first.open=true;
  h.list.audioStatus.recordings[0].status='pending';h.run('renderWorkspaceVocabulary()');
  assert.equal(h.context.document.activeElement,host.children[0].children[0]);
- assert.equal(host.children[0].children[1].children.find(node=>node.className==='generated-extra-audio').open,true);
+ assert.equal(host.children[0].open,true);assert(host.children[0].children[1].children.find(node=>node.className==='generated-extra-audio stack'));
 });
 
 

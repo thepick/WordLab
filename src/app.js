@@ -59,7 +59,7 @@ function selectedGroup(words,selection){
  return -1;
 }
 function selectedWords(){const l=selectedList();if(!l)return[];return Array.isArray(state.settings.selected[l.id])?state.settings.selected[l.id].filter(w=>l.words.includes(w)):[...l.words];}
-function addList(name,ws,defs,generationSettings){const l={id:newListId(),name:name||'New list',words:wordsUnique(ws),defs:dictionary(defs),updatedAt:now()};const settings=GenerationSettings.validate(generationSettings);if(settings)l.generationSettings=settings;state.lists.push(l);state.settings.selected[l.id]=[...l.words];listId=l.id;save();renderSetup();return l;}
+function addList(name,ws,defs,generationSettings){const l={id:newListId(),name:name||'New list',words:wordsUnique(ws),defs:dictionary(defs),updatedAt:now(),...(entryPage==='teacher'&&ai.role==='teacher'&&ai.token?{draftPracticeMode:'mixed'}:{})};const settings=GenerationSettings.validate(generationSettings);if(settings)l.generationSettings=settings;state.lists.push(l);state.settings.selected[l.id]=[...l.words];listId=l.id;save();renderSetup();return l;}
 function clearListLearningData(target,id){delete target.progress[id];delete target.history[id];if(target.learning)delete target.learning[id];if(target.familiar)delete target.familiar[id];if(target.learningHistory)target.learningHistory=target.learningHistory.filter(x=>x.listId!==id);}
 function comparator(s,a,b){const x=s.perWord[a],y=s.perWord[b],review=w=>Number(!!state.learning[s.listId]?.[wordKey(w)]?.spelling?.needsReview);return(review(b)-review(a))||(y.misses-x.misses)||((x.lastSeen||-Infinity)-(y.lastSeen||-Infinity));}
 function buildRound(s){const left=PracticeOrder.shuffle(s.words.filter(w=>!s.perWord[w].mastered)).sort((a,b)=>comparator(s,a,b));s.roundMembers=left.slice(0,state.settings.roundSize);s.queue=[...s.roundMembers];if(!PracticeOrder.valid(s.practiceOrder))s.practiceOrder=PracticeOrder.create();}
@@ -78,7 +78,7 @@ function next(s){
  if(s.words.every(w=>s.perWord[w].mastered)){s.current='';s.phase='done';return false;}
  s.round++;buildRound(s);if(!s.queue.length){s.current='';s.phase='done';return false;}takeNext(s);return true;
 }
-async function start(ws,list,practice={}){
+async function start(ws,list,practice={},entryDelay=0){
  if(!ws.length||!list)return;
  const records=await loadVocabulary(list).catch(()=>[]);
  if(state.session||state.learningSession)return;
@@ -86,7 +86,7 @@ async function start(ws,list,practice={}){
  const meanings=dictionary();for(const {word,vocabulary} of records)if(vocabulary)meanings[word]={senseId:vocabulary.senseId,partOfSpeech:vocabulary.partOfSpeech,definition:vocabulary.definition};const defs=dictionary();for(const w of ws)defs[w]=(list.defs&&list.defs[w])||'';
  const perWord=dictionary();for(const w of ws){const old=state.progress[list.id]?.words?.[w]||{};perWord[w]={streak:0,misses:Number(old.misses)||0,lastSeen:Number(old.lastSeen)||null,initialDone:false,initialCorrect:false,missed:false,mastered:false,retypeMisses:0};}
  state.session={v:1,retryPolicy:3,practiceOrder:PracticeOrder.create(),listId:list.id,listName:list.name,words:[...ws],defs,meanings,spellingPrompts,startedAt:now(),round:1,roundMembers:[],queue:[],current:'',currentType:'initial',phase:'prompt',perWord,log:[],missed:[],firstCorrect:0,initialCount:0,retypeMisses:0,...(typeof practice.retypeOnMiss==='boolean'?{retypeOnMiss:practice.retypeOnMiss}:{})};
- buildRound(state.session);next(state.session);save();renderPractice(true);
+ buildRound(state.session);next(state.session);save();renderPractice(true,entryDelay);
 }
 function submit(s,text){
  if(!s||s.phase!=='prompt')return null;const w=s.current,p=s.perWord[w],type=s.currentType,ok=equal(text,w),progress=state.progress[s.listId]||(state.progress[s.listId]={words:dictionary()}),cp=progress.words[w]||(progress.words[w]={initialAttempts:0,initialCorrect:0,misses:0,retypeMisses:0,lastSeen:null});
@@ -168,7 +168,7 @@ function playPracticeRecording(rate, slow = false){
  else if(sharedReview?.preparedAudio)failed('The prepared recording is unavailable. Ask your teacher to prepare it before practicing.');
  else dictate(s.listId,word,s.meanings?.[word],rate,failed,ready,spoken);
 }
-function renderPractice(play){
+function renderPractice(play,entryDelay=0){
  const s=state.session;if(!s)return;finished=false;show('practice-screen');$('list-name-practice').textContent=s.listName;$('round-text').textContent='Round '+s.round;
  const done=s.words.filter(w=>s.perWord[w].mastered).length;
  const progress=s.words.reduce((sum,w)=>sum+(s.perWord[w].mastered?1:Math.min(2,Math.max(0,s.perWord[w].streak||0))/2),0)/s.words.length;
@@ -177,7 +177,7 @@ function renderPractice(play){
  setSpellingAnswerEnabled(s.phase==='retype');$('dont-know').hidden=s.phase==='retype';$('submit-answer').textContent=s.phase==='retype'?'Type it correctly':'Check spelling';
  renderCorrection('spelling-correction', 'answer-input', s.phase==='retype' ? s.current : null);
  if(s.phase==='feedback'){const last=s.log[s.log.length-1];if(last&&last.ok)feedback(s.perWord[s.current]?.mastered?'Mastered: two correct answers in a row.':'Correct. One more correct answer will master this word.','good');else if(last)feedback('Compare your answer with the correct spelling.','bad',diff(last.typed,s.current));}else feedback('','');
- if(play&&s.phase==='prompt')playPracticeRecording(state.settings.rate);if(s.phase==='retype')setTimeout(()=>$('answer-input').focus(),35);
+ if(play&&s.phase==='prompt'){const word=s.current;schedulePracticeAudio(()=>playPracticeRecording(state.settings.rate),entryDelay,()=>state.session===s&&s.phase==='prompt'&&s.current===word&&!$('practice-screen').hidden);}if(s.phase==='retype')setTimeout(()=>$('answer-input').focus(),35);
  if(s.phase==='feedback'){clearTimeout(timer);const last=s.log[s.log.length-1],delay=last&&last.ok?state.settings.autoAdvanceMs:state.settings.feedbackMs;timer=setTimeout(advance,delay);}
 }
 function advance(){const s=state.session;if(!s||s.phase!=='feedback')return;if(s.words.every(w=>s.perWord[w].mastered)){s.current='';s.phase='done';finish(true);celebrateMastery(s);return;}next(s);save();renderPractice(true);}
@@ -426,8 +426,8 @@ $('pause-overlay').onkeydown=event=>{
 };
 $('end-session').onclick=()=>{closePauseDialog();end();};
 $('back-setup').onclick=()=>{closePauseDialog();backToSetup();};
-function resumeActivity(){const s=state.session;if(state.learningSession){Learning.resume(state.learningSession.session);Learning.upgradePractice(state.learningSession.session);state.learningSession.recorded=false;save();renderLearning(true);return;}if(!s)return;upgradeSpellingPractice(s);if(s.phase==='done'&&s.summary){showSummary(s.summary);return;}s.phase=s.phase==='paused'?(s.resumePhase||'prompt'):s.phase;delete s.resumePhase;save();renderPractice(s.phase==='prompt');}
-$('resume-button').onclick=resumeActivity;
+function resumeActivity(entryDelay=0){const s=state.session;if(state.learningSession){Learning.resume(state.learningSession.session);Learning.upgradePractice(state.learningSession.session);state.learningSession.recorded=false;save();renderLearning(true,false,entryDelay);return;}if(!s)return;upgradeSpellingPractice(s);if(s.phase==='done'&&s.summary){showSummary(s.summary);return;}s.phase=s.phase==='paused'?(s.resumePhase||'prompt'):s.phase;delete s.resumePhase;save();renderPractice(s.phase==='prompt',entryDelay);}
+$('resume-button').onclick=()=>resumeActivity();
 $('end-saved-button').onclick=()=>{if(!state.learningSession){end();return;}Learning.finish(state.learningSession.session);finishLearningReport();};
 $('summary-setup').onclick=backToSetup;
 $('practice-missed').onclick=practiceMissed;

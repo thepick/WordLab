@@ -31,11 +31,11 @@ test('student example sentences remain part of ordinary vocabulary review',()=>{
 });
 
 test('full vocabulary generation is optional while spelling preparation is in Audio',()=>{
- const optional=page.slice(page.indexOf('id="workspace-vocabulary"'),page.indexOf('id="workspace-mode-slot"'));
+ const optional=page.slice(page.indexOf('id="workspace-vocabulary"'),page.indexOf('id="workspace-audio"'));
  assert(optional.includes('id="workspace-generation-slot"'));
  assert(page.indexOf('id="workspace-prepare-spelling"')<page.indexOf('id="workspace-audio-list"'));
  assert.equal((page.match(/id="ai-generate"/g)||[]).length,1);
- assert.match(page,/id="ai-generate">Generate sentences and audio<\/button>/);
+ assert.match(page,/id="ai-generate">Generate vocabulary<\/button>/);
 });
 
 test('Import Set stays inside the app content container',()=>{

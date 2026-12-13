@@ -130,7 +130,7 @@ test('a delayed audio-readiness poll cannot show the ready screen over active pr
 test('resuming the same already-active learning entry on the same screen invalidates a delayed ready render',async()=>{
  const h=readyHarness(),parked=deferred();h.context.readParked=()=>parked.promise;
  h.run("visibleScreen='learning-screen';sharedReview.mode='mixed';state.learningSession={listId:'local',session:{mode:'mixed',type:'test',status:'active'}};parkedActivity=readParked;Learning.resume=session=>session;Learning.upgradePractice=()=>{};save=()=>{};renderLearning=()=>show('learning-screen')");
- const resume=fs.readFileSync('src/app.js','utf8').match(/^function resumeActivity\(\).*$/m)[0];vm.runInContext(resume,h.context);
+ const resume=fs.readFileSync('src/app.js','utf8').match(/^function resumeActivity\([^)]*\).*$/m)[0];vm.runInContext(resume,h.context);
  const pending=h.run('renderSharedReady()');h.run('resumeActivity()');
  await h.run("playPublishedRecording('/word.wav',false,failed)");parked.resolve(null);await pending;
  assert.equal(h.run('visibleScreen'),'learning-screen');assert.equal(h.clips[0].paused,false);

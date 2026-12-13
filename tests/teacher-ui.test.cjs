@@ -334,6 +334,13 @@ test('actual built teacher script starts with real module ordering and a local s
  assert.equal(page.elements.get('teacher-secret').value,'');
 });
 
+test('teacher landing has no implicit set selection or vocabulary count',async()=>{
+ const h=harness();h.run("ai.role='teacher';ai.token='fixture';ai.config={};state.lists=[{id:'cached',name:'Cached lesson',words:['cat','dog']}];listId='cached';selectedList=()=>state.lists.find(l=>l.id===listId)||null;renderPrivateAudio=()=>{};watchPrivateAudio=()=>{};renderSetup=()=>updateTeacherSelection(selectedList(),null);show=()=>{};$('setup-title').focus=()=>{};showTeacherEntry()");
+ assert.equal(h.run('selectedList()'),null);
+ assert.equal(h.elements.get('setup-set-summary').textContent,'');
+ assert.equal(h.elements.get('teacher-open-publishing').disabled,true);
+});
+
 test('teacher settings owns account controls while offline and student Tools keep their roles',async()=>{
  const html=fs.readFileSync('index.html','utf8');
  const sections=[...html.slice(html.indexOf('<dialog id="tools-dialog"'),html.indexOf('<section id="tools-teaching-options"')).matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)].map(match=>match[0]);

@@ -38,7 +38,7 @@ const themePreference = (() => {
 body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh}
 button,input,textarea,select{font:inherit}
 input{accent-color:var(--accent)}
-button{border:1px solid transparent;border-radius:var(--control-radius);padding:.4rem .8rem;min-height:var(--control-height);background:var(--accent);color:var(--button-ink);font-weight:650;cursor:pointer}
+button{border:1px solid transparent;border-radius:var(--control-radius);padding:.4rem .8rem;min-height:var(--control-height);background:var(--accent);color:var(--button-ink);font-weight:650;cursor:pointer;text-align:center}
 button:hover{filter:brightness(1.06)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.secondary{background:var(--panel);color:var(--ink);border-color:var(--line)}
@@ -166,8 +166,9 @@ button.small{min-height:var(--control-height)}
 :root[data-theme="dark"]{color-scheme:dark}
 .brand { display: inline-flex; align-items: center; gap: 9px; }
 .brand-icon { display: block; flex: none; }
-.theme-control { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: .875rem; }
-.theme-control select { margin:0; width: auto; min-height:var(--control-height); padding: .45rem .55rem; font-weight: 600; text-align: center; text-align-last: center; }
+.theme-control { position:relative; display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: .875rem; }
+.theme-control::after { content:''; position:absolute; right:.65rem; top:50%; width:.4rem; height:.4rem; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-70%) rotate(45deg); pointer-events:none; }
+.theme-control select { appearance:none; margin:0; width: auto; min-height:var(--control-height); padding: .45rem 1.5rem; font-weight: 600; text-align: center; text-align-last: center; }
 @media (max-width: 430px) { .topbar { gap: 8px; flex-wrap: wrap; } .brand { font-size: 1.125rem; } .theme-control { gap: 6px; } }
 [hidden] { display: none !important; }
 a { color: var(--accent); text-underline-offset: .18em; }
@@ -595,7 +596,7 @@ body[data-teacher-shell=true] .brand-icon { width:36px; height:36px; }
 .topbar-actions { display:flex; align-items:center; gap:24px; margin-left:auto; }
 body[data-teacher-shell=true] .theme-control { color:var(--ink); font-size:1rem; gap:3px; }
 body[data-teacher-shell=true] .theme-control > span::after { content:':'; }
-body[data-teacher-shell=true] .theme-control select { background:transparent; border:0; padding:.3rem; font-weight:400; }
+body[data-teacher-shell=true] .theme-control select { background:transparent; border:0; padding:.3rem 1.5rem; font-weight:400; }
 #teacher-global-settings { display:inline-flex; align-items:center; gap:10px; border:0; border-left:1px solid var(--line); border-radius:0; padding:0 0 0 24px; background:transparent; color:var(--ink); font-weight:500; }
 .ui-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; width:1.15em; line-height:1; font-size:1.1em; }
 body[data-teacher-shell=true] .teacher-shell { display:grid; grid-template-columns:var(--library-width,280px) 8px minmax(0,1fr); min-height:calc(100dvh - 56px); align-items:stretch; }
@@ -1084,7 +1085,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 3e15e80548f4</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 942091dd2626</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
  <div class="create-list-body">
   <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>
@@ -7119,6 +7120,7 @@ function previewPack(pack) {
 
 async function importPack(pack, origin, creation) {
  const owner = state,token=ai.token,root=ai.root;
+ const selectOnImport=!restoringTeacherSets;
  let list = findPackList(pack.id, origin);
  const fresh = !list;let creating=fresh && !!creation;
  if(creating && ai.role==='teacher' && token){
@@ -7137,7 +7139,7 @@ async function importPack(pack, origin, creation) {
   const plan = Vocabulary.planPackUpdate(current, pack);
   if (plan.action === 'older' || plan.action === 'unchanged') {
    if (origin && !list.sharedOrigin) { list.sharedOrigin = origin; save(); }
-   listId = list.id; renderSetup(); return creation?{message:'This pack is already up to date.',created:false,localId:list.id}:'This pack is already up to date.';
+   if(selectOnImport)listId = list.id; renderSetup(); return creation?{message:'This pack is already up to date.',created:false,localId:list.id}:'This pack is already up to date.';
   }
   for (const key of [...plan.changedWords, ...plan.removedWords]) {
    const data = state.learning[list.id]?.[key];
@@ -7157,7 +7159,7 @@ async function importPack(pack, origin, creation) {
   state.lists.push(list);
   state.settings.selected[list.id] = words.slice();
  }
- listId = list.id;
+ if(selectOnImport)listId = list.id;
  try {
   if(creating && !rememberPlacement(list,creation.folderId))throw Error('The folder destination could not be saved.');
   await saveVocabulary(list, pack.words, {name: pack.name, words, packId: pack.id, packVersion: pack.version, media:pack.media, ...(origin ? {sharedOrigin: origin} : {})});
@@ -7172,7 +7174,7 @@ async function importPack(pack, origin, creation) {
    if (before[key] === undefined) delete target[list.id];
    else target[list.id] = before[key];
   }
-  listId = previousListId;
+  if(selectOnImport)listId = previousListId;
   throw error;
  }
  if(creating && ai.role==='teacher' && token && !list.lastSaveCreated){creating=false;state.library.pendingPlacements=state.library.pendingPlacements.filter(p=>p.localId!==list.id);save();}
@@ -8797,7 +8799,7 @@ async function loadTeacherWorkspace() {
    save();
   }
  }
- if (ai.token === token) listId = state.lists[0]?.id || '';
+ if (ai.token === token) listId = entryPage==='teacher'?'':state.lists[0]?.id || '';
 }
 
 function teacherKeyChanges() {
@@ -9416,7 +9418,7 @@ function updateTeacherSelection(list, records) {
  $('teacher-open-drafting').disabled = !list || ai.role !== 'teacher' || !ai.config.generationEnabled;
  renderPrivateAudio(); watchPrivateAudio();
  const summary = records && SharedReview.sharingContent(records, 'mixed');
- $('setup-set-summary').textContent = !list ? '' : list.words.length + (list.words.length === 1 ? ' word' : ' words') +
+ $('setup-set-summary').textContent = !list ? '' : list.name+' · '+list.words.length + (list.words.length === 1 ? ' word' : ' words') +
   (summary ? ' · ' + summary.approved.length + ' with approved vocabulary · ' + summary.drafts.length + ' to review' : '');
 }
 
@@ -9660,6 +9662,7 @@ async function showTeacherTools(view = 'tools') {
 
 function showTeacherEntry() {
  if (ai.role === 'teacher' && ai.token) {
+  if(entryPage==='teacher')listId='';
   $('setup-title').textContent = 'Teacher workspace';
   $('setup-practice-settings').hidden = true;
   $('reset-progress').hidden = true;
@@ -9742,7 +9745,7 @@ function initTeacher() {
  for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);};
  $('workspace-nav-share').onclick=event=>{event.preventDefault();$('teacher-publishing-title').scrollIntoView({block:'start'});$('teacher-publishing-title').focus({preventScroll:true});};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
- $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
+ $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;if(entryPage==='teacher'){showTeacherEntry();return;}renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{
   if(workspaceSavePending())return;
   $('workspace-vocabulary').open=true;
@@ -11198,7 +11201,9 @@ function renderSetup(){
  const sel=$('list-select');sel.innerHTML='';
  if(!state.lists.length){sel.add(new Option('No saved lists',''));listId='';}else{if(typeof libraryEnabled==='function' && libraryEnabled())sel.add(new Option('Choose a set',''));state.lists.forEach(l=>sel.add(new Option(typeof libraryEnabled==='function' && libraryEnabled()?libraryLabel(l):l.name,l.id)));if(!state.lists.some(l=>l.id===listId))listId=typeof libraryEnabled==='function' && libraryEnabled()?'':state.lists[0].id;sel.value=listId;}
  const l=selectedList();$('setup-intro').textContent=state.lists.length?(entryPage==='teacher'?'Choose a set, check its words and vocabulary, then share it with students.':'Choose a word list and select the words you want to practice.'):'Create a list to get started. Give it a name and add one word or phrase per line.';$('list-actions-help').hidden=!!l;
- ['edit-list','delete-list','reset-progress','shuffle-words','select-all','select-none','select-next-group'].forEach(id=>$(id).disabled=!l);
+ $('list-actions-help').textContent=state.lists.length?'Choose a set from My sets to begin.':'Create or import a list first. List actions become available afterward.';
+ ['export-set','edit-list','delete-list','reset-progress','shuffle-words','select-all','select-none','select-next-group'].forEach(id=>$(id).disabled=!l);
+ $('set-more-actions').hidden=!l;
  $('shuffle-words').disabled=!l||l.words.length<2||!!l.remoteConflict;
  $('shuffle-undo').hidden=!canUndoShuffle('list');
  const host=$('word-chips');host.innerHTML='';

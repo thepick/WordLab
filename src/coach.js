@@ -728,6 +728,7 @@ function previewPack(pack) {
 
 async function importPack(pack, origin, creation) {
  const owner = state,token=ai.token,root=ai.root;
+ const selectOnImport=!restoringTeacherSets;
  let list = findPackList(pack.id, origin);
  const fresh = !list;let creating=fresh && !!creation;
  if(creating && ai.role==='teacher' && token){
@@ -746,7 +747,7 @@ async function importPack(pack, origin, creation) {
   const plan = Vocabulary.planPackUpdate(current, pack);
   if (plan.action === 'older' || plan.action === 'unchanged') {
    if (origin && !list.sharedOrigin) { list.sharedOrigin = origin; save(); }
-   listId = list.id; renderSetup(); return creation?{message:'This pack is already up to date.',created:false,localId:list.id}:'This pack is already up to date.';
+   if(selectOnImport)listId = list.id; renderSetup(); return creation?{message:'This pack is already up to date.',created:false,localId:list.id}:'This pack is already up to date.';
   }
   for (const key of [...plan.changedWords, ...plan.removedWords]) {
    const data = state.learning[list.id]?.[key];
@@ -766,7 +767,7 @@ async function importPack(pack, origin, creation) {
   state.lists.push(list);
   state.settings.selected[list.id] = words.slice();
  }
- listId = list.id;
+ if(selectOnImport)listId = list.id;
  try {
   if(creating && !rememberPlacement(list,creation.folderId))throw Error('The folder destination could not be saved.');
   await saveVocabulary(list, pack.words, {name: pack.name, words, packId: pack.id, packVersion: pack.version, media:pack.media, ...(origin ? {sharedOrigin: origin} : {})});
@@ -781,7 +782,7 @@ async function importPack(pack, origin, creation) {
    if (before[key] === undefined) delete target[list.id];
    else target[list.id] = before[key];
   }
-  listId = previousListId;
+  if(selectOnImport)listId = previousListId;
   throw error;
  }
  if(creating && ai.role==='teacher' && token && !list.lastSaveCreated){creating=false;state.library.pendingPlacements=state.library.pendingPlacements.filter(p=>p.localId!==list.id);save();}

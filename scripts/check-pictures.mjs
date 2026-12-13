@@ -73,7 +73,7 @@ try{
  assert(titleFocus.style==='none'||parseFloat(titleFocus.width)===0,'Programmatically focused workspace heading must not show a blue outline');
  await page.keyboard.press('Tab');const controlFocus=await page.evaluate(()=>({tag:document.activeElement.tagName,style:getComputedStyle(document.activeElement).outlineStyle,width:getComputedStyle(document.activeElement).outlineWidth}));
  assert(['BUTTON','INPUT','SELECT','A','SUMMARY'].includes(controlFocus.tag));assert(controlFocus.style!=='none'&&parseFloat(controlFocus.width)>0,'Keyboard controls must retain a visible focus indicator');
- await page.locator('#teacher-open-publishing').click();await page.locator('#prepare-share-screen').waitFor({state:'visible'});
+ await page.locator('#library-items').getByRole('button',{name:'Synthetic picture pilot',exact:true}).click();await page.locator('#prepare-share-screen').waitFor({state:'visible'});
  // Seed a learning-progress sentinel in this disposable account's browser storage.
  const progress=await page.evaluate(()=>{for(const key of Object.keys(localStorage)){if(!key.startsWith('spell.teacher:'))continue;const value=JSON.parse(localStorage.getItem(key));if(!value.lists?.length)continue;const id=value.lists.find(l=>l.packId==='picture-browser-pilot')?.id;if(!id)continue;value.learning[id]={microscope:{fixtureMastery:7},cooperation:{fixtureMastery:3}};value.familiar[id]={microscope:true};localStorage.setItem(key,JSON.stringify(value));return {key,id,learning:value.learning[id],familiar:value.familiar[id]};}throw Error('Missing disposable teacher state');});
  console.log('Reload seeded progress');await page.reload();await page.locator('#teacher-open-publishing').waitFor({state:'visible'});
@@ -81,7 +81,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  assert(await page.locator('#setup-title').evaluate(el=>getComputedStyle(el).outlineStyle==='none'||parseFloat(getComputedStyle(el).outlineWidth)===0),'Restored login heading has no outline on mobile');
  await page.locator('#setup-screen').screenshot({path:path.join(output,'login-workspace-mobile.png')});await page.setViewportSize({width:1280,height:960});
- await page.locator('#teacher-open-publishing').click();await page.locator('#prepare-share-screen').waitFor({state:'visible'});
+ await page.locator('#library-items').getByRole('button',{name:'Synthetic picture pilot',exact:true}).click();await page.locator('#prepare-share-screen').waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.querySelector('#pictures-generate-main').hidden&&!document.querySelector('#pictures-generate-main').disabled);
  await page.locator('#workspace-vocabulary').evaluate(e=>{if(!e.open)e.querySelector('summary').click();});
  assert.equal(await page.locator('#pictures-panel').evaluate(e=>e.open),false);

@@ -749,7 +749,7 @@ async function loadTeacherWorkspace() {
    save();
   }
  }
- if (ai.token === token) listId = state.lists[0]?.id || '';
+ if (ai.token === token) listId = entryPage==='teacher'?'':state.lists[0]?.id || '';
 }
 
 function teacherKeyChanges() {
@@ -1368,7 +1368,7 @@ function updateTeacherSelection(list, records) {
  $('teacher-open-drafting').disabled = !list || ai.role !== 'teacher' || !ai.config.generationEnabled;
  renderPrivateAudio(); watchPrivateAudio();
  const summary = records && SharedReview.sharingContent(records, 'mixed');
- $('setup-set-summary').textContent = !list ? '' : list.words.length + (list.words.length === 1 ? ' word' : ' words') +
+ $('setup-set-summary').textContent = !list ? '' : list.name+' · '+list.words.length + (list.words.length === 1 ? ' word' : ' words') +
   (summary ? ' · ' + summary.approved.length + ' with approved vocabulary · ' + summary.drafts.length + ' to review' : '');
 }
 
@@ -1612,6 +1612,7 @@ async function showTeacherTools(view = 'tools') {
 
 function showTeacherEntry() {
  if (ai.role === 'teacher' && ai.token) {
+  if(entryPage==='teacher')listId='';
   $('setup-title').textContent = 'Teacher workspace';
   $('setup-practice-settings').hidden = true;
   $('reset-progress').hidden = true;
@@ -1694,7 +1695,7 @@ function initTeacher() {
  for(const [name,target] of [['terms','workspace-words-title'],['audio','workspace-audio-title']])$('workspace-nav-'+name).onclick=event=>{event.preventDefault();selectWorkspaceSection(target);};
  $('workspace-nav-share').onclick=event=>{event.preventDefault();$('teacher-publishing-title').scrollIntoView({block:'start'});$('teacher-publishing-title').focus({preventScroll:true});};
  $('workspace-refresh-link').onclick=()=>showTeacherTools('workspace');
- $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
+ $('workspace-back').onclick=async()=>{if(!await leaveTeacherSetWorkspace())return;if(entryPage==='teacher'){showTeacherEntry();return;}renderSetup();show('setup-screen');$('teacher-open-publishing').focus();};
  $('workspace-edit-vocabulary').onclick=teacherAction(async()=>{
   if(workspaceSavePending())return;
   $('workspace-vocabulary').open=true;

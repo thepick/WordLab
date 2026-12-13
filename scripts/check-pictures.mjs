@@ -83,7 +83,8 @@ try{
  if(!await page.locator('#workspace-vocabulary').evaluate(e=>e.open))await page.locator('#workspace-vocabulary > summary').click();
  assert.equal(await page.locator('#pictures-panel').evaluate(e=>e.open),false);
  await page.locator('#pictures-generate-main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#pictures-generate-main').disabled);
- assert.match(await page.locator('#pictures-cost').textContent(),/Estimated credit use: 0\.50 USD/);
+ assert.equal(await page.locator('#pictures-cost').count(),0);
+ assert.equal(await page.getByText('Actual credit balance may be lower: unpriced requests.',{exact:true}).count(),0);
  const balanceLink=page.locator('#pictures-balance');await balanceLink.waitFor({state:'visible'});
  assert.equal(await balanceLink.getAttribute('rel'),'noopener noreferrer');
  const billingUrl='https://platform.openai.com/settings/organization/billing/overview';
@@ -91,7 +92,8 @@ try{
  assert.equal(page.context().pages().length,1,'No balance tabs open without a click');
  const popupPromise=page.waitForEvent('popup');await balanceLink.click();const billingTab=await popupPromise;await billingTab.waitForLoadState();
  assert.equal(billingTab.url(),billingUrl);assert.equal(await billingTab.evaluate(()=>window.opener),null);await billingTab.close();
- assert.match(await page.locator('#pictures-cost').textContent(),/Estimated credit use: 0\.50 USD/);
+ assert.equal(await page.locator('#pictures-cost').count(),0);
+ assert.equal(await page.getByText('Actual credit balance may be lower: unpriced requests.',{exact:true}).count(),0);
  assert.equal(providerCalls,0,'Checking balance makes no image generation request');
  const topButtons=await page.locator('.vocabulary-generation-actions').evaluate(el=>{const a=el.querySelector('#ai-generate').getBoundingClientRect(),b=el.querySelector('#pictures-generate-main').getBoundingClientRect();return{aligned:Math.abs(a.top-b.top)<=1};});assert(topButtons.aligned,'Top generation buttons align on desktop');
  const firstSettings=page.locator('.generated-word-settings').first();await firstSettings.locator('summary').click();

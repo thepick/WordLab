@@ -18,24 +18,27 @@ test('regeneration sends exact selected word and feedback without replacing unre
 
 test('approved gallery pictures retain feedback and regeneration without approve/remove actions',async()=>{const h=harness();await h.run('refreshPictures(selectedList())');h.run("picturesContext.jobs=[{id:'job',status:'complete',entries:[{word:'kind',status:'approved',image:{id:'fixture'}}]}];renderPictureJobs(picturesContext)");const texts=[];function visit(node){texts.push(node.textContent);for(const child of node.children || [])visit(child);}visit(h.get('pictures-gallery'));assert(texts.includes('Regenerate'));assert(!texts.includes('Approve'));assert(!texts.includes('Remove'));});
 test('refresh status reloads missing-key config and preserves teacher budget choices',async()=>{const h=harness();h.run('initPicturesUI()');await h.run('refreshPictures(selectedList())');h.get('pictures-max').value='7';h.get('pictures-budget').value='2.50';h.context.service=async path=>path.endsWith('/config')?{enabled:true,keyConfigured:false}:{jobs:[]};await h.get('pictures-refresh').onclick();assert.equal(h.get('pictures-max').value,'7');assert.equal(h.get('pictures-budget').value,'2.50');assert.equal(h.get('pictures-generate').disabled,true);assert.match(h.get('pictures-config').textContent,/OpenAI key/);});
-test('top image button shows the missing-only estimate and uses the existing paid action',async()=>{
+test('top image button uses the existing paid action without a credit estimate',async()=>{
  const h=harness();h.run('initPicturesUI()');await h.run('refreshPictures(selectedList())');
- assert.equal(h.get('pictures-generate-main').hidden,false);assert.equal(h.get('pictures-generate-main').disabled,false);assert.match(h.get('pictures-cost').textContent,/Estimated credit use: 0\.10 USD/);
+ assert.equal(h.get('pictures-generate-main').hidden,false);assert.equal(h.get('pictures-generate-main').disabled,false);
  await h.get('pictures-generate-main').onclick();const sent=h.calls.filter(c=>c.path==='/teacher/pictures/jobs'&&c.options?.method==='POST');assert.equal(sent.length,1);assert.equal(sent[0].options.body.replaceWords,undefined);
 });
 test('top image action disables for unsaved edits and fully pictured sets without paid requests',async()=>{
  const h=harness();await h.run('refreshPictures(selectedList())');h.context.workspaceSavePending=()=>true;await h.run('refreshPictures(selectedList())');assert.equal(h.get('pictures-generate-main').disabled,true);
- h.context.workspaceSavePending=()=>false;h.context.loadVocabulary=async()=>[{word:'rock',image:{id:'existing'},vocabulary:{definition:'A solid mineral.'}}];await h.run('refreshPictures(selectedList())');assert.equal(h.get('pictures-generate-main').disabled,true);assert.match(h.get('pictures-cost').textContent,/No missing images/);assert.equal(h.calls.some(c=>c.options?.method==='POST'),false);
+ h.context.workspaceSavePending=()=>false;h.context.loadVocabulary=async()=>[{word:'rock',image:{id:'existing'},vocabulary:{definition:'A solid mineral.'}}];await h.run('refreshPictures(selectedList())');assert.equal(h.get('pictures-generate-main').disabled,true);assert.equal(h.calls.some(c=>c.options?.method==='POST'),false);
 });
 
-test('picture cost compares with a provisional credit checkpoint and handles unavailable balances',async()=>{
+test('picture controls omit speculative balances and per-job reservations',async()=>{
  const h=harness();await h.run('refreshPictures(selectedList())');
- for(const [balance,expected] of [[{remainingNanoUsd:1000000000,unknownRequests:0},/10.0%/],[{remainingNanoUsd:0},/no credits remaining in checkpoint/],[{remainingNanoUsd:null},/^Estimated credit use: 0\.10 USD$/],[{remainingNanoUsd:1000000000,expired:true},/checkpoint expired/],[{remainingNanoUsd:1000000000,unknownRequests:2},/unpriced requests/]]){
-  h.context.balance=balance;h.run('picturesContext.config.balance=balance;renderPictureActions(picturesContext)');assert.match(h.get('pictures-cost').textContent,expected);
+ for(const balance of [{remainingNanoUsd:1000000000},{remainingNanoUsd:0},{remainingNanoUsd:null},{expired:true},{unknownRequests:2}]){
+  h.context.balance=balance;h.run('picturesContext.config.balance=balance;renderPictureActions(picturesContext)');assert.equal(h.get('pictures-cost').textContent,'');assert.equal(h.get('pictures-config').textContent,'');assert.equal(h.get('pictures-config').hidden,true);
  }
+ h.run("picturesContext.jobs=[{id:'job',status:'complete',reservedCostUsd:.25,maxCostUsd:1,entries:[]}];renderPictureJobs(picturesContext)");
+ const texts=[];function visit(node){texts.push(node.textContent);for(const child of node.children||[])visit(child);}visit(h.get('pictures-gallery'));assert.doesNotMatch(texts.join(' '),/credit reservation|allowance|unpriced|estimated/i);
+ const page=fs.readFileSync('src/page.html','utf8');assert.doesNotMatch(page,/id="pictures-cost"|aria-describedby="pictures-cost"/);
 });
-test('job polling refreshes the credit and routing snapshot',async()=>{
- const h=harness();await h.run('refreshPictures(selectedList())');h.context.service=async path=>path.endsWith('/config')?{enabled:true,keyConfigured:true,estimatePerPictureUsd:.1,balance:{remainingNanoUsd:1000000000,unknownRequests:1},routing:{activeProvider:'openrouter'}}:{jobs:[]};await h.run('pollPictures(picturesContext)');assert.match(h.get('pictures-cost').textContent,/unpriced requests/);assert.match(h.get('pictures-cost').textContent,/OpenRouter backup active/);
+test('job polling refreshes generation readiness without balance commentary',async()=>{
+ const h=harness();await h.run('refreshPictures(selectedList())');h.context.service=async path=>path.endsWith('/config')?{enabled:true,keyConfigured:false,estimatePerPictureUsd:.1,balance:{unknownRequests:1}}:{jobs:[]};await h.run('pollPictures(picturesContext)');assert.equal(h.get('pictures-generate-main').disabled,true);assert.equal(h.get('pictures-cost').textContent,'');
 });
 
 test('balance check is offered with the teacher image estimate and hidden on reset',async()=>{

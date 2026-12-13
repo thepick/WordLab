@@ -18,7 +18,7 @@ const secret='picture-test-owner-secret-long-enough';
 function fixture(extra={}) {
  const db=new DatabaseSync(':memory:'),objects=new Map();let now=Date.now();
  const storage={setAlarm:async()=>{},sql:{exec(query,...args){const stmt=db.prepare(query);if(stmt.columns().length)return{toArray:()=>stmt.all(...args)};stmt.run(...args);return{toArray:()=>[]};}},transactionSync(work){db.exec('BEGIN');try{const value=work();db.exec('COMMIT');return value;}catch(e){db.exec('ROLLBACK');throw e;}}};
- const env={ADMIN_AUTH_SECRET:secret,SESSION_SIGNING_SECRET:'picture-tests-signing-secret-long-enough',OPENROUTER_API_KEY:'synthetic-router-key',WORDLAB_IMAGES:{put:async(k,v)=>objects.set(k,new Uint8Array(v)),get:async k=>objects.has(k)?{body:new Blob([objects.get(k)]).stream(),size:objects.get(k).length}:null,delete:async k=>objects.delete(k)},...extra};
+ const env={ADMIN_AUTH_SECRET:secret,SESSION_SIGNING_SECRET:'picture-tests-signing-secret-long-enough',OPENAI_API_KEY:'synthetic-direct-key',OPENROUTER_API_KEY:'synthetic-router-key',WORDLAB_IMAGES:{put:async(k,v)=>objects.set(k,new Uint8Array(v)),get:async k=>objects.has(k)?{body:new Blob([objects.get(k)]).stream(),size:objects.get(k).length}:null,delete:async k=>objects.delete(k)},...extra};
  const service=new VocabularyService(storage,env,{now:()=>now});
  const call=async(method,path,body,token=secret,key)=>{const response=await service.fetch(new Request('https://wordlab.test/api'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{})}));return{status:response.status,body:await response.json()};};
  const pack={kind:'spellingcoach-pack',v:2,id:'picture-pilot',version:1,name:'Picture pilot',words:['microscope','cooperation'].map((word,i)=>({id:'entry-'+i,word,vocabulary:{contentType:'definition',senseId:'intended',partOfSpeech:'noun',definition:i?'Working together toward a shared goal.':'An instrument used to see very small objects.',examples:[],clozeQuestions:[],meaningDistractors:[],acceptedSpellings:[],readingLevel:5,status:'approved'}}))};
@@ -103,4 +103,22 @@ test('study-only rules are rechecked when display changes, and active candidates
  f.advance(8*86400000);await f.service.media.cleanup();assert.equal(f.objects.size,1);
  const approved=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'microscope',expectedVersion:1});assert.equal(approved.status,200);assert.equal(approved.body.pack.media.display,'study');
  const pack=structuredClone(approved.body.pack);pack.version++;pack.media.display='practice';const rejected=await f.call('POST','/teacher/sets',{pack,expectedVersion:2,deferAudio:true});assert.equal(rejected.status,400);assert.equal(rejected.body.error.code,'picture_study_only');
+});
+
+test('pictures use direct OpenAI first and expose only their own credit checkpoint',async()=>{
+ const f=fixture();await f.save();const config=(await f.call('GET','/teacher/pictures/config')).body;
+ assert.equal(config.routing.activeProvider,'openai');assert.equal(config.balance.remainingNanoUsd,null);
+ await f.call('PUT','/teacher/usage',{manualBalanceUsd:10});
+ assert.equal((await f.call('GET','/teacher/pictures/config')).body.balance.remainingNanoUsd,10000000000);
+ let seen;f.service.pictureGenerator=async args=>{seen=await args.getTarget();await args.onStage('planning',{provider:seen.provider,model:'gpt-6.2-sol'});return {status:'needs_clarification',message:'Clarify.'};};
+ await f.start();await f.service.pictures.process();assert.equal(seen.provider,'openai');assert.equal(seen.key,'synthetic-direct-key');
+ assert.equal(f.service.one('SELECT provider FROM ai_usage').provider,'openai');
+});
+test('picture route obeys confirmed exhaustion and existing backup preference',async()=>{
+ const f=fixture();const identity=await f.service.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});
+ f.service.markOpenAIExhausted(identity);
+ assert.equal((await f.call('GET','/teacher/pictures/config')).body.routing.activeProvider,'openrouter');
+ await f.call('PUT','/teacher/usage',{fallbackEnabled:false});
+ assert.equal((await f.call('GET','/teacher/pictures/config')).body.keyConfigured,false);
+ const g=fixture({OPENAI_API_KEY:undefined});assert.equal((await g.call('GET','/teacher/pictures/config')).body.keyConfigured,false);
 });

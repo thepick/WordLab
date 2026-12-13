@@ -1078,7 +1078,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build b83dcf90b365</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build c6debd283a76</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
  <div class="create-list-body">
   <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>
@@ -1190,10 +1190,10 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   <h2 id="teacher-account-title">Your API keys</h2><p id="teacher-account-name" class="hint"></p>
   <p class="hint">Your keys pay for your AI requests. WordLab stores them encrypted on its server and uses them only for your work. Students replay saved recordings without AI requests.</p>
   <form id="teacher-keys-form" class="stack" autocomplete="off">
-   <div><label for="teacher-openai-key">OpenAI API key · sentences, vocabulary, Marin audio, and word extraction <span id="teacher-openai-status"></span></label><input id="teacher-openai-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
-   <div><label for="teacher-openrouter-key">OpenRouter key · pictures and OpenAI backup <span id="teacher-openrouter-status"></span></label><input id="teacher-openrouter-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved OpenRouter key"></div>
+   <div><label for="teacher-openai-key">OpenAI API key · sentences, vocabulary, Marin audio, pictures, and word extraction <span id="teacher-openai-status"></span></label><input id="teacher-openai-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
+   <div><label for="teacher-openrouter-key">OpenRouter key · OpenAI backup <span id="teacher-openrouter-status"></span></label><input id="teacher-openrouter-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved OpenRouter key"></div>
    <details id="teacher-key-options"><summary>Remove saved keys</summary><div class="stack"><label class="checkline"><input id="teacher-delete-openai" type="checkbox"> Remove saved OpenAI key</label><label class="checkline"><input id="teacher-delete-openrouter" type="checkbox"> Remove saved OpenRouter key</label></div></details>
-   <p class="hint">Each invited teacher needs their own OpenAI API key for paid sentences, vocabulary, Marin recordings, and word extraction from files or images. The site owner can use the server-configured key. Direct OpenAI is used first. An optional OpenRouter key funds picture generation directly and OpenAI text/audio backup after a verified direct billing-exhaustion error. Rate limits do not switch providers. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
+   <p class="hint">Each invited teacher needs their own OpenAI API key for paid sentences, vocabulary, Marin recordings, pictures, and word extraction from files or images. The site owner can use the server-configured key. Direct OpenAI is used first. An optional OpenRouter key funds backup with OpenAI models for pictures, text, and audio after verified direct credit exhaustion. Rate limits do not switch providers. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
    <div class="actions"><button id="teacher-keys-save" type="submit">Save API keys</button><button id="teacher-test-keys" type="button" class="secondary">Test saved keys</button></div>
   </form><p id="teacher-account-status" class="status" role="status"></p>
  </section>
@@ -1204,7 +1204,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   <p id="teacher-usage-coverage" class="hint"></p>
   <details><summary>By feature and provider since tracking began</summary><h3>Feature</h3><ul id="teacher-usage-features"></ul><h3>Provider</h3><ul id="teacher-usage-providers"></ul></details>
   <p id="teacher-usage-route" class="hint"></p><p id="teacher-usage-direct-check" class="hint" hidden></p>
-  <form id="teacher-usage-settings" class="stack"><label class="checkline"><input id="teacher-fallback-enabled" type="checkbox" checked> Automatically use OpenAI models through OpenRouter after verified direct credit exhaustion</label><p class="hint">Uses your saved OpenRouter backup key and balance: OpenAI GPT-6 Luna for sentences, vocabulary, and extraction; OpenAI Alloy for new backup recordings. Direct recordings use Marin. Ordinary rate limits, network failures, and invalid keys do not trigger backup. Existing recordings and student links stay unchanged.</p><button id="teacher-usage-save" type="submit">Save backup setting</button></form>
+  <form id="teacher-usage-settings" class="stack"><label class="checkline"><input id="teacher-fallback-enabled" type="checkbox" checked> Automatically use OpenAI models through OpenRouter after verified direct credit exhaustion</label><p class="hint">Uses your saved OpenRouter backup key and balance: OpenAI GPT-6 Luna for sentences, vocabulary, and extraction; OpenAI Alloy for new backup recordings. Pictures use GPT-6.2 Sol and GPT Image 2.5 Flare through the same OpenAI-only backup. Direct recordings use Marin. Ordinary rate limits, network failures, and invalid keys do not trigger backup. Existing recordings and student links stay unchanged.</p><button id="teacher-usage-save" type="submit">Save backup setting</button></form>
   <div class="actions"><button id="teacher-usage-keys" type="button" class="secondary">Manage API keys</button><button id="teacher-usage-direct" type="button" class="ghost">Try direct OpenAI again</button></div><p class="hint">WordLab automatically retries direct OpenAI on new generation at most once per hour, with no background API calls. Success restores Marin for new recordings; saved clips stay unchanged. This button is an immediate override: it skips the wait for your next generation without making a paid probe.</p>
   <details><summary>Optional manual Billing checkpoint</summary><form id="teacher-usage-checkpoint" class="stack"><p class="hint">Copy a remaining credit amount from Billing yourself. Saving records a new checkpoint; it does not read your account or prevent charges.</p><div><label for="teacher-balance-usd">Credit amount at checkpoint (USD, optional)</label><input id="teacher-balance-usd" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="No checkpoint"></div><div><label for="teacher-balance-expiry">Credit expiration date (optional)</label><input id="teacher-balance-expiry" type="date"></div><button id="teacher-checkpoint-save" type="submit">Save checkpoint</button></form></details>
   <p id="teacher-usage-balance" class="hint"></p><p id="teacher-usage-status" class="status" role="status"></p>
@@ -10933,6 +10933,15 @@ function renderPictureActions(ctx){
  const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !count || !Number.isFinite(estimate) || !Number.isFinite(budget) || budget<estimate || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
  button.disabled=$('pictures-generate').disabled=!!disabled;
  cost.textContent=!ctx.config?'Checking image cost…':!missing.length?'No missing images':count&&rate>0?'Estimated cost: $'+estimate.toFixed(2):'Choose a valid picture limit';
+ const balance=ctx.config?.balance,remaining=balance?.remainingNanoUsd;
+ if(ctx.config&&count&&rate>0){
+  if(balance?.expired)cost.textContent+=' · Credit checkpoint expired; refresh it in Usage.';
+  else if(remaining===null||remaining===undefined)cost.textContent+=' · Add a credit checkpoint in Usage to compare with remaining OpenAI credits.';
+  else if(remaining===0)cost.textContent+=' · OpenAI: no credits remaining in checkpoint (estimate).';
+  else cost.textContent+=' · OpenAI checkpoint: at most $'+(remaining/1e9).toFixed(2)+' remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
+  if(balance?.unknownRequests)cost.textContent+=' Actual balance may be lower: unpriced requests.';
+  if(ctx.config.routing?.activeProvider==='openrouter')cost.textContent+=' OpenRouter backup active; its balance is separate.';
+ }
  cost.title='Conservative allowance for up to '+count+' missing images, including planning and review. Actual provider charges may differ.';
 }
 async function refreshPictureActions(ctx){
@@ -10950,7 +10959,7 @@ async function refreshPictures(list){
  try{
   const config=await service('/teacher/pictures/config',{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.config=config;
   const estimate=Number(config.estimatePerPictureUsd);
-  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenRouter key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use your OpenRouter credits. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
+  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenAI key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use OpenAI credits first. OpenRouter backup also uses OpenAI models. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
   $('pictures-generate').disabled=!config.enabled || !config.keyConfigured;
   if(estimate>0){const count=Math.min(200,list.words?.length || 1);$('pictures-budget').value=(estimate*count).toFixed(2);$('pictures-max').value=String(count);}
   await refreshPictureActions(ctx);
@@ -10959,14 +10968,14 @@ async function refreshPictures(list){
 }
 async function pollPictures(ctx){
  clearTimeout(picturesTimer);if(!picturesActive(ctx))return;
- try{const response=await service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.jobs=response.jobs || [];renderPictureJobs(ctx);}
+ try{const [response,config]=await Promise.all([service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token}),service('/teacher/pictures/config',{root:ctx.root,token:ctx.token})]);if(!picturesActive(ctx))return;ctx.config=config;ctx.jobs=response.jobs || [];renderPictureJobs(ctx);}
  catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
  if(picturesActive(ctx))picturesTimer=setTimeout(()=>pollPictures(ctx),ctx.jobs.some(job=>['queued','running'].includes(job.status))?2500:15000);
 }
 async function generatePictures(replaceWords,feedback=''){
  const ctx=picturesContext;if(!ctx || !picturesActive(ctx) || ctx.busy)return;
  try{
-  picturesClean(ctx.list);if(!ctx.config?.enabled || !ctx.config.keyConfigured)throw Error('Configure your OpenRouter picture key first.');
+  picturesClean(ctx.list);if(!ctx.config?.enabled || !ctx.config.keyConfigured)throw Error('Configure your OpenAI picture key or credit-exhaustion backup first.');
   const maxPictures=Number($('pictures-max').value),maxCostUsd=Number($('pictures-budget').value);
   if(!Number.isInteger(maxPictures) || maxPictures<1 || maxPictures>200)throw Error('Choose a whole-number picture limit from 1 to 200.');
   if(!Number.isFinite(maxCostUsd) || maxCostUsd<=0)throw Error('Enter a positive dollar budget before generating pictures.');

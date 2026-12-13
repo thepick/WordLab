@@ -21,7 +21,7 @@ test('saved sentence reaches planner and reviewer; sentence mismatch rejects',as
  assert.equal(r.status,'rejected');assert.equal(r.bytes,undefined);assert.equal(JSON.parse(f.calls[0].body.messages[1].content).entry.example,example);assert.equal(JSON.parse(f.calls[1].body.messages[1].content[0].text).entry.example,example);
 });
 test('network and server ambiguity is sanitized, never retried',async()=>{for(const make of [()=>{throw Error('test-secret');},()=>new Response('test-secret',{status:503})]){const f=fixture([make]);await assert.rejects(generatePicture(f.args),e=>e.code==='picture_uncertain'&&!e.message.includes('test-secret'));assert.equal(f.calls.length,1);}});
-test('known provider rejection is distinct',async()=>{const f=fixture([()=>new Response('test-secret',{status:402})]);await assert.rejects(generatePicture(f.args),e=>e.rejected===true&&e.code==='provider_credits');});
+test('known provider rejection is distinct',async()=>{const f=fixture([()=>Response.json({error:{code:'credit_balance_exhausted'}},{status:402})]);await assert.rejects(generatePicture(f.args),e=>e.rejected===true&&e.code==='provider_credits');});
 test('callback guard prevents dispatch',async()=>{const f=fixture([]);await assert.rejects(generatePicture({...f.args,onStage:async()=>{throw Error('cancelled');}}),/cancelled/);assert.equal(f.calls.length,0);});
 test('bounded response and malformed JSON stop safely',async()=>{for(const make of [()=>new Response('x'.repeat(70000)),()=>reply({...plan,alt:'x'.repeat(301)})]){const f=fixture([make]);await assert.rejects(generatePicture(f.args),e=>['picture_uncertain','picture_invalid'].includes(e.code));}});
 test('normalization rejects executable markup',async()=>{await assert.rejects(normalizePicture(new TextEncoder().encode('<svg></svg>'),'image/svg+xml'));});
@@ -37,7 +37,25 @@ test('fraction and comparison diagram pixels match the declared quantities',asyn
 test('illustration uses exact API then normalizes pixels before vision dispatch',async()=>{
  const seed=fixture([()=>reply(plan),()=>reply(review)]),png=(await generatePicture(seed.args)).bytes;
  const f=fixture([()=>reply({...plan,kind:'illustration',diagram:undefined}),()=>Response.json({data:[{b64_json:Buffer.from(png).toString('base64')}]}),()=>reply(review)]),r=await generatePicture(f.args);
- assert.equal(r.status,'candidate');assert.deepEqual(f.stages,['planning','rendering','reviewing']);assert.equal(f.calls[1].url,'https://openrouter.ai/api/v1/images');assert.equal(f.calls[1].body.provider.allow_fallbacks,false);assert.equal(f.calls[1].body.n,1);assert.equal(r.image.type,'image/png');assert.deepEqual(pixels(r.bytes),pixels(png));
+ assert.equal(r.status,'candidate');assert.deepEqual(f.stages,['planning','rendering','reviewing']);assert.equal(f.calls[1].url,'https://api.openai.com/v1/images/generations');assert.equal(f.calls[1].body.provider,undefined);assert.equal(f.calls[1].body.size,'1024x1024');assert.equal(f.calls[1].body.quality,'medium');assert.equal(f.calls[1].body.output_format,'png');assert.equal(f.calls[1].body.response_format,undefined);assert.equal(f.calls[1].body.n,1);assert.equal(r.image.type,'image/png');assert.deepEqual(pixels(r.bytes),pixels(png));
+});
+
+test('direct OpenAI transport uses supported chat controls and credentials',async()=>{
+ const f=fixture([()=>reply(plan),()=>reply(review)]);await generatePicture({...f.args,fetcher:async(url,options)=>{assert.equal(url,'https://api.openai.com/v1/chat/completions');assert.equal(options.headers.Authorization,'Bearer test-secret');const body=JSON.parse(options.body);assert.equal(body.reasoning_effort,'low');assert.equal(body.max_completion_tokens,6000);assert.equal(body.provider,undefined);assert.equal(body.model,'gpt-6.2-sol');return f.calls.length++?reply(review):reply(plan);}});
+});
+test('only verified direct credit exhaustion falls back once, without replaying planning',async()=>{
+ for(const [status,error,allowed] of [[429,{code:'insufficient_quota'},true],[402,{code:'credit_balance_exhausted'},true],[429,{code:'rate_limit_exceeded'},false],[401,{code:'invalid_api_key'},false],[500,{code:'insufficient_quota'},false],[429,{code:'project_spend_limit_exceeded',type:'insufficient_quota'},false]]){
+  let router=false;const f=fixture([()=>reply(plan),()=>Response.json({error},{status}),()=>reply(review)]);
+  const task=generatePicture({...f.args,getTarget:()=>({provider:router?'openrouter':'openai',key:'test-secret'}),onCreditExhausted:()=>{router=true;return true;}});
+  if(allowed){assert.equal((await task).status,'candidate');assert.equal(f.calls.length,3);assert.equal(f.calls[2].url,'https://openrouter.ai/api/v1/chat/completions');assert.equal(f.calls[2].body.model,'openai/gpt-6.2-sol');assert.deepEqual(f.calls[2].body.provider.only,['openai']);}
+  else {await assert.rejects(task);assert.equal(f.calls.length,2);assert.equal(router,false);}
+ }
+});
+test('rendering fallback keeps completed plan, uses OpenAI images through Router and separates receipts',async()=>{
+ const seed=fixture([()=>reply(plan),()=>reply(review)]),png=(await generatePicture(seed.args)).bytes;
+ let router=false;const f=fixture([()=>reply({...plan,kind:'illustration',diagram:undefined}),()=>Response.json({error:{code:'insufficient_quota'}},{status:429}),()=>Response.json({data:[{b64_json:Buffer.from(png).toString('base64')}]}),()=>reply(review)]);
+ const result=await generatePicture({...f.args,getTarget:()=>({provider:router?'openrouter':'openai',key:router?'router-secret':'direct-secret'}),onCreditExhausted:()=>{router=true;return true;}});
+ assert.equal(result.status,'candidate');assert.deepEqual(f.stages,['planning','rendering','rendering','reviewing']);assert.equal(f.calls[2].url,'https://openrouter.ai/api/v1/images');assert.equal(f.calls[2].body.model,'openai/gpt-image-2.5-flare');assert.equal(f.calls[2].body.aspect_ratio,'1:1');assert.equal(f.calls[2].body.size,undefined);assert.deepEqual(f.calls[2].body.provider.only,['openai']);assert.equal(f.usage[1].rejected,true);assert.equal(f.usage[1].provider,'openai');
 });
 test('equivalent fractions preserve equal whole lengths and exact shading',async()=>{
  const diagram={type:'fraction_equivalence',numeratorA:1,denominatorA:2,numeratorB:2,denominatorB:4},f=fixture([()=>reply({...plan,diagram}),()=>reply(review)]),r=await generatePicture(f.args);

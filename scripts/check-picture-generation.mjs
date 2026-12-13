@@ -2,7 +2,7 @@
 import {generatePicture,PICTURE_MODELS} from '../worker/picture-provider.mjs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
-if(!process.argv.includes('--paid') || !process.env.OPENROUTER_API_KEY)throw Error('The paid picture pilot requires --paid and a local OPENROUTER_API_KEY.');
+if(!process.argv.includes('--paid') || !process.env.OPENAI_API_KEY)throw Error('The paid picture pilot requires --paid and a local OPENAI_API_KEY.');
 const output=process.env.WORDLAB_CHECK_OUTPUT;if(!output)throw Error('Set WORDLAB_CHECK_OUTPUT to a private pilot output directory.');
 await mkdir(output,{recursive:true});
 const entries=[
@@ -16,7 +16,7 @@ const reportPath=path.join(output,'pilot-'+report.started.replaceAll(':','-')+'.
 for(const entry of entries){
  const started=Date.now(),usage=[],responses=[];console.log('Testing '+entry.word);
  try{
-  const result=await generatePicture({entry,key:process.env.OPENROUTER_API_KEY,feedback:process.env.WORDLAB_PILOT_FEEDBACK || '',fetcher:async(url,init)=>{
+  const result=await generatePicture({entry,key:process.env.OPENAI_API_KEY,feedback:process.env.WORDLAB_PILOT_FEEDBACK || '',fetcher:async(url,init)=>{
    const response=await fetch(url,init);
    if(url.endsWith('/chat/completions')){try{const result=await response.clone().json();responses.push({model:result.model,choices:result.choices});await writeFile(path.join(output,entry.word.replaceAll(' ','-')+'-text-responses.json'),JSON.stringify(responses,null,2));}catch{}}
    return response;

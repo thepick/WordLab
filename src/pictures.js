@@ -13,6 +13,15 @@ function renderPictureActions(ctx){
  const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !count || !Number.isFinite(estimate) || !Number.isFinite(budget) || budget<estimate || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
  button.disabled=$('pictures-generate').disabled=!!disabled;
  cost.textContent=!ctx.config?'Checking image cost…':!missing.length?'No missing images':count&&rate>0?'Estimated cost: $'+estimate.toFixed(2):'Choose a valid picture limit';
+ const balance=ctx.config?.balance,remaining=balance?.remainingNanoUsd;
+ if(ctx.config&&count&&rate>0){
+  if(balance?.expired)cost.textContent+=' · Credit checkpoint expired; refresh it in Usage.';
+  else if(remaining===null||remaining===undefined)cost.textContent+=' · Add a credit checkpoint in Usage to compare with remaining OpenAI credits.';
+  else if(remaining===0)cost.textContent+=' · OpenAI: no credits remaining in checkpoint (estimate).';
+  else cost.textContent+=' · OpenAI checkpoint: at most $'+(remaining/1e9).toFixed(2)+' remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
+  if(balance?.unknownRequests)cost.textContent+=' Actual balance may be lower: unpriced requests.';
+  if(ctx.config.routing?.activeProvider==='openrouter')cost.textContent+=' OpenRouter backup active; its balance is separate.';
+ }
  cost.title='Conservative allowance for up to '+count+' missing images, including planning and review. Actual provider charges may differ.';
 }
 async function refreshPictureActions(ctx){
@@ -30,7 +39,7 @@ async function refreshPictures(list){
  try{
   const config=await service('/teacher/pictures/config',{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.config=config;
   const estimate=Number(config.estimatePerPictureUsd);
-  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenRouter key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use your OpenRouter credits. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
+  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenAI key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use OpenAI credits first. OpenRouter backup also uses OpenAI models. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
   $('pictures-generate').disabled=!config.enabled || !config.keyConfigured;
   if(estimate>0){const count=Math.min(200,list.words?.length || 1);$('pictures-budget').value=(estimate*count).toFixed(2);$('pictures-max').value=String(count);}
   await refreshPictureActions(ctx);
@@ -39,14 +48,14 @@ async function refreshPictures(list){
 }
 async function pollPictures(ctx){
  clearTimeout(picturesTimer);if(!picturesActive(ctx))return;
- try{const response=await service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.jobs=response.jobs || [];renderPictureJobs(ctx);}
+ try{const [response,config]=await Promise.all([service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token}),service('/teacher/pictures/config',{root:ctx.root,token:ctx.token})]);if(!picturesActive(ctx))return;ctx.config=config;ctx.jobs=response.jobs || [];renderPictureJobs(ctx);}
  catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
  if(picturesActive(ctx))picturesTimer=setTimeout(()=>pollPictures(ctx),ctx.jobs.some(job=>['queued','running'].includes(job.status))?2500:15000);
 }
 async function generatePictures(replaceWords,feedback=''){
  const ctx=picturesContext;if(!ctx || !picturesActive(ctx) || ctx.busy)return;
  try{
-  picturesClean(ctx.list);if(!ctx.config?.enabled || !ctx.config.keyConfigured)throw Error('Configure your OpenRouter picture key first.');
+  picturesClean(ctx.list);if(!ctx.config?.enabled || !ctx.config.keyConfigured)throw Error('Configure your OpenAI picture key or credit-exhaustion backup first.');
   const maxPictures=Number($('pictures-max').value),maxCostUsd=Number($('pictures-budget').value);
   if(!Number.isInteger(maxPictures) || maxPictures<1 || maxPictures>200)throw Error('Choose a whole-number picture limit from 1 to 200.');
   if(!Number.isFinite(maxCostUsd) || maxCostUsd<=0)throw Error('Enter a positive dollar budget before generating pictures.');

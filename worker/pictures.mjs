@@ -21,7 +21,7 @@ export class PictureService {
   s.sql.exec('CREATE INDEX IF NOT EXISTS picture_jobs_owner ON picture_jobs(owner,set_id,created)');
   s.sql.exec('CREATE TABLE IF NOT EXISTS picture_rules (owner TEXT NOT NULL,image TEXT NOT NULL,study_only INTEGER NOT NULL,PRIMARY KEY(owner,image))');
  }
- config(identity){return{enabled:this.s.media.enabled() && this.s.env.PICTURE_GENERATION_ENABLED!=='false',keyConfigured:!!identity.credentials?.openrouter,models:PICTURE_MODELS,estimatePerPictureUsd:PICTURE_ESTIMATE_USD,budgetNote:'Estimated allowance includes planning, artwork, and automatic review. Actual provider charges may differ; no automatic paid retries.'};}
+ config(identity){const routing=this.s.aiRouteState(identity);return{enabled:this.s.media.enabled() && this.s.env.PICTURE_GENERATION_ENABLED!=='false',keyConfigured:routing.activeProvider!=='unavailable'||routing.directRecheckDue,routing,balance:this.s.usageTracker.summary(identity).balance,models:PICTURE_MODELS,estimatePerPictureUsd:PICTURE_ESTIMATE_USD,budgetNote:'Estimated allowance includes planning, artwork, and automatic review. OpenAI credits are used first; enabled OpenRouter backup uses OpenAI models only after confirmed credit exhaustion. Actual charges may differ. Uncertain paid calls are never retried.'};}
  read(owner,id){const row=this.s.one('SELECT value FROM picture_jobs WHERE owner=? AND id=?',owner,id);if(!row)fail(404,'not_found','This picture job is unavailable.');return JSON.parse(row.value);}
  write(job,due=null){this.s.sql.exec('UPDATE picture_jobs SET value=?,due=? WHERE owner=? AND id=?',JSON.stringify(job),due,job.owner,job.id);}
  writeEntry(job,entry,due) {
@@ -57,7 +57,7 @@ export class PictureService {
    const jobs=s.rows('SELECT value FROM picture_jobs WHERE owner=? ORDER BY created DESC',owner).map(r=>JSON.parse(r.value));
    const old=requestKey&&jobs.find(j=>j.requestKey===requestKey);if(old){if(old.fingerprint!==fingerprint)fail(409,'picture_request_conflict','This request identifier was already used for different picture settings.');return old;}
    const cfg=this.config(identity);if(!cfg.enabled)fail(503,'pictures_disabled','Picture generation is unavailable. Existing pictures remain usable.');
-   if(!cfg.keyConfigured)fail(400,'picture_key_required','Connect your OpenRouter key in Teacher settings → API keys to generate pictures.');
+   if(!cfg.keyConfigured)fail(400,'picture_key_required','Connect your OpenAI key or configure credit-exhaustion backup in Teacher settings → API keys.');
    const record=s.accounts.readSet(owner,input.setId);if(!record || record.pack.version!==input.expectedVersion)fail(409,'picture_set_changed','Save this set and reopen it before generating pictures.');
    if(jobs.some(j=>['queued','running'].includes(j.status)))fail(409,'picture_active','Finish or cancel your current picture job first.');
    const replace=new Set(input.replaceWords || []);requireInput([...replace].every(w=>record.pack.words.some(r=>r.word===w)),'A selected word is no longer in this set.');
@@ -86,9 +86,13 @@ export class PictureService {
   const receiptIds=[];let identity;
   try {
    identity=await s.accounts.authenticate(job.identity);this.check(identity,job,entry);
-   const result=await s.pictureGenerator({entry:entry.input,key:identity.credentials?.openrouter,fetcher:s.connectionFetcher,feedback:job.feedback,
-    onStage:async(stage,info={})=>{this.check(identity,job,entry);if(!this.config(identity).enabled)fail(503,'pictures_disabled','Picture generation is paused.');entry.status=stage;this.writeEntry(job,entry,s.now()+LEASE);const id=s.usageTracker.begin(identity,'pictures_'+stage,'openrouter',info.model || PICTURE_MODELS[stage==='planning'?'planner':stage==='rendering'?'image':'reviewer']);receiptIds.push({id,stage});await s.scheduleAudio();},
-    onUsage:async({usage,stage})=>{const receipt=receiptIds.findLast(r=>r.stage===stage&&!r.finished);if(receipt){s.usageTracker.finish(receipt.id,{usage});receipt.finished=true;}}
+   let claim=s.claimDirectRecheck(identity),provider=claim?'openai':s.aiRouteState(identity).activeProvider;
+   const result=await s.pictureGenerator({entry:entry.input,key:identity.credentials?.openai,fetcher:s.connectionFetcher,feedback:job.feedback,
+    getTarget:()=>{this.check(identity,job,entry);if(provider==='openrouter'&&(!s.usageTracker.getSettings(identity).fallbackEnabled||!identity.credentials?.openrouter))fail(503,'picture_key_required','Picture backup is unavailable.');return{provider,key:identity.credentials?.[provider]};},
+    onCreditExhausted:()=>{this.check(identity,job,entry);s.markOpenAIExhausted(identity);provider=s.aiRouteState(identity).activeProvider;return provider==='openrouter';},
+    onDirectSuccess:()=>{s.confirmDirectRecheck(identity,claim);claim=null;},
+    onStage:async(stage,info={})=>{this.check(identity,job,entry);if(!this.config(identity).enabled)fail(503,'pictures_disabled','Picture generation is paused.');entry.status=stage;this.writeEntry(job,entry,s.now()+LEASE);const id=s.usageTracker.begin(identity,'pictures_'+stage,info.provider || provider,info.model || PICTURE_MODELS[stage==='planning'?'planner':stage==='rendering'?'image':'reviewer']);receiptIds.push({id,stage});await s.scheduleAudio();},
+    onUsage:async({usage,stage,rejected,errorCode})=>{const receipt=receiptIds.findLast(r=>r.stage===stage&&!r.finished);if(receipt){s.usageTracker.finish(receipt.id,{usage,rejected,errorCode});receipt.finished=true;}}
    });
    this.check(identity,job,entry);
    entry.plan=result.plan;entry.review=result.review;entry.status=result.status;
@@ -104,7 +108,7 @@ export class PictureService {
    }
   } catch(error) {
    entry.status=error.code==='picture_stale'?'stale':error.code==='picture_cancelled'?'removed':error.code==='picture_uncertain'?'uncertain':'failed';
-   entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still be charged.':'Picture generation did not complete. Check your OpenRouter key, credits, or try this word again.';
+   entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still be charged.':'Picture generation did not complete. Check your OpenAI credits and optional OpenRouter backup, or try this word again.';
   } finally {
    for(const receipt of receiptIds)if(!receipt.finished)s.usageTracker.finish(receipt.id,{errorCode:entry.status==='uncertain'?'picture_uncertain':'picture_incomplete'});
    this.writeEntry(job,entry);this.inFlight.delete(job.id);await s.scheduleAudio();

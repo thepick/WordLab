@@ -940,9 +940,11 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 .settings-group > .hint { margin:0 0 10px; }
 .settings-group .actions { gap:8px; }
 
-.picture-budget{display:flex;flex-wrap:wrap;gap:var(--space-3,1rem)}
-.picture-budget label{flex:1 1 10rem}
 .picture-candidate{border:1px solid var(--border,#cbd5e1);border-radius:12px;padding:1rem}
 .picture-candidate h4,.picture-job h3{margin:0}
 .picture-candidate textarea{width:100%;min-height:4.5rem}
 .picture-candidate .definition-picture{max-width:20rem}
+
+.picture-progress p,.picture-progress-caption{margin:0}
+.picture-progress progress,.picture-candidate progress{width:100%;height:.8rem;accent-color:var(--accent)}
+.image-generation-row .picture-progress-caption,.image-generation-row progress{grid-column:1 / -1;width:100%;margin:0}

@@ -7,11 +7,12 @@ import MediaModel from '../src/media-model.js';
 import Imports from '../src/imports.js';
 import {deflateSync} from 'node:zlib';
 
-const png=(()=>{
+function samplePng(red=20){
  const chunk=(type,data)=>{const bytes=Buffer.concat([Buffer.from(type),data]),size=Buffer.alloc(4),crc=Buffer.alloc(4);size.writeUInt32BE(data.length);crc.writeUInt32BE(Imports.crc32(bytes));return Buffer.concat([size,bytes,crc]);};
  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(2,0);ihdr.writeUInt32BE(1,4);ihdr[8]=8;ihdr[9]=6;
- return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from([0,20,100,200,255,50,140,220,255]))),chunk('IEND',Buffer.alloc(0))]);
-})();
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from([0,red,100,200,255,50,140,220,255]))),chunk('IEND',Buffer.alloc(0))]);
+}
+const png=samplePng();
 const hash=createHash('sha256').update(png).digest('hex');
 const image={id:hash,hash,type:'image/png',width:2,height:1,size:png.length,alt:'Two students carry a long board together.'};
 const secret='picture-test-owner-secret-long-enough';
@@ -23,19 +24,77 @@ function fixture(extra={}) {
  const call=async(method,path,body,token=secret,key)=>{const response=await service.fetch(new Request('https://wordlab.test/api'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{})}));return{status:response.status,body:await response.json()};};
  const pack={kind:'spellingcoach-pack',v:2,id:'picture-pilot',version:1,name:'Picture pilot',words:['microscope','cooperation'].map((word,i)=>({id:'entry-'+i,word,vocabulary:{contentType:'definition',senseId:'intended',partOfSpeech:'noun',definition:i?'Working together toward a shared goal.':'An instrument used to see very small objects.',examples:[],clozeQuestions:[],meaningDistractors:[],acceptedSpellings:[],readingLevel:5,status:'approved'}}))};
  const save=()=>call('POST','/teacher/sets',{pack,expectedVersion:0,deferAudio:true});
- const start=(body={},key)=>call('POST','/teacher/pictures/jobs',{setId:pack.id,expectedVersion:pack.version,maxPictures:2,maxCostUsd:1,...body},secret,key);
+ const start=(body={},key)=>call('POST','/teacher/pictures/jobs',{setId:pack.id,expectedVersion:pack.version,...body},secret,key);
  return{service,call,save,start,pack,db,objects,env,advance:ms=>{now+=ms;}};
 }
 test('picture configuration requires teacher access and reports an explicit independent OpenRouter route',async()=>{
  const f=fixture();assert.equal((await f.call('GET','/teacher/pictures/config',undefined,'')).status,401);
  const r=await f.call('GET','/teacher/pictures/config');assert.equal(r.status,200);assert.equal(r.body.keyConfigured,true);assert.equal(r.body.enabled,true);assert(r.body.models.image);
 });
-test('picture job is idempotent, private, missing-only, and rejects insufficient budgets before generation',async()=>{
- const f=fixture();await f.save();assert.equal((await f.start({maxCostUsd:0})).status,400);
- const a=await f.start({},'same-picture-request'),b=await f.start({},'same-picture-request');assert.equal(a.status,200);assert.equal(b.body.id,a.body.id);assert.equal(a.body.entries.length,2);
+test('picture jobs without limits include all missing words and keep idempotency',async()=>{
+ const f=fixture();await f.save();
+ const a=await f.start({},'same-picture-request');assert.equal(a.status,200);
+ const b=await f.start({},'same-picture-request');assert.equal(b.body.id,a.body.id);
+ assert.deepEqual(a.body.entries.map(entry=>entry.word),['microscope','cooperation']);
  assert.equal((await f.start({maxPictures:1},'same-picture-request')).status,409);
  assert.equal((await f.call('GET','/teacher/pictures/jobs?setId=picture-pilot')).body.jobs.length,1);
  assert(!JSON.stringify(a.body).includes('synthetic-router-key'));assert.equal(f.objects.size,0);
+});
+test('completed picture jobs do not count toward a daily generation cap',async()=>{
+ const f=fixture();await f.save();
+ const past={id:'past-pictures',owner:'operator',setId:'older-set',created:f.service.now()-1000,status:'complete',entries:Array.from({length:200},(_,i)=>({word:'past-word-'+i,status:'removed'}))};
+ f.service.sql.exec('INSERT INTO picture_jobs VALUES (?,?,?,?,?,?)',past.owner,past.id,past.setId,past.created,null,JSON.stringify(past));
+ const result=await f.start({maxPictures:2,maxCostUsd:1});assert.equal(result.status,200);
+ assert.deepEqual(result.body.entries.map(entry=>entry.word),['microscope','cooperation']);
+});
+test('large picture jobs queue without reserving the largest possible image for every word',async()=>{
+ const f=fixture();const example=f.pack.words[0];
+ f.pack.words=Array.from({length:51},(_,i)=>({...example,id:'entry-'+i,word:'specimen '+i}));
+ assert.equal((await f.save()).status,200);
+ const result=await f.start({maxPictures:51,maxCostUsd:100});assert.equal(result.status,200);
+ assert.equal(result.body.entries.length,51);
+ assert.equal(result.body.entries.at(-1).word,'specimen 50');
+});
+test('actual image storage exhaustion fails the affected entry and preserves earlier candidates',async()=>{
+ const f=fixture({IMAGE_OWNER_QUOTA_MB:image.size/(1024**2)});await f.save();
+ const nextPng=samplePng(30),nextHash=createHash('sha256').update(nextPng).digest('hex');
+ const nextImage={...image,id:nextHash,hash:nextHash,size:nextPng.length};
+ f.service.pictureGenerator=async({entry})=>entry.word==='microscope'
+  ?{status:'candidate',bytes:png,image}
+  :{status:'candidate',bytes:nextPng,image:nextImage};
+ const result=await f.start({maxPictures:2,maxCostUsd:1});assert.equal(result.status,200);
+ await f.service.pictures.process();await f.service.pictures.process();
+ const job=(await f.call('GET','/teacher/pictures/jobs/'+result.body.id)).body;
+ assert.equal(job.status,'complete');
+ assert.deepEqual(job.entries.map(entry=>entry.status),['candidate','failed']);
+ assert.match(job.entries[1].message,/image storage is full/);
+ assert.equal(f.objects.size,1);
+});
+test('optional legacy picture limits must be valid when supplied',async()=>{
+ const f=fixture();await f.save();
+ for(const input of [{maxPictures:null},{maxPictures:'1'},{maxPictures:0},{maxPictures:201},{maxCostUsd:null},{maxCostUsd:'1'},{maxCostUsd:0},{maxCostUsd:101},{unknown:true}]){
+  const result=await f.start(input);assert.equal(result.status,400,JSON.stringify(input));
+ }
+});
+test('explicit legacy picture limits and credit allowances are honored',async()=>{
+ const f=fixture();await f.save();
+ const insufficient=await f.start({maxCostUsd:0.25});assert.equal(insufficient.status,400);
+ assert.match(insufficient.body.error.message,/reservation exceeds your allowance/);
+ const limited=await f.start({maxPictures:1,maxCostUsd:0.25});assert.equal(limited.status,200);
+ assert.deepEqual(limited.body.entries.map(entry=>entry.word),['microscope']);
+});
+test('regeneration without limits queues only the selected word even if other pictures are missing',async()=>{
+ const f=fixture();await f.save();
+ f.service.pictureGenerator=async()=>({status:'candidate',bytes:png,image,plan:{study_only:false}});
+ const first=await f.start({maxPictures:1,maxCostUsd:1});assert.equal(first.status,200);
+ await f.service.pictures.process();
+ const approved=await f.call('POST','/teacher/pictures/jobs/'+first.body.id+'/approve',{word:'microscope',expectedVersion:1});assert.equal(approved.status,200);
+ const replacement=await f.start({expectedVersion:2,replaceWords:['microscope'],feedback:'Show the eyepiece.'});assert.equal(replacement.status,200);
+ assert.deepEqual(replacement.body.entries.map(entry=>entry.word),['microscope']);
+});
+test('an empty replacement selection cannot start a missing-picture job',async()=>{
+ const f=fixture();await f.save();
+ assert.equal((await f.start({replaceWords:[]})).status,400);
 });
 test('concrete and abstract pictures are generated as candidates, separately approved and never auto-published',async()=>{
  const f=fixture();await f.save();let calls=0;
@@ -45,6 +104,8 @@ test('concrete and abstract pictures are generated as candidates, separately app
  assert(f.service.accounts.readSet('operator',f.pack.id).pack.words.every(r=>!r.image));assert.equal(f.service.one('SELECT COUNT(*) n FROM packs').n,0);
  const approved=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(approved.status,200);assert.equal(approved.body.pack.version,2);assert.equal(approved.body.pack.media.display,'hidden');assert(approved.body.pack.words[1].image);assert(!approved.body.pack.words[0].image);
  const again=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(again.status,200);assert.equal(again.body.pack.version,2);
+ const remaining=await f.start({expectedVersion:2});assert.equal(remaining.status,200);
+ assert.deepEqual(remaining.body.entries.map(entry=>entry.word),['microscope']);
 });
 test('definition edits make in-flight pictures stale instead of overwriting the changed entry',async()=>{
  const f=fixture();await f.save();const job=(await f.start({maxPictures:1})).body;

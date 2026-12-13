@@ -58,9 +58,10 @@ const prepared=service.accounts.readSet('operator',pack.id);
 for(const clip of prepared.recordings){Object.assign(clip,{status:'ready',provider:'openrouter',voice:'en_paul_neutral',cacheKey:JSON.stringify([clip.skill,clip.text,'openrouter','mistralai/voxtral-mini-tts-2603','en_paul_neutral'])});service.sql.exec('INSERT INTO teacher_audio VALUES (?, ?, ?)', 'operator',clip.cacheKey,new Uint8Array([1,2,3]));}
 service.accounts.writeSet('operator',prepared);
 const audioBefore=structuredClone(prepared.recordings);
-let releaseSecond,secondStarted;
+let releaseSecond,secondStarted,releaseReplacement,releaseReview,replacementStarted,reviewStarted;
+const replacementWaiting=new Promise(resolve=>replacementStarted=resolve),reviewWaiting=new Promise(resolve=>reviewStarted=resolve);
 const secondWaiting=new Promise(resolve=>secondStarted=resolve);
-service.pictureGenerator=async({entry,onStage,feedback})=>{providerCalls++;await onStage('planning');await onStage('rendering');if(providerCalls===2){secondStarted();await new Promise(resolve=>releaseSecond=resolve);}await onStage('reviewing');return{status:'candidate',bytes:png,image:{id:hash,hash,type:'image/png',width:2,height:1,size:png.length,alt:entry.word==='microscope'?'A student peers through an instrument at a leaf slide.':'Two students steady opposite ends of one model.'},plan:{intended_sense:entry.definition,scene_description:entry.word==='microscope'?'A student inspects a leaf slide using an eyepiece and lenses.':'Two students jointly assemble one model.',study_only:false},review:{passed:true}};};
+service.pictureGenerator=async({entry,onStage,feedback})=>{providerCalls++;await onStage('planning');await onStage('rendering');if(providerCalls===2){secondStarted();await new Promise(resolve=>releaseSecond=resolve);}if(providerCalls===3){replacementStarted();await new Promise(resolve=>releaseReplacement=resolve);}await onStage('reviewing');if(providerCalls===3){reviewStarted();await new Promise(resolve=>releaseReview=resolve);}return{status:'candidate',bytes:png,image:{id:hash,hash,type:'image/png',width:2,height:1,size:png.length,alt:entry.word==='microscope'?'A student peers through an instrument at a leaf slide.':'Two students steady opposite ends of one model.'},plan:{intended_sense:entry.definition,scene_description:entry.word==='microscope'?'A student inspects a leaf slide using an eyepiece and lenses.':'Two students jointly assemble one model.',study_only:false},review:{passed:true}};};
 let browser,page;
 try{
  browser=await chromium.launch({headless:true});page=await browser.newPage({viewport:{width:1280,height:960}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -80,8 +81,10 @@ try{
  assert(await page.locator('#setup-title').evaluate(el=>getComputedStyle(el).outlineStyle==='none'||parseFloat(getComputedStyle(el).outlineWidth)===0),'Restored login heading has no outline on mobile');
  await page.locator('#setup-screen').screenshot({path:path.join(output,'login-workspace-mobile.png')});await page.setViewportSize({width:1280,height:960});
  await page.locator('#teacher-open-publishing').click();await page.locator('#prepare-share-screen').waitFor({state:'visible'});
- if(!await page.locator('#workspace-vocabulary').evaluate(e=>e.open))await page.locator('#workspace-vocabulary > summary').click();
+ await page.waitForFunction(()=>!document.querySelector('#pictures-generate-main').hidden&&!document.querySelector('#pictures-generate-main').disabled);
+ await page.locator('#workspace-vocabulary').evaluate(e=>{if(!e.open)e.querySelector('summary').click();});
  assert.equal(await page.locator('#pictures-panel').evaluate(e=>e.open),false);
+ for(const id of ['pictures-max','pictures-budget','teacher-usage-checkpoint','teacher-balance-usd','teacher-balance-expiry'])assert.equal(await page.locator('#'+id).count(),0);
  await page.locator('#pictures-generate-main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#pictures-generate-main').disabled);
  assert.equal(await page.locator('#pictures-cost').count(),0);
  assert.equal(await page.getByText('Actual credit balance may be lower: unpriced requests.',{exact:true}).count(),0);
@@ -103,9 +106,12 @@ try{
  await page.locator('.vocabulary-generation-actions').screenshot({path:path.join(output,'top-generation-actions.png')});await firstSettings.screenshot({path:path.join(output,'word-image-settings-desktop.png')});
  await page.setViewportSize({width:390,height:844});assert(await row.evaluate(el=>{const a=el.querySelector('input').getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect();return b.top>=a.bottom;}),'Phone generation controls stack');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await firstSettings.screenshot({path:path.join(output,'word-image-settings-mobile.png')});await page.setViewportSize({width:1280,height:960});
  console.log('Starting generation');await page.locator('#pictures-generate-main').click();
+ await page.locator('#pictures-progress').waitFor({state:'visible'});assert.equal(await page.locator('#pictures-progress-bar').getAttribute('value'),null);
  await page.waitForFunction(()=>document.querySelector('#pictures-status').textContent.includes('request saved'));
  assert.equal(service.one('SELECT COUNT(*) n FROM packs').n,0);
  await service.pictures.process();const second=service.pictures.process();await secondWaiting;
+ await page.waitForFunction(()=>document.querySelector('#pictures-progress-label').textContent.includes('Creating the image'));
+ await page.locator('#pictures-progress').screenshot({path:path.join(output,'processing-desktop.png')});await page.setViewportSize({width:390,height:844});await page.locator('#pictures-progress').screenshot({path:path.join(output,'processing-mobile.png')});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:1280,height:960});
  const candidate=word=>page.locator('.picture-candidate').filter({has:page.locator('h4',{hasText:word})});
  await candidate('microscope').getByRole('button',{name:'Approve',exact:true}).waitFor({state:'visible',timeout:20000});await candidate('microscope').getByRole('button',{name:'Approve',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#pictures-status').textContent.includes('approved and saved'));
@@ -129,11 +135,23 @@ try{
  await approvedCard.locator('textarea').fill('Show the eyepiece more clearly.');await approvedCard.getByRole('button',{name:'Regenerate',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#pictures-status').textContent.includes('request saved'));
  const replacementJob=service.rows('SELECT id FROM picture_jobs WHERE id<>?',originalJob)[0].id;
- await service.pictures.process();
+ const replacing=service.pictures.process();await replacementWaiting;
+ await page.waitForFunction(()=>document.querySelector('#pictures-progress-label').textContent.includes('microscope: Creating'));
+ await approvedCard.getByRole('button',{name:'Regenerating…',exact:true}).waitFor({state:'visible'});assert.equal(await approvedCard.locator('progress').getAttribute('value'),null);
+ await approvedCard.locator('textarea').fill('Keep this feedback while status changes.');await approvedCard.locator('textarea').focus();releaseReplacement();await reviewWaiting;
+ await page.waitForFunction(()=>document.querySelector('#pictures-progress-label').textContent.includes('microscope: Checking'));
+ assert.equal(await approvedCard.locator('textarea').inputValue(),'Keep this feedback while status changes.');assert.match(await approvedCard.locator('.picture-progress-caption').textContent(),/Checking/);
+ releaseReview();await replacing;await page.locator('#pictures-balance').focus();
  const replacement=page.locator('.picture-candidate[data-key="'+replacementJob+':microscope"]');await replacement.getByRole('button',{name:'Remove',exact:true}).waitFor({state:'visible',timeout:20000});await replacement.getByRole('button',{name:'Remove',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#pictures-status').textContent.includes('Candidate removed'));
  assert.equal(service.accounts.readSet('operator',pack.id).pack.words[0].image.id,hash);assert.equal(service.pictures.read('operator',replacementJob).entries[0].status,'removed');assert.equal(service.pictures.read('operator',replacementJob).feedback,'Show the eyepiece more clearly.');
 
+ const inlineSettings=page.locator('.generated-word-settings').first();if(!await inlineSettings.evaluate(e=>e.open))await inlineSettings.locator('summary').click();
+ const inlineGeneration=inlineSettings.locator('.image-generation-row');await inlineGeneration.locator('input').fill('Show a clearer leaf.');await inlineGeneration.getByRole('button',{name:'Generate replacement picture',exact:true}).click();
+ await inlineGeneration.getByRole('button',{name:'Regenerating…',exact:true}).waitFor({state:'visible'});assert.equal(await inlineGeneration.locator('progress').isVisible(),true);assert.equal(await inlineGeneration.locator('progress').getAttribute('value'),null);
+ await page.getByRole('button',{name:'Cancel remaining pictures',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pictures-progress-label').textContent.includes('canceled'));
+ assert.match(await inlineGeneration.locator('.picture-progress-caption').textContent(),/Canceled/);assert.equal(providerCalls,3,'Canceling the queued replacement makes no provider call');
+ assert.match(await approvedCard.locator('.picture-progress-caption').textContent(),/Approved/);assert.match(await replacement.locator('.picture-progress-caption').textContent(),/Candidate removed/);
  await page.locator('#pictures-panel').screenshot({path:path.join(output,'pictures-desktop.png')});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.setViewportSize({width:390,height:844});await page.locator('#pictures-panel').screenshot({path:path.join(output,'pictures-mobile.png')});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,output,syntheticGeneratorCalls:providerCalls,concreteAndAbstract:true,approveWhileSecondRunning:true,privateApproval:true,progressPreserved:true,audioReused:true,explicitPublication:true,offSnapshotOmitsPictures:true,desktopAndMobile:true,approvedRegeneration:true,candidateRemoval:true,pageErrors:errors}));
 }catch(error){console.error(error.stack);if(page){console.error(await page.locator('#pictures-status').textContent().catch(()=>''));console.error(await page.locator('#ai-publish-status').textContent().catch(()=>''));await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});}process.exitCode=1;}finally{releaseSecond?.();if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));db.close();}

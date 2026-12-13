@@ -3,7 +3,7 @@ import {verifyImage} from './media.mjs';
 import MediaModel from '../src/media-model.js';
 import {PICTURE_MODELS,PICTURE_ESTIMATE_USD} from './picture-provider.mjs';
 
-const DAY=86400000,LEASE=10*60000,ACTIVE=['queued','planning','rendering','reviewing'];
+const LEASE=10*60000,ACTIVE=['queued','planning','rendering','reviewing'];
 const fail=(status,code,message)=>{throw new ApiError(status,code,message);};
 const json=value=>Response.json(value,{headers:{'Cache-Control':'no-store'}});
 const source=(row,context='')=>({word:row.word,definition:row.vocabulary?.definition || '',partOfSpeech:row.vocabulary?.partOfSpeech || '',example:row.vocabulary?.examples?.[0] || '',context,readingLevel:row.vocabulary?.readingLevel || 5});
@@ -31,7 +31,7 @@ export class PictureService {
   const next=due!==undefined?due:current.status==='queued'?this.s.now():current.status==='running'?this.s.now()+LEASE:null;
   this.write(current,next);return current;
  }
- detail(job){const {owner,keyRevision,identity,requestKey,fingerprint,...safe}=job;return{...safe,entries:job.entries.map(({snapshot,input,usageIds,...entry})=>entry)};}
+ detail(job){const {owner,keyRevision,identity,requestKey,fingerprint,...safe}=job;return{...safe,requestId:requestKey || null,entries:job.entries.map(({snapshot,input,usageIds,...entry})=>entry)};}
  context(record){return record?.generationSettings?.context || '';}
  check(identity,job,entry) {
   if(!this.s.accounts.unchanged(identity)||identity.keyRevision!==job.keyRevision)fail(409,'picture_stale','Your account or provider keys changed. Generate again with the current settings.');
@@ -47,9 +47,11 @@ export class PictureService {
  }
  async start(identity,input,requestKey) {
   requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
-  requireInput(Number.isInteger(input.maxPictures)&&input.maxPictures>=1&&input.maxPictures<=200 && typeof input.maxCostUsd==='number'&&Number.isFinite(input.maxCostUsd)&&input.maxCostUsd>0&&input.maxCostUsd<=100,'Choose a picture limit and a positive estimated credit allowance up to 100 USD.');
+  const {maxPictures,maxCostUsd}=input;
+  requireInput(maxPictures===undefined || Number.isInteger(maxPictures)&&maxPictures>=1&&maxPictures<=200,'Choose a picture limit from 1 to 200.');
+  requireInput(maxCostUsd===undefined || typeof maxCostUsd==='number'&&maxCostUsd>0&&maxCostUsd<=100,'Choose a positive estimated credit allowance up to 100 USD.');
   requireInput(input.feedback===undefined || typeof input.feedback==='string'&&input.feedback.length<=1000&&!/[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.feedback),'Use plain text feedback of up to 1,000 characters.');
-  requireInput(input.replaceWords===undefined || Array.isArray(input.replaceWords)&&input.replaceWords.length<=200&&input.replaceWords.every(w=>typeof w==='string'&&w.length<=80),'Choose words to replace explicitly.');
+  requireInput(input.replaceWords===undefined || Array.isArray(input.replaceWords)&&input.replaceWords.length>0&&input.replaceWords.length<=200&&input.replaceWords.every(w=>typeof w==='string'&&w.length<=80),'Choose words to replace explicitly.');
   requireInput(!requestKey || /^[a-zA-Z0-9_.:-]{1,100}$/.test(requestKey),'Use a valid request identifier.');
   const owner=identity.teacherId,fingerprint=JSON.stringify(input),s=this.s;
   const result=s.atomic(()=>{
@@ -61,15 +63,12 @@ export class PictureService {
    const record=s.accounts.readSet(owner,input.setId);if(!record || record.pack.version!==input.expectedVersion)fail(409,'picture_set_changed','Save this set and reopen it before generating pictures.');
    if(jobs.some(j=>['queued','running'].includes(j.status)))fail(409,'picture_active','Finish or cancel your current picture job first.');
    const replace=new Set(input.replaceWords || []);requireInput([...replace].every(w=>record.pack.words.some(r=>r.word===w)),'A selected word is no longer in this set.');
-   const rows=record.pack.words.filter(r=>replace.size?replace.has(r.word):!r.image).slice(0,input.maxPictures);
+   const selected=record.pack.words.filter(r=>replace.size?replace.has(r.word):!r.image);
+   const rows=maxPictures===undefined?selected:selected.slice(0,maxPictures);
    requireInput(rows.length,'This selection already has pictures. Choose an individual picture to regenerate.');
-   const reserve=Math.round(rows.length*PICTURE_ESTIMATE_USD*1e6)/1e6;
-   requireInput(reserve<=input.maxCostUsd,'The credit reservation exceeds your allowance. Choose fewer pictures or increase the credit allowance.');
-   const recent=jobs.filter(j=>j.created>s.now()-DAY);if(recent.reduce((n,j)=>n+j.entries.length,0)+rows.length>200)fail(429,'picture_limit','Your daily picture limit has been reached.');
-   const used=s.rows('SELECT metadata FROM image_assets WHERE owner=?',owner).reduce((n,r)=>n+JSON.parse(r.metadata).size,0);
-   if(used+rows.length*MediaModel.limits.image>Number(s.env.IMAGE_OWNER_QUOTA_MB || 250)*1048576)fail(413,'image_quota','There is not enough image storage for this job. Choose fewer pictures or contact the owner.');
-   if(s.media.refs(record.pack).reduce((n,r)=>n+r.size,0)+rows.filter(r=>!r.image).length*MediaModel.limits.image>MediaModel.limits.set)fail(413,'image_quota','This set does not have enough picture storage. Choose fewer pictures.');
-   const context=this.context(record),job={id:crypto.randomUUID(),owner,setId:input.setId,created:s.now(),status:'queued',keyRevision:identity.keyRevision,identity:{role:'teacher',teacherId:owner,...(identity.isAdmin?{isAdmin:true}:{epoch:identity.epoch})},requestKey:requestKey || null,fingerprint,maxCostUsd:input.maxCostUsd,reservedCostUsd:reserve,models:PICTURE_MODELS,entries:rows.map(row=>({word:row.word,status:row.vocabulary?.definition?'queued':'needs_clarification',...(row.vocabulary?.definition?{}:{message:'Add the intended definition or textbook context, then generate this word again.'}),snapshot:signature(row,context),input:source(row,context)})),feedback:input.feedback || ''};
+   const reservedCostUsd=maxCostUsd===undefined?undefined:Math.round(rows.length*PICTURE_ESTIMATE_USD*1e6)/1e6;
+   requireInput(maxCostUsd===undefined || reservedCostUsd<=maxCostUsd,'The credit reservation exceeds your allowance. Choose fewer pictures or increase the credit allowance.');
+   const context=this.context(record),job={id:crypto.randomUUID(),owner,setId:input.setId,created:s.now(),status:'queued',keyRevision:identity.keyRevision,identity:{role:'teacher',teacherId:owner,...(identity.isAdmin?{isAdmin:true}:{epoch:identity.epoch})},requestKey:requestKey || null,fingerprint,maxCostUsd,reservedCostUsd,models:PICTURE_MODELS,entries:rows.map(row=>({word:row.word,status:row.vocabulary?.definition?'queued':'needs_clarification',...(row.vocabulary?.definition?{}:{message:'Add the intended definition or textbook context, then generate this word again.'}),snapshot:signature(row,context),input:source(row,context)})),feedback:input.feedback || ''};
    if(!job.entries.some(e=>e.status==='queued'))job.status='complete';
    s.sql.exec('INSERT INTO picture_jobs VALUES (?,?,?,?,?,?)',owner,job.id,job.setId,job.created,job.status==='queued'?s.now():null,JSON.stringify(job));return job;
   });
@@ -109,6 +108,7 @@ export class PictureService {
   } catch(error) {
    entry.status=error.code==='picture_stale'?'stale':error.code==='picture_cancelled'?'removed':error.code==='picture_uncertain'?'uncertain':'failed';
    entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still use credits.':'Picture generation did not complete. Check your OpenAI credits and optional OpenRouter backup, or try this word again.';
+   if(error instanceof ApiError && error.code==='image_quota')entry.message=error.message;
   } finally {
    for(const receipt of receiptIds)if(!receipt.finished)s.usageTracker.finish(receipt.id,{errorCode:entry.status==='uncertain'?'picture_uncertain':'picture_incomplete'});
    this.writeEntry(job,entry);this.inFlight.delete(job.id);await s.scheduleAudio();
@@ -141,7 +141,7 @@ export class PictureService {
   }
   if(kind==='jobs'&&id){const job=this.read(identity.teacherId,id);
    if(!action&&method==='GET')return json(this.detail(job));
-   if(action==='cancel'&&method==='POST'){job.status='cancelled';for(const entry of job.entries)if(ACTIVE.includes(entry.status)){entry.status='removed';entry.message='Canceled. Requests already sent may still be charged.';}this.write(job);return json(this.detail(job));}
+   if(action==='cancel'&&method==='POST'){job.status='cancelled';for(const entry of job.entries)if(ACTIVE.includes(entry.status)){entry.status='removed';entry.cancelled=true;entry.message='Canceled. Requests already sent may still be charged.';}this.write(job);return json(this.detail(job));}
    if(action==='approve'&&method==='POST')return json(await this.approve(identity,job,await body(request)));
    if(action==='remove'&&method==='POST'){const input=await body(request);requireInput(shape(input,['word'])&&typeof input.word==='string','Choose a picture.');const entry=job.entries.find(e=>e.word===input.word);requireInput(entry && !ACTIVE.includes(entry.status)&&entry.status!=='approved','Only an unattached candidate can be discarded here.');entry.status='removed';delete entry.image;return json(this.detail(this.writeEntry(job,entry)));}
   }

@@ -600,10 +600,9 @@ test('usage credit formatting retains small amounts and distinguishes unavailabl
 
 function usageFixture(){return {startedAt:1796515200000,pricingDate:'2026-12-06',periods:{today:{nanoUsd:123456,requests:2,unknownRequests:1,inputTokens:10,outputTokens:20},month:{nanoUsd:123456,requests:2,unknownRequests:1},total:{nanoUsd:123456,requests:2,unknownRequests:1}},byFeature:{extraction:{nanoUsd:123456,requests:2,unknownRequests:1}},byProvider:{openai:{nanoUsd:123456,requests:2,unknownRequests:1}},settings:{fallbackEnabled:true,manualBalanceUsd:5,expiresOn:'2027-01-01'},balance:{remainingNanoUsd:4999876544,unknownRequests:1,upperBound:true,expired:false},routing:{activeProvider:'openrouter',reason:'credits_exhausted',directExhausted:true,backupConfigured:true,audioPaused:true}};}
 
-test('usage rendering separates known estimates and unknown attempts with balance coverage warnings',()=>{
+test('usage rendering keeps usage and routing details without estimating remaining credit',()=>{
  const h=harness();h.context.usage=usageFixture();h.run('renderTeacherUsage(usage)');
  assert.match(h.context.$('teacher-usage-today').textContent,/0\.000123 USD estimated API credit use.*1 unpriced/);
- assert.match(h.context.$('teacher-usage-balance').textContent,/upper bound/i);
  assert.match(h.context.$('teacher-usage-route').textContent,/OpenRouter.*credits.*exhausted/i);
  assert.match(h.context.$('teacher-usage-route').textContent,/audio.*paused/i);assert.match(h.context.$('teacher-usage-route').textContent,/backup recordings use OpenAI Alloy/);
  h.context.usage.periods.today.nanoUsd=null;h.run('renderTeacherUsage(usage)');
@@ -630,10 +629,11 @@ test('usage routing mutations refresh their own profile through authenticated te
  assert.equal(h.run('calls[2].options.body'),undefined);assert.equal(h.run('calls[3].path'),'/teacher/profile');
 });
 
-test('usage panel includes disclosure, official billing links, and optional checkpoint inputs',()=>{
+test('usage panel keeps billing links and fallback setting without manual checkpoint controls',()=>{
  const page=fs.readFileSync('src/page.html','utf8');
  for(const text of ['AI usage &amp; credits','Today (UTC)','This month (UTC)','Since tracking began','not backfilled','Other apps','not your actual account balance','https://platform.openai.com/settings/organization/billing/overview','https://platform.openai.com/usage'])assert(page.includes(text),text);
- for(const id of ['teacher-usage','teacher-usage-settings','teacher-usage-checkpoint','teacher-balance-usd','teacher-balance-expiry','teacher-usage-direct'])assert(page.includes('id="'+id+'"'));
+ for(const id of ['teacher-usage','teacher-usage-settings','teacher-fallback-enabled','teacher-usage-status','teacher-usage-direct'])assert(page.includes('id="'+id+'"'));
+ for(const id of ['teacher-usage-checkpoint','teacher-balance-usd','teacher-balance-expiry','teacher-checkpoint-save','teacher-usage-balance'])assert(!page.includes('id="'+id+'"'));
 });
 
 
@@ -642,19 +642,14 @@ test('entirely unknown attempts are not displayed as zero-dollar usage',()=>{
  assert.match(h.run('usageAggregate(row)'),/^Unknown/);assert(!h.run('usageAggregate(row)').includes('$0'));
 });
 
-test('manual checkpoint validates precision and bounds before dispatch and does not change backup settings',async()=>{
+test('usage initialization has no checkpoint handler and fallback-only save sends its setting',async()=>{
  const h=harness();h.context.result=usageFixture();
  h.run("ai.role='teacher';ai.root='https://example.test';ai.token='teacher-a';let calls=[];service=async(path,options)=>{calls.push({path,options});return result};initTeacherAccounts();");
- for(const invalid of ['-1','1.001','1000000.01','NaN']) {
-  h.context.$('teacher-balance-usd').value=invalid;await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
-  assert.equal(h.run('calls.length'),0);
- }
- h.context.$('teacher-balance-usd').value='5.25';h.context.$('teacher-balance-expiry').value='2027-01-01';
- await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
- assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[0].options.body)')),{manualBalanceUsd:5.25,expiresOn:'2027-01-01'});
- h.context.$('teacher-balance-usd').value='';h.context.$('teacher-balance-expiry').value='';
- await h.context.$('teacher-usage-checkpoint').onsubmit({preventDefault(){}});
- assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[1].options.body)')),{manualBalanceUsd:null,expiresOn:null});
+ assert.equal(typeof h.context.$('teacher-usage-checkpoint').onsubmit,'undefined');
+ h.context.$('teacher-fallback-enabled').checked=false;
+ await h.context.$('teacher-usage-settings').onsubmit({preventDefault(){}});
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls[0].options.body)')),{fallbackEnabled:false});
+ assert(!/teacher-usage-checkpoint|teacher-balance-usd|teacher-balance-expiry|teacher-checkpoint-save|teacher-usage-balance|manualBalance|usage\.balance|estimated credit remaining/i.test(fs.readFileSync('src/teacher.js','utf8')));
 });
 
 

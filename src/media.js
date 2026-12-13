@@ -151,10 +151,13 @@ function imageEditControls(row,list) {
  remove.onclick=()=>run(()=>save(null));
  if(ai.role==='teacher' && typeof generatePictures==='function') {
   const feedback=document.createElement('input'),replacement=document.createElement('button'),generation=document.createElement('div');generation.className='image-generation-row';
+  generation.dataset.pictureProgressWord=row.word;generation.dataset.pictureProgressList=list.id;
   feedback.maxLength=1000;field('Picture generation instructions (optional)',feedback,'',generation);
   replacement.type='button';replacement.className='secondary small';replacement.textContent=row.image?'Generate replacement picture':'Generate this picture';
-  replacement.onclick=async()=>{await generatePictures([row.word],feedback.value.trim());$('pictures-panel').open=true;$('pictures-panel').scrollIntoView({block:'nearest'});};
-  generation.append(replacement);body.append(generation);
+  replacement.setAttribute('data-picture-regenerate','');replacement.dataset.pictureIdleLabel=replacement.textContent;replacement.dataset.pictureActiveLabel=row.image?'Regenerating…':'Generating…';
+  replacement.onclick=()=>{$('pictures-panel').open=true;return generatePictures([row.word],feedback.value.trim());};
+  const progressLabel=document.createElement('p'),progress=document.createElement('progress');progressLabel.className='picture-progress-caption hint';progressLabel.hidden=true;progress.hidden=true;progress.setAttribute('aria-label','Picture processing for '+row.word);
+  generation.append(replacement,progressLabel,progress);body.append(generation);
  }
  const warning=document.createElement('p');warning.className='hint';warning.textContent='Choose a file or paste a copied image while editing here. Review labels in the picture and its description; they should not reveal the answer during practice.';body.append(warning);return details;
 }

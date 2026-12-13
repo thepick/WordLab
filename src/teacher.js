@@ -1046,9 +1046,9 @@ function usageAggregate(row) {
  return cost+' estimated API credit use · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unpriced attempts';
 }
 function clearTeacherUsage() {
- for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-direct-check','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
+ for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-direct-check','teacher-usage-status'])$(id).textContent='';
  for(const id of ['teacher-usage-features','teacher-usage-providers'])$(id).replaceChildren();
- $('teacher-balance-usd').value='';$('teacher-balance-expiry').value='';$('teacher-fallback-enabled').checked=true;
+ $('teacher-fallback-enabled').checked=true;
 }
 function renderTeacherUsage(usage) {
  for(const period of ['today','month','total'])$('teacher-usage-'+period).textContent=usageAggregate(usage.periods?.[period]);
@@ -1067,10 +1067,6 @@ function renderTeacherUsage(usage) {
  $('teacher-usage-direct-check').hidden=!route.directExhausted;
  $('teacher-usage-direct-check').textContent=route.directExhausted?'Automatic direct check: '+nextCheck+'. Trials use requested, uncached generation at most once per hour. Cached playback does not trigger a check. '+(route.activeProvider==='openrouter'?'OpenRouter stays active until direct OpenAI succeeds. ':'Direct routing resumes only after direct OpenAI succeeds. ')+'After success, new direct recordings use Marin; existing clips retain their recorded voice.':'';
  $('teacher-fallback-enabled').checked=usage.settings?.fallbackEnabled!==false;
- $('teacher-balance-usd').value=usage.settings?.manualBalanceUsd ?? '';
- $('teacher-balance-expiry').value=usage.settings?.expiresOn || '';
- const balance=usage.balance;
- $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unpriced attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
  $('teacher-usage-direct').disabled=!route.directExhausted;
 }
 async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {
@@ -1078,7 +1074,7 @@ async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {
  const {root,token}=ai,request=++teacherUsageRequest;
  const directDisabled=$('teacher-usage-direct').disabled;
  const current=()=>ai.root===root && ai.token===token && teacherUsageRequest===request;
- const controls=['teacher-usage-refresh','teacher-usage-save','teacher-checkpoint-save','teacher-usage-direct','teacher-fallback-enabled','teacher-balance-usd','teacher-balance-expiry'];
+ const controls=['teacher-usage-refresh','teacher-usage-save','teacher-usage-direct','teacher-fallback-enabled'];
  for(const id of controls)$(id).disabled=true;
  $('teacher-usage-status').textContent=method==='GET'?'Loading your WordLab usage…':'Saving…';
  try {
@@ -1099,12 +1095,6 @@ function initTeacherAccounts() {
  $('teacher-usage-direct').onclick=()=>loadTeacherUsage({path:'/teacher/usage/direct',method:'POST'});
  $('teacher-usage-keys').onclick=()=>showTeacherTools('setup');
  $('teacher-usage-settings').onsubmit=async event=>{event.preventDefault();await loadTeacherUsage({method:'PUT',body:{fallbackEnabled:$('teacher-fallback-enabled').checked}});};
- $('teacher-usage-checkpoint').onsubmit=async event=>{
-  event.preventDefault();const value=$('teacher-balance-usd').value.trim(),amount=value===''?null:Number(value);
-  if(amount!==null && (!Number.isFinite(amount) || amount<0 || amount>1000000 || !/^\d+(?:\.\d{1,2})?$/.test(value))){$('teacher-usage-status').textContent='Enter USD from 0 to 1,000,000 with at most two decimal places, or leave it blank.';return;}
-  await loadTeacherUsage({method:'PUT',body:{manualBalanceUsd:amount,expiresOn:$('teacher-balance-expiry').value || null}});
- };
-
  $('teacher-test-keys').onclick = teacherAction(async ()=>{
   const {root,token} = ai; $('teacher-test-keys').disabled = true;
   $('teacher-account-status').textContent = 'Testing saved keys without generating speech or text…';

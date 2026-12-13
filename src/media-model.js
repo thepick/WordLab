@@ -24,6 +24,9 @@ const MediaModel = (() => {
   const value = settings || {display:'practice',tests:false};
   return context==='study' ? value.display!=='hidden' : context==='test' ? value.tests && value.display==='practice' : value.display==='practice';
  }
- return {limits,validate,settings,show};
+ function forStudents(pack) {
+  return pack.media?.display==='hidden' ? {...pack,words:pack.words.map(({image,...row})=>row)} : pack;
+ }
+ return {limits,validate,settings,show,forStudents};
 })();
 if (typeof module === 'object' && module.exports) module.exports = MediaModel;

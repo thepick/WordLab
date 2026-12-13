@@ -12,6 +12,7 @@ export class VocabularyCoordinator extends DurableObject {
   }
 
   async alarm() {
+    await this.service.pictures.process();
     await this.service.processAudioQueue();
     await this.service.media.cleanup();
   }

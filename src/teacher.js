@@ -302,6 +302,7 @@ function renderSetWorkspace() {
  renderWorkspaceVocabulary();
  renderWorkspaceAudio();
  renderWorkspaceOverview();
+ if(typeof refreshPictures==='function')refreshPictures(list).catch(error=>teacherStatus(error.message));
 }
 
 function workspaceSpellingState(list,row,index) {
@@ -600,6 +601,21 @@ async function refreshSetWorkspace() {
  if(sharing.list!==list || state!==owner || ai.token!==token || list.updatedAt!==stamp) return;
  sharing.records=records;
  renderSharing();renderSetWorkspace();
+ if(typeof refreshPictures==='function')await refreshPictures(list);
+}
+async function applyPictureApproval(list,response,revision,active) {
+ if(!active() || !sameVocabularyRevision(list,revision) || workspaceSavePending())throw Error('This browser changed. Save your edits before reloading the approved picture.');
+ const pack=Vocabulary.validatePack(response.pack);
+ if(pack.id!==(list.packId || list.id))throw Error('The service returned another set.');
+ const rows=await loadVocabulary(list);
+ if(!active() || !sameVocabularyRevision(list,revision))throw Error(VOCABULARY_CHANGED);
+ const sameWords=pack.words.length===rows.length && pack.words.every((row,i)=>{const {image:a,...old}=rows[i],{image:b,...next}=row;return JSON.stringify(old)===JSON.stringify(next);});
+ if(!sameWords)throw Error('The saved wording changed. Reload saved sets after preserving local edits.');
+ await saveVocabulary(list,pack.words,{media:pack.media,packVersion:pack.version,remoteVersion:pack.version,packId:pack.id},undefined,true);
+ if(!active())return;
+ list.audioStatus=response.audioStatus;save();
+ sharing.records=pack.words;renderSharing();renderSetWorkspace();
+ if(typeof refreshPictures==='function')await refreshPictures(list);
 }
 function validateWorkspaceWords() {
  const name=$('workspace-name').value.trim();
@@ -760,6 +776,7 @@ function renderTeacherProfile(profile,{preserveKeyInputs=false}={}) {
 }
 
 function resetTeacherWorkspace() {
+ if(typeof resetPicturesUI==='function')resetPicturesUI();
  ++teacherUsageRequest;clearTeacherUsage();
  if(typeof resetLibraryRuntime==='function')resetLibraryRuntime();
  if(typeof resetWordListUpload==='function')resetWordListUpload();
@@ -1585,7 +1602,7 @@ async function showTeacherTools(view = 'tools') {
    const {pack, practice, audioStatus} = saved;
    const remote=Vocabulary.validatePack(pack);
    if(remote.id!==id)throw Error('The service returned another set’s student link.');
-   const local = outputPack(list, SharedReview.sharingContent(rows, practice.mode).words);
+   const local = MediaModel.forStudents(outputPack(list, SharedReview.sharingContent(rows, practice.mode).words));
    if(!current.linkOptionsTouched && linkOptionsMatch(options)) {
     if(!['mixed','spelling','vocabulary'].includes(list.draftPracticeMode))$('shared-mode').value = practice.mode;
     $('shared-hints').checked = practice.allowHints;
@@ -1946,7 +1963,7 @@ function initTeacher() {
    const info = SharedReview.sharingContent(records, mode);
    if(mode!=='vocabulary' && records.some(row=>!row.spelling))throw Error('Prepare a spelling sentence for every word before sharing.');
    if (!info.ready) throw Error('Review the vocabulary before creating a student link, or choose Spelling.');
-   const pack = outputPack(list, info.words);
+   const pack = MediaModel.forStudents(outputPack(list, info.words));
    const {pack: published, audioStatus} = await service('/admin/publish', {root, token, method: 'POST',
     body: {pack, mode, allowHints,retypeOnMiss,allowVariants, visibility: 'public'}, requestId: newListId()});
    if (ai.token !== token || ai.linkGeneration!==generation || state!==owner || selectedList()!==list) return;

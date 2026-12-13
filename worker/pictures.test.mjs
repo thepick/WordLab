@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+import {VocabularyService} from './service.mjs';
+import MediaModel from '../src/media-model.js';
+import Imports from '../src/imports.js';
+import {deflateSync} from 'node:zlib';
+
+const png=(()=>{
+ const chunk=(type,data)=>{const bytes=Buffer.concat([Buffer.from(type),data]),size=Buffer.alloc(4),crc=Buffer.alloc(4);size.writeUInt32BE(data.length);crc.writeUInt32BE(Imports.crc32(bytes));return Buffer.concat([size,bytes,crc]);};
+ const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(2,0);ihdr.writeUInt32BE(1,4);ihdr[8]=8;ihdr[9]=6;
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from([0,20,100,200,255,50,140,220,255]))),chunk('IEND',Buffer.alloc(0))]);
+})();
+const hash=createHash('sha256').update(png).digest('hex');
+const image={id:hash,hash,type:'image/png',width:2,height:1,size:png.length,alt:'Two students carry a long board together.'};
+const secret='picture-test-owner-secret-long-enough';
+function fixture(extra={}) {
+ const db=new DatabaseSync(':memory:'),objects=new Map();let now=Date.now();
+ const storage={setAlarm:async()=>{},sql:{exec(query,...args){const stmt=db.prepare(query);if(stmt.columns().length)return{toArray:()=>stmt.all(...args)};stmt.run(...args);return{toArray:()=>[]};}},transactionSync(work){db.exec('BEGIN');try{const value=work();db.exec('COMMIT');return value;}catch(e){db.exec('ROLLBACK');throw e;}}};
+ const env={ADMIN_AUTH_SECRET:secret,SESSION_SIGNING_SECRET:'picture-tests-signing-secret-long-enough',OPENROUTER_API_KEY:'synthetic-router-key',WORDLAB_IMAGES:{put:async(k,v)=>objects.set(k,new Uint8Array(v)),get:async k=>objects.has(k)?{body:new Blob([objects.get(k)]).stream(),size:objects.get(k).length}:null,delete:async k=>objects.delete(k)},...extra};
+ const service=new VocabularyService(storage,env,{now:()=>now});
+ const call=async(method,path,body,token=secret,key)=>{const response=await service.fetch(new Request('https://wordlab.test/api'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{})}));return{status:response.status,body:await response.json()};};
+ const pack={kind:'spellingcoach-pack',v:2,id:'picture-pilot',version:1,name:'Picture pilot',words:['microscope','cooperation'].map((word,i)=>({id:'entry-'+i,word,vocabulary:{contentType:'definition',senseId:'intended',partOfSpeech:'noun',definition:i?'Working together toward a shared goal.':'An instrument used to see very small objects.',examples:[],clozeQuestions:[],meaningDistractors:[],acceptedSpellings:[],readingLevel:5,status:'approved'}}))};
+ const save=()=>call('POST','/teacher/sets',{pack,expectedVersion:0,deferAudio:true});
+ const start=(body={},key)=>call('POST','/teacher/pictures/jobs',{setId:pack.id,expectedVersion:pack.version,maxPictures:2,maxCostUsd:1,...body},secret,key);
+ return{service,call,save,start,pack,db,objects,env,advance:ms=>{now+=ms;}};
+}
+test('picture configuration requires teacher access and reports an explicit independent OpenRouter route',async()=>{
+ const f=fixture();assert.equal((await f.call('GET','/teacher/pictures/config',undefined,'')).status,401);
+ const r=await f.call('GET','/teacher/pictures/config');assert.equal(r.status,200);assert.equal(r.body.keyConfigured,true);assert.equal(r.body.enabled,true);assert(r.body.models.image);
+});
+test('picture job is idempotent, private, missing-only, and rejects insufficient budgets before generation',async()=>{
+ const f=fixture();await f.save();assert.equal((await f.start({maxCostUsd:0})).status,400);
+ const a=await f.start({},'same-picture-request'),b=await f.start({},'same-picture-request');assert.equal(a.status,200);assert.equal(b.body.id,a.body.id);assert.equal(a.body.entries.length,2);
+ assert.equal((await f.start({maxPictures:1},'same-picture-request')).status,409);
+ assert.equal((await f.call('GET','/teacher/pictures/jobs?setId=picture-pilot')).body.jobs.length,1);
+ assert(!JSON.stringify(a.body).includes('synthetic-router-key'));assert.equal(f.objects.size,0);
+});
+test('concrete and abstract pictures are generated as candidates, separately approved and never auto-published',async()=>{
+ const f=fixture();await f.save();let calls=0;
+ f.service.pictureGenerator=async({entry,onStage})=>{calls++;await onStage('planning');await onStage('rendering');await onStage('reviewing');return{status:'candidate',bytes:png,image,plan:{intended_sense:entry.definition,scene_description:'Clear teaching scene.',study_only:false},review:{passed:true}};};
+ const job=(await f.start()).body;await f.service.pictures.process();await f.service.pictures.process();
+ const done=(await f.call('GET','/teacher/pictures/jobs/'+job.id)).body;assert.equal(done.status,'complete');assert(done.entries.every(e=>e.status==='candidate'));assert.equal(calls,2);
+ assert(f.service.accounts.readSet('operator',f.pack.id).pack.words.every(r=>!r.image));assert.equal(f.service.one('SELECT COUNT(*) n FROM packs').n,0);
+ const approved=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(approved.status,200);assert.equal(approved.body.pack.version,2);assert.equal(approved.body.pack.media.display,'hidden');assert(approved.body.pack.words[1].image);assert(!approved.body.pack.words[0].image);
+ const again=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(again.status,200);assert.equal(again.body.pack.version,2);
+});
+test('definition edits make in-flight pictures stale instead of overwriting the changed entry',async()=>{
+ const f=fixture();await f.save();const job=(await f.start({maxPictures:1})).body;
+ f.service.pictureGenerator=async({onStage})=>{await onStage('planning');f.pack.version=2;f.pack.words[0].vocabulary.definition='Changed intended meaning.';await f.call('POST','/teacher/sets',{pack:f.pack,expectedVersion:1,deferAudio:true});await onStage('rendering');return{status:'candidate',bytes:png,image,plan:{study_only:false}};};
+ await f.service.pictures.process();const done=(await f.call('GET','/teacher/pictures/jobs/'+job.id)).body;assert.equal(done.entries[0].status,'stale');assert.equal(f.objects.size,0);
+});
+test('uncertain generation is saved and never automatically billed again after restart or alarm',async()=>{
+ const f=fixture();await f.save();let calls=0;f.service.pictureGenerator=async({onStage})=>{calls++;await onStage('planning');const e=new Error('private provider detail');e.code='picture_uncertain';throw e;};
+ const job=(await f.start({maxPictures:1})).body;await f.service.pictures.process();await f.service.pictures.process();
+ const done=(await f.call('GET','/teacher/pictures/jobs/'+job.id)).body;assert.equal(done.entries[0].status,'uncertain');assert.equal(calls,1);assert(!JSON.stringify(done).includes('private provider detail'));
+});
+test('cancel prevents later dispatch and deletion cannot attach a candidate to a missing set',async()=>{
+ const f=fixture();await f.save();let calls=0;f.service.pictureGenerator=async()=>{calls++;return{status:'candidate',bytes:png,image,plan:{study_only:false}};};
+ const job=(await f.start()).body;await f.call('POST','/teacher/pictures/jobs/'+job.id+'/cancel',{});await f.service.pictures.process();assert.equal(calls,0);
+ const g=fixture();await g.save();g.service.pictureGenerator=f.service.pictureGenerator;const other=(await g.start({maxPictures:1})).body;await g.service.pictures.process();g.service.sql.exec('DELETE FROM teacher_sets');assert.equal((await g.call('POST','/teacher/pictures/jobs/'+other.id+'/approve',{word:'microscope',expectedVersion:1})).status,409);
+});
+test('missing definitions request clarification without paid calls and missing teacher keys do not fall back',async()=>{
+ const f=fixture();f.pack.words[0].vocabulary=null;await f.save();let calls=0;f.service.pictureGenerator=async()=>{calls++;throw Error('should not call');};const job=(await f.start({maxPictures:1})).body;await f.service.pictures.process();assert.equal(calls,0);assert.equal((await f.call('GET','/teacher/pictures/jobs/'+job.id)).body.entries[0].status,'needs_clarification');
+ const invite=await f.call('POST','/admin/invitations',{label:'Second'});const login=await f.call('POST','/teacher/accept',{invite:invite.body.invite,username:'picture-teacher-two',name:'Teacher Two',password:'long enough password for tests'},'');const cfg=await f.call('GET','/teacher/pictures/config',undefined,login.body.token);assert.equal(cfg.body.keyConfigured,false);assert.equal((await f.call('GET','/teacher/pictures/jobs/'+job.id,undefined,login.body.token)).status,404);
+});
+test('hidden student snapshots omit image references while private sets retain their pictures',()=>{
+ const pack={v:2,media:{display:'hidden',tests:false},words:[{word:'cooperation',image}]};
+ const publicPack=MediaModel.forStudents(pack);assert(!publicPack.words[0].image);assert(pack.words[0].image);
+ assert(MediaModel.forStudents({...pack,media:{display:'study',tests:false}}).words[0].image);
+});
+test('approving or removing one candidate survives another entry finishing in the background',async()=>{
+ for(const action of ['approve','remove']){
+  const f=fixture();await f.save();let release,started;const waiting=new Promise(r=>started=r);let calls=0;
+  f.service.pictureGenerator=async({onStage})=>{await onStage('planning');if(++calls===2){await onStage('rendering');started();await new Promise(r=>release=r);}return{status:'candidate',bytes:png,image,plan:{study_only:false}};};
+  const job=(await f.start()).body;await f.service.pictures.process();const pending=f.service.pictures.process();await waiting;
+  const response=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/'+action,{word:'microscope',...(action==='approve'?{expectedVersion:1}:{})});assert.equal(response.status,200);
+  release();await pending;const done=(await f.call('GET','/teacher/pictures/jobs/'+job.id)).body;assert.equal(done.entries[0].status,action==='approve'?'approved':'removed');
+ }
+});
+test('approving or removing between entries preserves background scheduling',async()=>{
+ for(const action of ['approve','remove']){
+  const f=fixture();await f.save();let calls=0;f.service.pictureGenerator=async()=>{calls++;return{status:'candidate',bytes:png,image,plan:{study_only:false}};};
+  const job=(await f.start()).body;await f.service.pictures.process();
+  await f.call('POST','/teacher/pictures/jobs/'+job.id+'/'+action,{word:'microscope',...(action==='approve'?{expectedVersion:1}:{})});
+  assert.notEqual(f.service.one('SELECT due FROM picture_jobs WHERE id=?',job.id).due,null);await f.service.pictures.process();assert.equal(calls,2);
+ }
+});
+test('pictures use vocabulary sentences by default and generate fresh scenes without a vocabulary sentence',async()=>{
+ const f=fixture();f.pack.words[0].spelling={sentence:'We used a microscope to examine a leaf.',pronunciation:''};await f.save();let seen;
+ f.service.pictureGenerator=async({entry})=>{seen=entry.example;return{status:'candidate',bytes:png,image,plan:{study_only:false}};};
+ const job=(await f.start({maxPictures:1})).body;await f.service.pictures.process();assert.equal(seen,'','No vocabulary example means a fresh scene, even if spelling has a sentence.');
+ f.pack.version=2;f.pack.words[0].vocabulary.examples=['We used a microscope to examine a drop of pond water.'];assert.equal((await f.call('POST','/teacher/sets',{pack:f.pack,expectedVersion:1,deferAudio:true})).status,200);
+ assert.equal((await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'microscope',expectedVersion:2})).status,409);
+ const next=(await f.start({maxPictures:1})).body;await f.service.pictures.process();assert.equal(seen,f.pack.words[0].vocabulary.examples[0]);assert.equal(next.entries.length,1);
+});
+test('teacher regeneration feedback accepts ordinary multiline notes',async()=>{
+ const f=fixture();await f.save();assert.equal((await f.start({feedback:'Show the leaf clearly.\nUse fewer background objects.'})).status,200);
+});
+test('study-only rules are rechecked when display changes, and active candidates survive cleanup',async()=>{
+ const f=fixture();await f.save();f.service.pictureGenerator=async()=>({status:'candidate',bytes:png,image,plan:{study_only:true}});const job=(await f.start({maxPictures:1})).body;await f.service.pictures.process();
+ f.advance(8*86400000);await f.service.media.cleanup();assert.equal(f.objects.size,1);
+ const approved=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'microscope',expectedVersion:1});assert.equal(approved.status,200);assert.equal(approved.body.pack.media.display,'study');
+ const pack=structuredClone(approved.body.pack);pack.version++;pack.media.display='practice';const rejected=await f.call('POST','/teacher/sets',{pack,expectedVersion:2,deferAudio:true});assert.equal(rejected.status,400);assert.equal(rejected.body.error.code,'picture_study_only');
+});

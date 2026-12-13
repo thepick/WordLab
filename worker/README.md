@@ -131,6 +131,18 @@ An approved pack can contain spelling-only words alongside approved vocabulary. 
 The local test suite exercises simulated inference, retry delays and a 200-word job. Live OpenAI output, physical devices, account billing settings and production Cloudflare CPU and storage usage require deployment and pilot checks. The Groq/OpenRouter operator instructions above are historical.
 ## Image storage
 
+### Optional generated pictures
+
+Teacher-only `/api/teacher/pictures/config` and `/api/teacher/pictures/jobs` use a separate, explicit OpenRouter route. The configured models are exported from `picture-provider.mjs`; changing text/audio fallback never changes picture routing. Invited teachers use their own encrypted OpenRouter key. The owner can use the existing `OPENROUTER_API_KEY` Worker secret unless an explicit personal-key override/removal is saved. `PICTURE_GENERATION_ENABLED=false` pauses new picture calls without removing stored images.
+
+Picture jobs persist in the existing coordinator's SQLite storage and share its alarm scheduler. Each paid stage is recorded before dispatch. Interrupted stages become uncertain and are never automatically replayed. Cancel stops unsent calls; an already accepted provider request can still be charged. The allowance is an estimate, not a guaranteed provider invoice ceiling. Reported usage receipts appear under `pictures_*` in the existing usage ledger; missing receipts remain unknown.
+
+The saved primary vocabulary example anchors the scene by default. Without a vocabulary example, the planner creates an original scene from the intended definition and textbook context, without buying sentences or reusing a spelling sentence. Ambiguous meanings stop for clarification. Exact supported fractions, equivalent fractions, and count comparisons use controlled raster rendering; unsupported exact diagrams stop rather than guess. A separate vision model checks actual artwork, answer leakage, and sentence alignment. Teacher approval remains necessary.
+
+Candidates are stored privately and cannot change a set until approved. Approval uses the saved entry revision and preserves concurrent job actions. Publishing stays explicit. Hidden picture references are omitted from the updated student snapshot; private backups retain teacher artwork. Previously downloaded/published copies cannot be recalled. Existing imported pictures remain supported. Generated PNGs are normalized server-side; unsupported or oversized JPEG output fails safely.
+
+`node scripts/check-picture-generation.mjs --paid` is a deliberate paid pilot, requiring a process-local `OPENROUTER_API_KEY` and `WORDLAB_CHECK_OUTPUT`. It is never run by tests or deployment. `scripts/check-pictures.mjs` exercises the teacher workflow with a synthetic provider and isolated in-memory data.
+
 The WordLab deployment uses a private R2 bucket named `wordlab-images`, bound as `WORDLAB_IMAGES` in `wrangler.wordlab.jsonc`. Provision the bucket in the existing Cloudflare account before deploying this configuration:
 
 ```sh

@@ -39,6 +39,7 @@ export class ImageService {
  unchanged(identity){if(!this.s.accounts.unchanged(identity))fail(409,'account_changed','Your account changed. Sign in again before uploading images.');}
  refs(pack){return (pack?.words || []).filter(r=>r.image).map(r=>r.image);}
  assertAssets(pack,owner) {
+  this.s.pictures?.rules(pack,owner);
   let total=0;
   for(const image of this.refs(pack)) {
    metadata(image);const record=this.asset(owner,image.id),actual=record && JSON.parse(record.metadata);
@@ -123,7 +124,8 @@ export class ImageService {
     const protectedByImport=s.rows('SELECT value FROM image_imports WHERE owner = ?',asset.owner).some(r=>JSON.parse(r.value).includes(asset.id));
     const referenced=['teacher_sets','packs'].some(table=>s.rows('SELECT value FROM '+table+(table==='teacher_sets'?' WHERE owner = ?':''),...(table==='teacher_sets'?[asset.owner]:[]))
      .some(r=>{const value=JSON.parse(r.value);return (table==='teacher_sets' || (value.owner || 'operator')===asset.owner) && this.refs(value.pack).some(image=>image.id===asset.id);}));
-    if(protectedByImport || referenced)return false;
+    const candidate=s.rows('SELECT value FROM picture_jobs WHERE owner=? AND created>?',asset.owner,s.now()-30*DAY).some(r=>JSON.parse(r.value).entries.some(e=>e.image?.id===asset.id && e.status==='candidate'));
+    if(protectedByImport || referenced || candidate)return false;
     s.sql.exec("UPDATE image_assets SET state = 'deleting' WHERE owner = ? AND id = ?",asset.owner,asset.id);return true;
    });
    if(removed){await s.env.WORDLAB_IMAGES.delete(asset.object_key);s.sql.exec("DELETE FROM image_assets WHERE owner = ? AND id = ? AND state = 'deleting'",asset.owner,asset.id);}

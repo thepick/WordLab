@@ -1,0 +1,97 @@
+// Candidates stay private until explicitly approved; jobs never change display preferences.
+let picturesContext=null,picturesTimer,picturesEpoch=0;
+function resetPicturesUI(){picturesEpoch++;clearTimeout(picturesTimer);picturesContext=null;if($('pictures-gallery'))$('pictures-gallery').replaceChildren();}
+function picturesActive(ctx){return picturesContext===ctx && ctx.owner===state && ctx.token===ai.token && ctx.root===ai.root && selectedList()===ctx.list;}
+function picturesClean(list){if(workspaceSavePending() || editorInline || hasSpellingDrafts(list))throw Error('Save or discard unfinished edits before changing pictures.');if(list.remoteConflict)throw Error('Resolve the saved set conflict before changing pictures.');}
+function pictureStatus(message){$('pictures-status').textContent=message;}
+async function refreshPictures(list){
+ if(!list || ai.role!=='teacher' || !ai.token){resetPicturesUI();$('pictures-generation').hidden=true;return;}
+ $('pictures-generation').hidden=false;
+ $('pictures-enabled').checked=(list.media?.display || 'practice')!=='hidden';
+ if(picturesContext && picturesActive(picturesContext) && picturesContext.list===list)return;
+ resetPicturesUI();const ctx=picturesContext={list,owner:state,token:ai.token,root:ai.root,epoch:picturesEpoch,busy:false,config:null,jobs:[]};
+ $('pictures-generate').disabled=true;$('pictures-config').textContent='Checking picture generation…';pictureStatus('');
+ try{
+  const config=await service('/teacher/pictures/config',{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.config=config;
+  const estimate=Number(config.estimatePerPictureUsd);
+  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenRouter key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use your OpenRouter credits. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
+  $('pictures-generate').disabled=!config.enabled || !config.keyConfigured;
+  if(estimate>0){const count=Math.min(200,list.words?.length || 1);$('pictures-budget').value=(estimate*count).toFixed(2);$('pictures-max').value=String(count);}
+  await pollPictures(ctx);
+ }catch(error){if(picturesActive(ctx))$('pictures-config').textContent=error.message;}
+}
+async function pollPictures(ctx){
+ clearTimeout(picturesTimer);if(!picturesActive(ctx))return;
+ try{const response=await service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.jobs=response.jobs || [];renderPictureJobs(ctx);}
+ catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
+ if(picturesActive(ctx))picturesTimer=setTimeout(()=>pollPictures(ctx),ctx.jobs.some(job=>['queued','running'].includes(job.status))?2500:15000);
+}
+async function generatePictures(replaceWords,feedback=''){
+ const ctx=picturesContext;if(!ctx || !picturesActive(ctx) || ctx.busy)return;
+ try{
+  picturesClean(ctx.list);if(!ctx.config?.enabled || !ctx.config.keyConfigured)throw Error('Configure your OpenRouter picture key first.');
+  const maxPictures=Number($('pictures-max').value),maxCostUsd=Number($('pictures-budget').value);
+  if(!Number.isInteger(maxPictures) || maxPictures<1 || maxPictures>200)throw Error('Choose a whole-number picture limit from 1 to 200.');
+  if(!Number.isFinite(maxCostUsd) || maxCostUsd<=0)throw Error('Enter a positive dollar budget before generating pictures.');
+  ctx.busy=true;$('pictures-generate').disabled=true;
+  const stamp=ctx.list.updatedAt;const rows=await loadVocabulary(ctx.list);if(!picturesActive(ctx))return;
+  if(ctx.list.updatedAt!==stamp)throw Error('This set changed. Review and save the intended definitions again.');
+  const wanted=rows.filter(row=>replaceWords?replaceWords.includes(row.word):!row.image);
+  if(!wanted.length)throw Error('No missing pictures. Use Regenerate beside a candidate to request a replacement.');
+  if(wanted.some(row=>!row.vocabulary?.definition?.trim()))throw Error('Add and save an intended definition for each selected word first.');
+  pictureStatus('Saving the intended definitions privately…');
+  await autosaveTeacherSet(ctx.list);if(!picturesActive(ctx))return;picturesClean(ctx.list);
+  if(ctx.list.updatedAt!==stamp)throw Error('This set changed while saving. Review your changes before generating pictures.');
+  const job=await service('/teacher/pictures/jobs',{root:ctx.root,token:ctx.token,method:'POST',requestId:newListId(),body:{setId:ctx.list.packId || ctx.list.id,expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion,maxPictures,maxCostUsd,...(replaceWords?{replaceWords,feedback}:{})}});
+  if(!picturesActive(ctx))return;ctx.jobs=[job,...ctx.jobs.filter(j=>j.id!==job.id)];renderPictureJobs(ctx);pictureStatus('Picture request saved. Review each candidate before approval. Existing pictures stay unchanged until you approve a replacement.');await pollPictures(ctx);
+ }catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
+ finally{if(picturesActive(ctx)){ctx.busy=false;$('pictures-generate').disabled=!ctx.config?.enabled || !ctx.config.keyConfigured;}}
+}
+function renderPictureJobs(ctx){
+ if(!picturesActive(ctx))return;const host=$('pictures-gallery');
+ if(document.activeElement?.tagName==='TEXTAREA' && host.contains?.(document.activeElement))return;
+ // Keep typed regeneration feedback intact while background jobs update.
+ const drafts=new Map();for(const card of host.querySelectorAll?.('.picture-candidate') || [])if(card.dataset?.key)drafts.set(card.dataset.key,card.querySelector?.('textarea')?.value || '');
+ host.replaceChildren();
+ for(const job of ctx.jobs){
+  const section=document.createElement('section');section.className='picture-job stack';const title=document.createElement('h3');title.textContent='Picture request · '+job.status;section.append(title);
+  const budget=document.createElement('p');budget.className='hint';budget.textContent='Reserved $'+Number(job.reservedCostUsd || 0).toFixed(2)+' · budget $'+Number(job.maxCostUsd || 0).toFixed(2);section.append(budget);
+  if(['queued','running'].includes(job.status)){const cancel=document.createElement('button');cancel.type='button';cancel.className='ghost small';cancel.textContent='Cancel remaining pictures';cancel.onclick=()=>pictureJobAction(ctx,job,'cancel');section.append(cancel);}
+  for(const entry of job.entries || []){
+   const card=document.createElement('article');card.className='picture-candidate stack';card.dataset.key=job.id+':'+entry.word;
+   const heading=document.createElement('h4');heading.textContent=entry.word+' · '+entry.status;card.append(heading);
+   if(entry.image)card.append(pictureButton(entry.image,ctx.list,'teacher',entry.word));
+   const description=document.createElement('p');description.className='hint';description.textContent=[entry.plan?.intended_sense,entry.plan?.scene_description,entry.plan?.study_only?'Recommended for study only.':'',entry.message].filter(Boolean).join(' ');card.append(description);
+   if(['needs_clarification','rejected','failed','uncertain','stale'].includes(entry.status)){const help=document.createElement('p');help.textContent='Check the intended definition and context in Terms, save your correction, then generate again. Uncertain paid requests are not automatically retried.';card.append(help);}
+   if(['candidate','approved'].includes(entry.status)){
+    const feedback=document.createElement('textarea');feedback.rows=2;feedback.maxLength=1000;feedback.setAttribute('aria-label','Regeneration feedback for '+entry.word);feedback.placeholder='What should change? For example: show the intended meaning more clearly.';feedback.value=drafts.get(card.dataset.key) || '';card.append(feedback);
+    const actions=document.createElement('div');actions.className='actions';
+    for(const [label,action]of [['Approve',()=>pictureJobAction(ctx,job,'approve',entry.word)],['Regenerate',()=>{if(!feedback.value.trim()){pictureStatus('Add feedback describing what should change.');feedback.focus();return;}return generatePictures([entry.word],feedback.value.trim());}],['Remove',()=>pictureJobAction(ctx,job,'remove',entry.word)]]){if(entry.status==='approved' && label!=='Regenerate')continue;const button=document.createElement('button');button.type='button';button.className='secondary small';button.textContent=label;button.disabled=ctx.busy;button.onclick=action;actions.append(button);}card.append(actions);
+   }
+   section.append(card);
+  }host.append(section);
+ }
+}
+async function pictureJobAction(ctx,job,action,word){
+ if(!picturesActive(ctx) || ctx.busy)return;
+ try{
+  if(action==='approve')picturesClean(ctx.list);
+  const revision=vocabularyRevision(ctx.list);ctx.busy=true;renderPictureJobs(ctx);
+  const response=await service('/teacher/pictures/jobs/'+encodeURIComponent(job.id)+'/'+action,{root:ctx.root,token:ctx.token,method:'POST',...(word?{body:{word,...(action==='approve'?{expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion}:{})}}:{})});
+  if(!picturesActive(ctx))return;
+  if(action==='approve'){
+   if(!sameVocabularyRevision(ctx.list,revision))throw Error('Picture approved privately, but this browser changed. Reload saved sets after saving your edits.');
+   await applyPictureApproval(ctx.list,response,revision,()=>picturesActive(ctx));
+   if(!picturesActive(ctx))return;pictureStatus('Picture approved and saved privately. Choose whether to include pictures, then update the student link.');
+  }else pictureStatus(action==='remove'?'Candidate removed. Existing set pictures are unchanged.':'Remaining pictures canceled. Completed calls may still be charged.');
+  await pollPictures(ctx);
+ }catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
+ finally{if(picturesActive(ctx)){ctx.busy=false;renderPictureJobs(ctx);}}
+}
+function initPicturesUI(){
+ $('pictures-generate').onclick=()=>generatePictures();
+ $('pictures-refresh').onclick=async()=>{const list=selectedList(),count=$('pictures-max').value,budget=$('pictures-budget').value;if(picturesContext?.busy)return;resetPicturesUI();await refreshPictures(list);if(selectedList()===list){$('pictures-max').value=count;$('pictures-budget').value=budget;}};
+ $('pictures-max').oninput=()=>{const estimate=Number(picturesContext?.config?.estimatePerPictureUsd);if(estimate>0)$('pictures-budget').value=(Number($('pictures-max').value)*estimate).toFixed(2);};
+ $('pictures-enabled').onchange=()=>{const enabled=$('pictures-enabled').checked;$('images-display').value=enabled?'practice':'hidden';$('images-display').onchange();};
+ $('images-display').addEventListener('change',()=>{$('pictures-enabled').checked=$('images-display').value!=='hidden';});
+}

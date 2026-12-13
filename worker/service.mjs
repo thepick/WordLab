@@ -11,6 +11,9 @@ import { TeacherAccounts } from './accounts.mjs';
 import { extractWordList } from './word-list.mjs';
 import { UsageTracker } from './usage.mjs';
 import { synthesizeRouterDictation } from './router-audio.mjs';
+import {PictureService} from './pictures.mjs';
+import {generatePicture} from './picture-provider.mjs';
+import MediaModel from '../src/media-model.js';
 
 const DAY = 86_400_000;
 const HOUR = 3600_000;
@@ -144,6 +147,8 @@ export class VocabularyService {
     this.accounts = new TeacherAccounts(this);
     this.usageTracker = new UsageTracker(this);
     this.media = new ImageService(this);
+    this.pictures = new PictureService(this);
+    this.pictureGenerator = generatePicture;
     this.atomic(() => {
       const {legacyDemoPackId, demoPackId} = Dictation;
       const old = this.one('SELECT value FROM packs WHERE id = ?', legacyDemoPackId);
@@ -723,7 +728,7 @@ export class VocabularyService {
     requireInput(input.allowHints === undefined || typeof input.allowHints === 'boolean', 'Choose whether to allow hints.');
     for (const key of ['retypeOnMiss','allowVariants']) requireInput(input[key] === undefined || typeof input[key] === 'boolean','Practice rules must be true or false.');
     const { visibility } = input;
-    const pack = validatePack(input.pack, { allowSpellingOnly: input.mode === 'spelling' });
+    const pack = MediaModel.forStudents(validatePack(input.pack, { allowSpellingOnly: input.mode === 'spelling' }));
     pack.id = Dictation.canonicalPackId(pack.id);
     const classId = input.classId;
     if (!identity.isAdmin && (visibility === 'class' || input.cacheSettings !== undefined)) fail(403,'forbidden','Only the owner manages classrooms and the shared vocabulary cache.');
@@ -879,6 +884,8 @@ export class VocabularyService {
 
   async scheduleAudio() {
     let next = this.one('SELECT MIN(due) AS due FROM (SELECT due FROM audio_queue UNION ALL SELECT due FROM teacher_audio_queue)')?.due;
+    const pictureDue=this.one('SELECT MIN(due) AS due FROM picture_jobs')?.due;
+    if(pictureDue!=null)next=next==null?pictureDue:Math.min(next,pictureDue);
     if(this.env.WORDLAB_IMAGES && this.one('SELECT id FROM image_assets LIMIT 1'))next=next==null?this.now()+DAY:Math.min(next,this.now()+DAY);
     if (next != null) await this.storage.setAlarm(Math.max(this.now() + 1000, next));
   }
@@ -1020,6 +1027,8 @@ export class VocabularyService {
     if (pathname === '/api/health' && method === 'GET') return json({ ok: true, apiVersion: 1 });
     if (pathname === '/api/config' && method === 'GET') return json(this.publicConfig());
     if (pathname === '/api/access' && method === 'POST') return json(await this.login(request, false));
+    const pictureResponse=await this.pictures.route(request);
+    if(pictureResponse)return pictureResponse;
     const imageResponse=await this.media.route(request);
     if(imageResponse)return imageResponse;
     const teacherRoute = pathname.match(/^\/api\/teacher\/(login|accept|profile|keys|testkeys|preferences|sets|wordlist|library|usage)(?:\/([^/]{1,288})(?:\/(retry|audio)(?:\/(\d{1,3}-(?:s|[ve]\d)))?)?)?$/);

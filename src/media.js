@@ -148,6 +148,13 @@ function imageEditControls(row,list) {
  body.addEventListener('paste',event=>{const pasted=Array.from(event.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));if(!pasted)return;event.preventDefault();run(async()=>{const value=await processTermImage(pasted,{alt:alt.value,source:source.value,credit:credit.value,license:license.value});await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});});
  saveButton.onclick=()=>run(()=>save(row.image?MediaModel.validate({...row.image,alt:alt.value,source:source.value,credit:credit.value,license:license.value}):null));
  remove.onclick=()=>run(()=>save(null));
+ if(ai.role==='teacher' && typeof generatePictures==='function') {
+  const feedback=document.createElement('input'),replacement=document.createElement('button');
+  feedback.maxLength=1000;field('Picture generation instructions (optional)',feedback,'');
+  replacement.type='button';replacement.className='secondary small';replacement.textContent=row.image?'Generate replacement picture':'Generate this picture';
+  replacement.onclick=async()=>{await generatePictures([row.word],feedback.value.trim());$('pictures-panel').open=true;$('pictures-panel').scrollIntoView({block:'nearest'});};
+  body.append(replacement);
+ }
  const warning=document.createElement('p');warning.className='hint';warning.textContent='Choose a file or paste a copied image while editing here. Review labels in the picture and its description; they should not reveal the answer during practice.';body.append(warning);return details;
 }
 

@@ -1,0 +1,146 @@
+import {ApiError,requireInput,shape,shortId} from './validation.mjs';
+import {verifyImage} from './media.mjs';
+import MediaModel from '../src/media-model.js';
+import {PICTURE_MODELS,PICTURE_ESTIMATE_USD} from './picture-provider.mjs';
+
+const DAY=86400000,LEASE=10*60000,ACTIVE=['queued','planning','rendering','reviewing'];
+const fail=(status,code,message)=>{throw new ApiError(status,code,message);};
+const json=value=>Response.json(value,{headers:{'Cache-Control':'no-store'}});
+const source=(row,context='')=>({word:row.word,definition:row.vocabulary?.definition || '',partOfSpeech:row.vocabulary?.partOfSpeech || '',example:row.vocabulary?.examples?.[0] || '',context,readingLevel:row.vocabulary?.readingLevel || 5});
+const signature=(row,context)=>JSON.stringify([row.id || row.word,source(row,context),row.image?.id || null]);
+async function body(request) {
+ requireInput(/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''),'Send a JSON request.');
+ const reader=request.body?.getReader();requireInput(reader,'Provide picture settings.');let size=0;const parts=[];
+ for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>24000){await reader.cancel();fail(413,'picture_input','Picture settings are too large.');}parts.push(value);}
+ try{const bytes=new Uint8Array(size);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{fail(400,'picture_input','Check the picture settings.');}
+}
+export class PictureService {
+ constructor(s) {
+  this.s=s;this.inFlight=new Set();
+  s.sql.exec('CREATE TABLE IF NOT EXISTS picture_jobs (owner TEXT NOT NULL,id TEXT PRIMARY KEY,set_id TEXT NOT NULL,created INTEGER NOT NULL,due INTEGER,value TEXT NOT NULL)');
+  s.sql.exec('CREATE INDEX IF NOT EXISTS picture_jobs_owner ON picture_jobs(owner,set_id,created)');
+  s.sql.exec('CREATE TABLE IF NOT EXISTS picture_rules (owner TEXT NOT NULL,image TEXT NOT NULL,study_only INTEGER NOT NULL,PRIMARY KEY(owner,image))');
+ }
+ config(identity){return{enabled:this.s.media.enabled() && this.s.env.PICTURE_GENERATION_ENABLED!=='false',keyConfigured:!!identity.credentials?.openrouter,models:PICTURE_MODELS,estimatePerPictureUsd:PICTURE_ESTIMATE_USD,budgetNote:'Estimated allowance includes planning, artwork, and automatic review. Actual provider charges may differ; no automatic paid retries.'};}
+ read(owner,id){const row=this.s.one('SELECT value FROM picture_jobs WHERE owner=? AND id=?',owner,id);if(!row)fail(404,'not_found','This picture job is unavailable.');return JSON.parse(row.value);}
+ write(job,due=null){this.s.sql.exec('UPDATE picture_jobs SET value=?,due=? WHERE owner=? AND id=?',JSON.stringify(job),due,job.owner,job.id);}
+ writeEntry(job,entry,due) {
+  const current=this.read(job.owner,job.id);if(current.status==='cancelled')return current;
+  current.entries=current.entries.map(row=>row.word===entry.word?entry:row);
+  current.status=current.entries.some(row=>['planning','rendering','reviewing'].includes(row.status))?'running':current.entries.some(row=>row.status==='queued')?'queued':'complete';
+  const next=due!==undefined?due:current.status==='queued'?this.s.now():current.status==='running'?this.s.now()+LEASE:null;
+  this.write(current,next);return current;
+ }
+ detail(job){const {owner,keyRevision,identity,requestKey,fingerprint,...safe}=job;return{...safe,entries:job.entries.map(({snapshot,input,usageIds,...entry})=>entry)};}
+ context(record){return record?.generationSettings?.context || '';}
+ check(identity,job,entry) {
+  if(!this.s.accounts.unchanged(identity)||identity.keyRevision!==job.keyRevision)fail(409,'picture_stale','Your account or provider keys changed. Generate again with the current settings.');
+  if(this.read(job.owner,job.id).status==='cancelled')fail(409,'picture_cancelled','Picture generation was canceled.');
+  const record=this.s.accounts.readSet(job.owner,job.setId),row=record?.pack.words.find(r=>r.word===entry.word);
+  if(!row || signature(row,this.context(record))!==entry.snapshot)fail(409,'picture_stale','This word or its meaning changed. Generate its picture again.');
+  return{record,row};
+ }
+ rules(pack,owner) {
+  if(pack.media?.display==='hidden' || pack.media?.display==='study')return;
+  for(const row of pack.words)if(row.image && this.s.one('SELECT study_only FROM picture_rules WHERE owner=? AND image=?',owner,row.image.id)?.study_only)
+   fail(400,'picture_study_only','This picture needs Study only. Change image display or remove the picture before allowing practice.');
+ }
+ async start(identity,input,requestKey) {
+  requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
+  requireInput(Number.isInteger(input.maxPictures)&&input.maxPictures>=1&&input.maxPictures<=200 && typeof input.maxCostUsd==='number'&&Number.isFinite(input.maxCostUsd)&&input.maxCostUsd>0&&input.maxCostUsd<=100,'Choose a picture limit and a positive estimated budget up to $100.');
+  requireInput(input.feedback===undefined || typeof input.feedback==='string'&&input.feedback.length<=1000&&!/[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.feedback),'Use plain text feedback of up to 1,000 characters.');
+  requireInput(input.replaceWords===undefined || Array.isArray(input.replaceWords)&&input.replaceWords.length<=200&&input.replaceWords.every(w=>typeof w==='string'&&w.length<=80),'Choose words to replace explicitly.');
+  requireInput(!requestKey || /^[a-zA-Z0-9_.:-]{1,100}$/.test(requestKey),'Use a valid request identifier.');
+  const owner=identity.teacherId,fingerprint=JSON.stringify(input),s=this.s;
+  const result=s.atomic(()=>{
+   if(!s.accounts.unchanged(identity))fail(409,'picture_stale','Your account changed. Reload and try again.');
+   const jobs=s.rows('SELECT value FROM picture_jobs WHERE owner=? ORDER BY created DESC',owner).map(r=>JSON.parse(r.value));
+   const old=requestKey&&jobs.find(j=>j.requestKey===requestKey);if(old){if(old.fingerprint!==fingerprint)fail(409,'picture_request_conflict','This request identifier was already used for different picture settings.');return old;}
+   const cfg=this.config(identity);if(!cfg.enabled)fail(503,'pictures_disabled','Picture generation is unavailable. Existing pictures remain usable.');
+   if(!cfg.keyConfigured)fail(400,'picture_key_required','Connect your OpenRouter key in Teacher settings → API keys to generate pictures.');
+   const record=s.accounts.readSet(owner,input.setId);if(!record || record.pack.version!==input.expectedVersion)fail(409,'picture_set_changed','Save this set and reopen it before generating pictures.');
+   if(jobs.some(j=>['queued','running'].includes(j.status)))fail(409,'picture_active','Finish or cancel your current picture job first.');
+   const replace=new Set(input.replaceWords || []);requireInput([...replace].every(w=>record.pack.words.some(r=>r.word===w)),'A selected word is no longer in this set.');
+   const rows=record.pack.words.filter(r=>replace.size?replace.has(r.word):!r.image).slice(0,input.maxPictures);
+   requireInput(rows.length,'This selection already has pictures. Choose an individual picture to regenerate.');
+   const reserve=Math.round(rows.length*PICTURE_ESTIMATE_USD*1e6)/1e6;
+   requireInput(reserve<=input.maxCostUsd,'The estimated allowance exceeds your budget. Choose fewer pictures or increase the budget.');
+   const recent=jobs.filter(j=>j.created>s.now()-DAY);if(recent.reduce((n,j)=>n+j.entries.length,0)+rows.length>200)fail(429,'picture_limit','Your daily picture limit has been reached.');
+   const used=s.rows('SELECT metadata FROM image_assets WHERE owner=?',owner).reduce((n,r)=>n+JSON.parse(r.metadata).size,0);
+   if(used+rows.length*MediaModel.limits.image>Number(s.env.IMAGE_OWNER_QUOTA_MB || 250)*1048576)fail(413,'image_quota','There is not enough image storage for this job. Choose fewer pictures or contact the owner.');
+   if(s.media.refs(record.pack).reduce((n,r)=>n+r.size,0)+rows.filter(r=>!r.image).length*MediaModel.limits.image>MediaModel.limits.set)fail(413,'image_quota','This set does not have enough picture storage. Choose fewer pictures.');
+   const context=this.context(record),job={id:crypto.randomUUID(),owner,setId:input.setId,created:s.now(),status:'queued',keyRevision:identity.keyRevision,identity:{role:'teacher',teacherId:owner,...(identity.isAdmin?{isAdmin:true}:{epoch:identity.epoch})},requestKey:requestKey || null,fingerprint,maxCostUsd:input.maxCostUsd,reservedCostUsd:reserve,models:PICTURE_MODELS,entries:rows.map(row=>({word:row.word,status:row.vocabulary?.definition?'queued':'needs_clarification',...(row.vocabulary?.definition?{}:{message:'Add the intended definition or textbook context, then generate this word again.'}),snapshot:signature(row,context),input:source(row,context)})),feedback:input.feedback || ''};
+   if(!job.entries.some(e=>e.status==='queued'))job.status='complete';
+   s.sql.exec('INSERT INTO picture_jobs VALUES (?,?,?,?,?,?)',owner,job.id,job.setId,job.created,job.status==='queued'?s.now():null,JSON.stringify(job));return job;
+  });
+  await s.scheduleAudio();return this.detail(result);
+ }
+ async process() {
+  const s=this.s,now=s.now();
+  const row=s.one('SELECT * FROM picture_jobs WHERE due IS NOT NULL AND due<=? ORDER BY created LIMIT 1',now);if(!row || this.inFlight.has(row.id))return;
+  let job=JSON.parse(row.value);if(job.status==='cancelled'){this.write(job);return;}
+  const interrupted=job.entries.find(e=>['planning','rendering','reviewing'].includes(e.status));
+  if(interrupted){interrupted.status='uncertain';interrupted.message='The previous paid request could not be confirmed. It will not be retried automatically.';}
+  const entry=job.entries.find(e=>e.status==='queued');if(!entry){job.status='complete';this.write(job);await s.scheduleAudio();return;}
+  this.inFlight.add(job.id);job.status='running';entry.status='planning';this.write(job,now+LEASE);await s.scheduleAudio();
+  const receiptIds=[];let identity;
+  try {
+   identity=await s.accounts.authenticate(job.identity);this.check(identity,job,entry);
+   const result=await s.pictureGenerator({entry:entry.input,key:identity.credentials?.openrouter,fetcher:s.connectionFetcher,feedback:job.feedback,
+    onStage:async(stage,info={})=>{this.check(identity,job,entry);if(!this.config(identity).enabled)fail(503,'pictures_disabled','Picture generation is paused.');entry.status=stage;this.writeEntry(job,entry,s.now()+LEASE);const id=s.usageTracker.begin(identity,'pictures_'+stage,'openrouter',info.model || PICTURE_MODELS[stage==='planning'?'planner':stage==='rendering'?'image':'reviewer']);receiptIds.push({id,stage});await s.scheduleAudio();},
+    onUsage:async({usage,stage})=>{const receipt=receiptIds.findLast(r=>r.stage===stage&&!r.finished);if(receipt){s.usageTracker.finish(receipt.id,{usage});receipt.finished=true;}}
+   });
+   this.check(identity,job,entry);
+   entry.plan=result.plan;entry.review=result.review;entry.status=result.status;
+   entry.message=result.message || (result.status==='candidate'?'Check the picture and approve it before sharing.':result.status==='needs_clarification'?'Clarify this word’s meaning and generate again.':'The automatic check did not accept this picture.');
+   if(result.status==='candidate') {
+    const image=MediaModel.validate(result.image);await verifyImage(result.bytes,image);this.check(identity,job,entry);
+    const reservation=s.media.start(identity,{images:[image]});const asset=s.media.asset(job.owner,image.id);
+    if(asset.state!=='ready')await s.env.WORDLAB_IMAGES.put(asset.object_key,result.bytes,{httpMetadata:{contentType:image.type}});
+    this.check(identity,job,entry);
+    s.sql.exec("UPDATE image_assets SET state='ready' WHERE owner=? AND id=? AND state<>'deleting'",job.owner,image.id);
+    s.sql.exec('DELETE FROM image_imports WHERE owner=? AND id=?',job.owner,reservation.id);
+    entry.image=image;
+   }
+  } catch(error) {
+   entry.status=error.code==='picture_stale'?'stale':error.code==='picture_cancelled'?'removed':error.code==='picture_uncertain'?'uncertain':'failed';
+   entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still be charged.':'Picture generation did not complete. Check your OpenRouter key, credits, or try this word again.';
+  } finally {
+   for(const receipt of receiptIds)if(!receipt.finished)s.usageTracker.finish(receipt.id,{errorCode:entry.status==='uncertain'?'picture_uncertain':'picture_incomplete'});
+   this.writeEntry(job,entry);this.inFlight.delete(job.id);await s.scheduleAudio();
+  }
+ }
+ async approve(identity,job,input) {
+  requireInput(shape(input,['word','expectedVersion'])&&typeof input.word==='string'&&Number.isSafeInteger(input.expectedVersion),'Choose a picture and saved set version.');
+  const entry=job.entries.find(e=>e.word===input.word);requireInput(entry?.image && ['candidate','approved'].includes(entry.status),'Generate and review this picture first.');
+  const current=this.s.accounts.readSet(job.owner,job.setId);
+  if(entry.status==='approved'&&current?.pack.words.some(r=>r.word===entry.word&&r.image?.id===entry.image.id))return this.s.accounts.setDetail(job.owner,current);
+  if(!current || current.pack.version!==input.expectedVersion)fail(409,'picture_set_changed','The saved set changed. Reload before approving this picture.');
+  this.check(identity,job,entry);
+  const pack=structuredClone(current.pack);pack.v=2;pack.version++;pack.media??={display:'hidden',tests:false};
+  if(entry.plan?.study_only)pack.media={display:'study',tests:false};
+  pack.words=pack.words.map(r=>r.word===entry.word?{...r,image:entry.image}:r);
+  const saved=await this.s.accounts.saveSet(identity,{pack,expectedVersion:current.pack.version});
+  entry.status='approved';entry.message='Saved privately. Update the student link to share this picture.';this.writeEntry(job,entry);
+  this.s.sql.exec('INSERT INTO picture_rules VALUES (?,?,?) ON CONFLICT(owner,image) DO UPDATE SET study_only=MAX(study_only,excluded.study_only)',job.owner,entry.image.id,entry.plan?.study_only?1:0);
+  return saved;
+ }
+ async route(request) {
+  const url=new URL(request.url),match=url.pathname.match(/^\/api\/teacher\/pictures\/(config|jobs)(?:\/([a-zA-Z0-9-]+)(?:\/(cancel|approve|remove))?)?$/);if(!match)return null;
+  const identity=await this.s.principal(request);if(identity.role!=='teacher')fail(403,'forbidden','Teacher access is required.');
+  if(!this.s.accounts.unchanged(identity))fail(409,'picture_stale','Your account changed. Sign in again.');
+  const [,kind,id,action]=match,method=request.method;
+  if(kind==='config'&&!id&&method==='GET')return json(this.config(identity));
+  if(kind==='jobs'&&!id){
+   if(method==='POST')return json(await this.start(identity,await body(request),request.headers.get('Idempotency-Key')));
+   if(method==='GET'){const setId=url.searchParams.get('setId');requireInput(!setId || shortId(setId),'Choose a saved set.');return json({jobs:this.s.rows('SELECT value FROM picture_jobs WHERE owner=?'+(setId?' AND set_id=?':'')+' ORDER BY created DESC LIMIT 30',identity.teacherId,...(setId?[setId]:[])).map(r=>this.detail(JSON.parse(r.value)))});}
+  }
+  if(kind==='jobs'&&id){const job=this.read(identity.teacherId,id);
+   if(!action&&method==='GET')return json(this.detail(job));
+   if(action==='cancel'&&method==='POST'){job.status='cancelled';for(const entry of job.entries)if(ACTIVE.includes(entry.status)){entry.status='removed';entry.message='Canceled. Requests already sent may still be charged.';}this.write(job);return json(this.detail(job));}
+   if(action==='approve'&&method==='POST')return json(await this.approve(identity,job,await body(request)));
+   if(action==='remove'&&method==='POST'){const input=await body(request);requireInput(shape(input,['word'])&&typeof input.word==='string','Choose a picture.');const entry=job.entries.find(e=>e.word===input.word);requireInput(entry && !ACTIVE.includes(entry.status)&&entry.status!=='approved','Only an unattached candidate can be discarded here.');entry.status='removed';delete entry.image;return json(this.detail(this.writeEntry(job,entry)));}
+  }
+  fail(404,'not_found','This picture operation is unavailable.');
+ }
+}

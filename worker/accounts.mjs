@@ -2,6 +2,7 @@ import { ApiError, requireInput, shape, shortId, validatePack, parseSettings, DE
 import Learning from '../src/learning.js';
 import Dictation from '../src/dictation.js';
 import Library from '../src/library.js';
+import MediaModel from '../src/media-model.js';
 import { hasSpeechSignal, AUDIO_PROVIDER, AUDIO_MODEL, AUDIO_VOICE } from './dictation.mjs';
 import { ROUTER_AUDIO_MODEL, ROUTER_AUDIO_VOICE } from './router-audio.mjs';
 
@@ -94,7 +95,7 @@ export class TeacherAccounts {
   }
 
   publishedSnapshot(pack,mode) {
-    return mode === 'spelling' ? {...pack,words:pack.words.map(r => r.vocabulary?.status === 'approved' ? r : {...r,vocabulary:null})} : pack;
+    return MediaModel.forStudents(mode === 'spelling' ? {...pack,words:pack.words.map(r => r.vocabulary?.status === 'approved' ? r : {...r,vocabulary:null})} : pack);
   }
 
   unchanged(identity) {

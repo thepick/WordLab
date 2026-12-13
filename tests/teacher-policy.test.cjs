@@ -36,7 +36,7 @@ function harness(){
   document:{body:{dataset:{entry:'teacher'}},createElement:node},location:{origin:'https://site.test',href:'https://site.test/',hash:'',pathname:'/'},
   localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)},
   $:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},window:{open(){},matchMedia:()=>({matches:true})},
-  Dictation:{canonicalPackId:id=>id},Vocabulary:{spelling:require('../src/spelling.js'),validatePack:pack=>pack,normalizeWords:require('../src/vocabulary.js').normalizeWords},
+  MediaModel:require('../src/media-model.js'),Dictation:{canonicalPackId:id=>id},Vocabulary:{spelling:require('../src/spelling.js'),validatePack:pack=>pack,normalizeWords:require('../src/vocabulary.js').normalizeWords},
   now:()=>String(Date.now()),copy:async()=>false,show(){}});
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext(`state={settings:{selected:{},retypeOnMiss:true,allowVariants:false},lists:[]};

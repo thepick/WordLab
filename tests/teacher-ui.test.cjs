@@ -98,6 +98,20 @@ function generationHarness() {
   saveVocabulary=async(target,rows,metadata)=>{target.rows=rows;Object.assign(target,metadata);savedCount++;};`);
  return h;
 }
+
+test('picture approval updates the visible image in place even while wording rendering is guarded',async()=>{
+ const h=savingHarness();h.context.Vocabulary=require('../src/vocabulary.js');
+ h.run(`const oldImage={id:'a'.repeat(64),hash:'a'.repeat(64),type:'image/png',width:2,height:1,size:80,alt:'Old artwork'};
+  const newImage={...oldImage,id:'b'.repeat(64),hash:'b'.repeat(64),alt:'Replacement artwork'};
+  list.words=['solid'];list.rows=[{word:'solid',vocabulary:null,image:oldImage}];sharing.list=list;sharing.records=list.rows;
+  sameVocabularyRevision=()=>true;workspaceSavePending=()=>false;renderSharing=()=>{};refreshPictures=async()=>{};
+  let guarded=false,patched=false;patchApprovedPictures=(target,before,after)=>{patched=true;if(before[0].image.id===after[0].image.id)throw Error('Image did not change');};
+  saveVocabulary=async(target,rows,metadata)=>{guarded=workspacePictureUpdate?.list===target;target.rows=rows;Object.assign(target,metadata);};
+  response={pack:{kind:'spellingcoach-pack',v:2,id:list.id,name:'Solid',version:2,words:[{word:'solid',vocabulary:null,image:newImage}]},audioStatus:{recordings:[]}};`);
+ await h.run('applyPictureApproval(list,response,{},()=>true)');
+ assert.equal(h.run('guarded'),true);assert.equal(h.run('patched'),true);
+ assert.equal(h.run('sharing.records[0].image.id'),'b'.repeat(64));assert.equal(h.run('workspacePictureUpdate'),null);
+});
 test('generation saves each completed batch before dispatching the next one',async()=>{
  const h=generationHarness();
  h.run(`let requests=0,release;

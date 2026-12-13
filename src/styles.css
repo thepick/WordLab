@@ -951,3 +951,20 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
 .image-generation-row .picture-progress-caption,.image-generation-row progress{grid-column:1 / -1;width:100%;margin:0}
 
 #local-learning-actions:not(:has(> button:not([hidden]))){display:none}
+
+.picture-word-review{margin-top:.5rem}
+.picture-inline-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:end}
+.picture-inline-controls label,.picture-inline-heading,.picture-inline-review p{margin:0}
+.picture-inline-controls textarea{min-height:4rem;resize:vertical}
+.picture-inline-controls button{margin:0}
+.picture-inline-review{max-width:24rem;padding:.75rem;border:1px solid var(--line);border-radius:var(--panel-radius)}
+.picture-inline-preview{height:202px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:var(--control-radius);overflow:hidden}
+.picture-inline-preview>.definition-picture{height:100%;width:100%;max-width:none;min-height:0;margin:0}
+.picture-inline-preview img{width:100%;height:100%;object-fit:contain}
+.picture-inline-review>.hint{height:4rem;line-height:1.4;overflow:auto}
+.picture-inline-review>.actions{min-height:var(--control-height)}
+.picture-word-review>progress{width:100%;height:.8rem;accent-color:var(--accent)}
+.picture-word-review>.picture-progress-caption{min-height:2.8rem;margin:0}
+.generated-word .definition-card>.definition-picture{height:202px;min-height:202px}
+.generated-word .definition-card>.definition-picture img{max-height:190px;object-fit:contain}
+@media(max-width:600px){.picture-inline-controls{grid-template-columns:minmax(0,1fr)}.picture-inline-controls button{justify-self:start}}

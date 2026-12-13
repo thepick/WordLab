@@ -20,3 +20,14 @@ test('replacement uploads do not inherit attribution from the previous picture',
  f.context.processTermImage=async(file,metadata)=>{options=metadata;return{image:next,blob:{}};};f.context.mediaRecord=async()=>{};
  const upload=f.nodes.find(n=>n.type==='file');upload.files=[{type:'image/png'}];await upload.onchange();assert.equal(options,undefined);assert.deepEqual(f.saved[0].image,next);
 });
+
+test('an approval refreshes settings revisions without discarding controls or restoring old artwork',async()=>{
+ for(const replaced of [false,true]){
+  const f=fixture(),settings=f.nodes[0],file=f.nodes.find(n=>n.type==='file'),prompt=f.nodes.find(n=>n.tagName==='SELECT');
+  const image=replaced?{...f.image,id:'b'.repeat(64),hash:'b'.repeat(64)}:f.image;file.files=[{name:'unsent.png'}];
+  f.context.vocabularyRevision=()=>2;f.context.sameVocabularyRevision=(_list,revision)=>revision===2;
+  settings.refreshPictureRow({word:'microscope',image,promptType:'sentence',vocabulary:{definition:'An instrument for seeing small things.'}});
+  assert.equal(file.files[0].name,'unsent.png');prompt.value='definition';await prompt.onchange();
+  assert.equal(f.saved[0].image.id,image.id);assert.equal(f.saved[0].promptType,'definition');
+ }
+});

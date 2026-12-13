@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function harness(){
- const elements=new Map();const element=()=>({dataset:{},value:'',textContent:'',hidden:false,disabled:false,checked:false,children:[],append(...v){this.children.push(...v);},replaceChildren(...v){this.children=v;},setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];},addEventListener(){},classList:{toggle(){}}});
+ const elements=new Map();const element=()=>({dataset:{},style:{},value:'',textContent:'',hidden:false,disabled:false,checked:false,children:[],append(...v){this.children.push(...v);},replaceChildren(...v){this.children=v;},setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];},addEventListener(){},classList:{toggle(){}}});
  const get=id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);};
  const list={id:'set',packId:'set',remoteVersion:2,packVersion:2,updatedAt:1,media:{display:'hidden',tests:false}},calls=[];
  const context=vm.createContext({$:get,document:{createElement:element,activeElement:null},state:{lists:[list]},ai:{role:'teacher',token:'token',root:'https://test'},selectedList:()=>list,loadVocabulary:async()=>[{word:'kind',vocabulary:{definition:'Helpful to others.'}},{word:'rock',image:{id:'old'},vocabulary:{definition:'A solid mineral.'}}],vocabularyRevision:()=>({version:list.packVersion}),sameVocabularyRevision:()=>true,workspaceSavePending:()=>false,editorInline:false,hasSpellingDrafts:()=>false,autosaveTeacherSet:async()=>{},newListId:()=> 'request',setTimeout:()=>1,clearTimeout(){},pictureButton:()=>element(),service:async(path,options)=>{calls.push({path,options});if(path.endsWith('/config'))return {enabled:true,keyConfigured:true,estimatePerPictureUsd:.1};if(options?.method==='POST')return {id:'job',status:'complete',entries:[]};return {jobs:[]};}});
@@ -16,7 +16,7 @@ test('a local edit during private save blocks generation from stale definitions'
 test('candidate actions use expected saved version and apply approval through guarded helper',async()=>{const h=harness();await h.run('refreshPictures(selectedList())');let applied=0;h.context.applyPictureApproval=async(list,response,revision,active)=>{assert.equal(active(),true);applied++;};await h.run("pictureJobAction(picturesContext,{id:'job'},'approve','kind')");assert.equal(applied,1);const call=h.calls.find(c=>c.path.endsWith('/approve'));assert.equal(call.options.body.expectedVersion,2);assert.equal(call.options.body.word,'kind');assert.match(h.get('pictures-status').textContent,/update the student link/);});
 test('regeneration sends exact selected word and feedback without replacing unrelated images',async()=>{const h=harness();await h.run('refreshPictures(selectedList())');h.get('pictures-max').value='1';h.get('pictures-budget').value='0.25';await h.run("generatePictures(['rock'],'Show the texture clearly.')");const call=h.calls.find(c=>c.path==='/teacher/pictures/jobs' && c.options?.method==='POST');assert.deepEqual(Array.from(call.options.body.replaceWords),['rock']);assert.equal(call.options.body.feedback,'Show the texture clearly.');assert.equal(h.list.media.display,'hidden');});
 
-test('approved gallery pictures retain feedback and regeneration without approve/remove actions',async()=>{const h=harness();await h.run('refreshPictures(selectedList())');h.run("picturesContext.jobs=[{id:'job',status:'complete',entries:[{word:'kind',status:'approved',image:{id:'fixture'}}]}];renderPictureJobs(picturesContext)");const texts=[];function visit(node){texts.push(node.textContent);for(const child of node.children || [])visit(child);}visit(h.get('pictures-gallery'));assert(texts.includes('Regenerate'));assert(!texts.includes('Approve'));assert(!texts.includes('Remove'));});
+test('job history never duplicates approved artwork or review controls in the global gallery',async()=>{const h=harness();await h.run('refreshPictures(selectedList())');h.run("picturesContext.jobs=[{id:'job',status:'complete',entries:[{word:'kind',status:'approved',image:{id:'fixture'}}]}];renderPictureJobs(picturesContext)");assert.equal(h.get('pictures-gallery').children.length,0);});
 test('refresh status reloads missing-key readiness',async()=>{const h=harness();h.run('initPicturesUI()');await h.run('refreshPictures(selectedList())');h.context.service=async path=>path.endsWith('/config')?{enabled:true,keyConfigured:false}:{jobs:[]};await h.get('pictures-refresh').onclick();assert.equal(h.get('pictures-generate').disabled,true);assert.match(h.get('pictures-config').textContent,/OpenAI key/);});
 
 test('top image button uses the existing paid action without a credit estimate',async()=>{
@@ -48,11 +48,12 @@ test('balance check is offered with the teacher image estimate and hidden on res
 
 test('regeneration shows immediate progress before save completes and real job stages afterward',async()=>{
  const h=harness();await h.run('refreshPictures(selectedList())');let release;h.context.autosaveTeacherSet=()=>new Promise(r=>release=r);
+ h.run("inline=pictureWordReview({word:'rock',image:{id:'old'}},selectedList())");
  const pending=h.run("generatePictures(['rock'],'Show the texture.')");while(!release)await Promise.resolve();
- assert.equal(h.get('pictures-progress').hidden,false);assert.match(h.get('pictures-progress-label').textContent,/rock|Saving|Preparing/i);assert.equal(h.get('pictures-progress-bar').value,undefined);
+ assert.equal(h.get('pictures-progress').hidden,true);assert.match(h.run('inline.pictureReview.status.textContent'),/rock|Saving|Preparing/i);assert.equal(h.get('pictures-progress-bar').value,undefined);
  release();await pending;
  for(const [status,label]of [['queued',/queued/i],['planning',/planning/i],['rendering',/creating/i],['reviewing',/checking/i],['candidate',/ready for review/i],['failed',/attention|failed|could not/i],['uncertain',/uncertain|not confirmed/i]]){
-  h.context.stage=status;h.run("picturesContext.jobs=[{id:'new',status:['queued','planning','rendering','reviewing'].includes(stage)?'running':'complete',entries:[{word:'rock',status:stage}]}];renderPictureActions(picturesContext)");assert.match(h.get('pictures-progress-label').textContent,label);assert.equal(h.get('pictures-progress-bar').value===undefined,['queued','planning','rendering','reviewing'].includes(status));
+  h.context.stage=status;h.run("picturesContext.jobs=[{id:'new',status:['queued','planning','rendering','reviewing'].includes(stage)?'running':'complete',entries:[{word:'rock',status:stage}]}];renderPictureActions(picturesContext)");assert.match(h.run('inline.pictureReview.status.textContent'),label);assert.equal(h.get('pictures-progress-bar').value===undefined,['queued','planning','rendering','reviewing'].includes(status));
  }
  h.run('resetPicturesUI()');assert.equal(h.get('pictures-progress').hidden,true);
 });
@@ -90,3 +91,18 @@ test('a request that never reached the server can be explicitly retried with the
  await h.run("generatePictures(['rock'],'Improve clarity.')");assert.equal(requests.length,1);assert.equal(h.get('pictures-refresh').textContent,'Retry picture request');assert.equal(h.get('pictures-generate-main').disabled,true);
  await h.get('pictures-refresh').onclick();assert.equal(requests.length,2);assert.equal(requests[0].requestId,requests[1].requestId);assert.deepEqual(requests[0].body,requests[1].body);assert.equal(h.run('picturesContext.unconfirmed'),null);
 });
+
+ test('inline candidates target the latest word request and keep their controls stable across polls',async()=>{
+ const h=harness();await h.run('refreshPictures(selectedList())');h.run("inline=pictureWordReview({word:'rock',image:{id:'old'}},selectedList());picturesContext.jobs=[{id:'new',status:'complete',entries:[{word:'rock',status:'candidate',image:{id:'replacement'}}]},{id:'old',status:'complete',entries:[{word:'rock',status:'approved',image:{id:'old'}}]}];renderPictureJobs(picturesContext)");
+ assert.equal(h.run('inline.pictureReview.renderedImage'),'new:replacement');const button=h.run('inline.pictureReview.approve');h.run('renderPictureJobs(picturesContext)');assert.equal(h.run('inline.pictureReview.approve'),button);assert.equal(h.get('pictures-gallery').children.length,0);
+ let applied=0;h.context.applyPictureApproval=async()=>{applied++;};await button.onclick();assert.equal(applied,1);assert(h.calls.some(call=>call.path==='/teacher/pictures/jobs/new/approve'));
+ });
+ test('per-word generation keeps unrelated panels closed and reserves its inline preview immediately',async()=>{
+ const h=harness();await h.run('refreshPictures(selectedList())');h.get('pictures-panel').open=false;h.run("inline=pictureWordReview({word:'rock',image:{id:'old'}},selectedList())");let release;h.context.autosaveTeacherSet=()=>new Promise(resolve=>release=resolve);const pending=h.run('inline.pictureReview.generate.onclick()');while(!release)await Promise.resolve();assert.equal(h.get('pictures-panel').open,false);assert.equal(h.get('pictures-progress').hidden,true);assert.equal(h.run('inline.pictureReview.preview.hidden'),false);assert.equal(h.run('inline.pictureReview.approve.disabled'),true);release();await pending;
+ });
+ test('a running picture can be canceled at its word without opening the global panel',async()=>{
+ const h=harness();await h.run('refreshPictures(selectedList())');h.get('pictures-panel').open=false;
+ h.run("inline=pictureWordReview({word:'rock',image:{id:'old'}},selectedList());picturesContext.jobs=[{id:'active',status:'running',entries:[{word:'rock',status:'rendering'}]}];renderPictureJobs(picturesContext)");
+ assert.equal(h.run('inline.pictureReview.remove.textContent'),'Cancel generation');assert.equal(h.run('inline.pictureReview.remove.disabled'),false);
+ await h.run('inline.pictureReview.remove.onclick()');assert(h.calls.some(call=>call.path==='/teacher/pictures/jobs/active/cancel'));assert.equal(h.get('pictures-panel').open,false);
+ });

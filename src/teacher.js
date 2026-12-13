@@ -12,6 +12,7 @@ let workspaceEdit = null;
 let workspaceSaveTimer;
 const workspaceHomes = new Map();
 let workspaceVocabularySnapshot = '';
+let workspacePictureUpdate = null;
 let workspaceVocabularyOwner = null;
 let workspaceVocabularyList = null;
 let workspaceApproval = null;
@@ -513,6 +514,7 @@ async function revealWorkspaceWord(word,audio=false) {
 
 function renderWorkspaceVocabulary() {
  renderWorkspaceApprovals();
+ if(workspacePictureUpdate?.list===sharing.list)return;
  if (editorInline) return; // Keep unsaved fields and focus intact while audio or generation updates arrive.
  const list = sharing.list, rows = sharing.records || [], host = $('workspace-generated-list');
  const snapshot = JSON.stringify([list?.id, list?.updatedAt, rows, list?.audioStatus,!!workspaceApproval]);
@@ -543,6 +545,7 @@ function renderWorkspaceVocabulary() {
   const body = document.createElement('div'); body.className = 'generated-word-body stack';
   const definition = document.createElement('p'); definition.textContent = row.vocabulary?.definition || row.spelling?.sentence || 'Add a spelling sentence below, or prepare suggestions for the set.';
   body.append(definitionCard(row,definition,{list,context:'teacher'}));
+  if(typeof pictureWordReview==='function')body.append(pictureWordReview(row,list));
   const settings=imageEditControls(row,list);settings.className='generated-word-settings';
   const extras=document.createElement('div');extras.className='generated-extra-audio stack';
   for(const question of row.vocabulary?.clozeQuestions || []){const sentence=document.createElement('p');sentence.className='review-sentence';sentence.textContent='Practice: '+question.sentence.replace(/_{2,}/u,question.answer);extras.append(sentence);}
@@ -611,11 +614,33 @@ async function applyPictureApproval(list,response,revision,active) {
  if(!active() || !sameVocabularyRevision(list,revision))throw Error(VOCABULARY_CHANGED);
  const sameWords=pack.words.length===rows.length && pack.words.every((row,i)=>{const {image:a,...old}=rows[i],{image:b,...next}=row;return JSON.stringify(old)===JSON.stringify(next);});
  if(!sameWords)throw Error('The saved wording changed. Reload saved sets after preserving local edits.');
- await saveVocabulary(list,pack.words,{media:pack.media,packVersion:pack.version,remoteVersion:pack.version,packId:pack.id},undefined,true);
+ const update={list};workspacePictureUpdate=update;
+ try{
+  await saveVocabulary(list,pack.words,{media:pack.media,packVersion:pack.version,remoteVersion:pack.version,packId:pack.id},undefined,true);
+  if(!active())return;
+  list.audioStatus=response.audioStatus;save();sharing.records=pack.words;
+  patchApprovedPictures(list,rows,pack.words);
+  // The picture changed in place; later status refreshes must not rebuild the wording cards.
+  if(workspaceVocabularyOwner===state&&workspaceVocabularyList===list)workspaceVocabularySnapshot=JSON.stringify([list.id,list.updatedAt,pack.words,list.audioStatus,!!workspaceApproval]);
+ }finally{if(workspacePictureUpdate===update)workspacePictureUpdate=null;}
  if(!active())return;
- list.audioStatus=response.audioStatus;save();
- sharing.records=pack.words;renderSharing();renderSetWorkspace();
+ renderSharing();
  if(typeof refreshPictures==='function')await refreshPictures(list);
+}
+function patchApprovedPictures(list,before,rows){
+ if(sharing.list!==list)return;
+ const host=$('workspace-generated-list');
+ for(const row of rows){
+  const card=Array.from(host.children).find(item=>item.dataset.word===row.word);if(!card)continue;
+  card.querySelector('.generated-word-settings')?.refreshPictureRow?.(row);
+  if(before.find(old=>old.word===row.word)?.image?.id===row.image?.id)continue;
+  const definition=card.querySelector('.definition-card'),oldPicture=definition?.querySelector('.definition-picture');
+  if(definition){
+   const next=row.image?pictureButton(row.image,list,'teacher',row.word):null;
+   if(oldPicture){if(next)oldPicture.replaceWith(next);else oldPicture.remove();}else if(next)definition.prepend(next);
+   definition.classList.toggle('without-picture',!row.image);
+  }
+ }
 }
 function validateWorkspaceWords() {
  const name=$('workspace-name').value.trim();

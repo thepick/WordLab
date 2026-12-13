@@ -68,7 +68,7 @@ function pictureButton(image,list,context='practice',word='') {
  for(const node of mediaPictureNodes)if(!node.isConnected){mediaPictureObserver?.unobserve(node);mediaPictureNodes.delete(node);}
  for(const [node,url]of mediaPictures)if(!node.isConnected){releaseMediaURL(url);mediaPictures.delete(node);}
  const button=document.createElement('button'),img=document.createElement('img'),retry=document.createElement('span');
- button.type='button';button.className='definition-picture';button.setAttribute('aria-label','Enlarge image');
+ button.type='button';button.className='definition-picture';button.dataset.imageId=image.id;img.dataset.imageId=image.id;button.setAttribute('aria-label','Enlarge image');
  img.alt=context!=='teacher' && context!=='study' && imageAnswerLeak(image.alt,word)?'Vocabulary illustration':image.alt || 'Vocabulary illustration';img.width=image.width;img.height=image.height;img.loading='lazy';
  retry.className='hint';retry.textContent='Loading image...';button.append(img,retry);
  const epoch=mediaEpoch,scope=mediaScope();let url,blob;
@@ -135,7 +135,7 @@ function imageEditControls(row,list) {
  body.append(file);
  for(const [value,label]of [['sentence','Sentence when available'],['definition','Definition']]){const option=document.createElement('option');option.value=value;option.textContent=label;prompt.append(option);}field('Vocabulary prompt',prompt,row.promptType || 'sentence');
  const remove=document.createElement('button'),message=document.createElement('p');remove.type='button';remove.className='ghost small';remove.textContent='Remove image';remove.hidden=!row.image;message.className='status';message.setAttribute('role','status');const actions=document.createElement('div');actions.className='actions';actions.hidden=!row.image;actions.append(remove);body.append(actions,message);
- const owner=state,token=ai.token,revision=vocabularyRevision(list),scope=mediaScope();
+ const owner=state,token=ai.token,scope=mediaScope();let revision=vocabularyRevision(list),pendingPictureRow;
  const save=async(image)=>{
   if(state!==owner || ai.token!==token || !sameVocabularyRevision(list,revision))throw Error('This set changed. Reopen its image settings.');
   if(editorInline && !canLeaveVocabularyEditor())throw Error('Save or close the wording editor first.');
@@ -144,21 +144,12 @@ function imageEditControls(row,list) {
   await saveVocabulary(list,next,{media:list.media || {display:'practice',tests:false},packVersion:(list.packVersion || 1)+1});await refreshSetWorkspace();
  };
  let saving=false;
- const run=async action=>{if(saving)return;saving=true;prompt.disabled=remove.disabled=file.disabled=true;message.textContent='Saving...';try{await action();message.textContent='Saved privately. Update the student link to share changes.';}catch(e){message.textContent=e.message;}finally{saving=false;prompt.disabled=remove.disabled=file.disabled=false;}};
+ details.refreshPictureRow=next=>{if(saving){pendingPictureRow=next;return;}row=next;revision=vocabularyRevision(list);remove.hidden=actions.hidden=!row.image;};
+ const run=async action=>{if(saving)return;saving=true;prompt.disabled=remove.disabled=file.disabled=true;message.textContent='Saving...';try{await action();message.textContent='Saved privately. Update the student link to share changes.';}catch(e){message.textContent=e.message;}finally{saving=false;prompt.disabled=remove.disabled=file.disabled=false;if(pendingPictureRow){details.refreshPictureRow(pendingPictureRow);pendingPictureRow=null;}}};
  file.onchange=()=>run(async()=>{const chosen=file.files[0];if(!chosen)return;const value=await processTermImage(chosen);if(state!==owner || ai.token!==token)throw Error('Account changed.');await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});
  body.addEventListener('paste',event=>{const pasted=Array.from(event.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));if(!pasted)return;event.preventDefault();run(async()=>{const value=await processTermImage(pasted);await mediaRecord('put',value.image.id,{blob:value.blob},scope);await save(value.image);});});
  prompt.onchange=()=>run(()=>save(row.image));
  remove.onclick=()=>run(()=>save(null));
- if(ai.role==='teacher' && typeof generatePictures==='function') {
-  const feedback=document.createElement('input'),replacement=document.createElement('button'),generation=document.createElement('div');generation.className='image-generation-row';
-  generation.dataset.pictureProgressWord=row.word;generation.dataset.pictureProgressList=list.id;
-  feedback.maxLength=1000;field('Picture generation instructions (optional)',feedback,'',generation);
-  replacement.type='button';replacement.className='secondary small';replacement.textContent=row.image?'Generate replacement picture':'Generate this picture';
-  replacement.setAttribute('data-picture-regenerate','');replacement.dataset.pictureIdleLabel=replacement.textContent;replacement.dataset.pictureActiveLabel=row.image?'Regenerating…':'Generating…';
-  replacement.onclick=()=>{$('pictures-panel').open=true;return generatePictures([row.word],feedback.value.trim());};
-  const progressLabel=document.createElement('p'),progress=document.createElement('progress');progressLabel.className='picture-progress-caption hint';progressLabel.hidden=true;progress.hidden=true;progress.setAttribute('aria-label','Picture processing for '+row.word);
-  generation.append(replacement,progressLabel,progress);body.append(generation);
- }
  const warning=document.createElement('p');warning.className='hint';warning.textContent='Choose a file or paste a copied image while editing here. Review labels in the picture and its description; they should not reveal the answer during practice.';body.append(warning);return details;
 }
 

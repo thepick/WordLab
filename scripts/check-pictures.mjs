@@ -83,7 +83,7 @@ try{
  if(!await page.locator('#workspace-vocabulary').evaluate(e=>e.open))await page.locator('#workspace-vocabulary > summary').click();
  assert.equal(await page.locator('#pictures-panel').evaluate(e=>e.open),false);
  await page.locator('#pictures-generate-main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#pictures-generate-main').disabled);
- assert.match(await page.locator('#pictures-cost').textContent(),/\$0\.50/);
+ assert.match(await page.locator('#pictures-cost').textContent(),/Estimated credit use: 0\.50 USD/);
  const topButtons=await page.locator('.vocabulary-generation-actions').evaluate(el=>{const a=el.querySelector('#ai-generate').getBoundingClientRect(),b=el.querySelector('#pictures-generate-main').getBoundingClientRect();return{aligned:Math.abs(a.top-b.top)<=1};});assert(topButtons.aligned,'Top generation buttons align on desktop');
  const firstSettings=page.locator('.generated-word-settings').first();await firstSettings.locator('summary').click();
  for(const label of ['Image description','Image source','Image credit','Image license'])assert.equal(await firstSettings.getByLabel(label,{exact:true}).count(),0);

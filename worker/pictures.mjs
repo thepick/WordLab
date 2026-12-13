@@ -21,7 +21,7 @@ export class PictureService {
   s.sql.exec('CREATE INDEX IF NOT EXISTS picture_jobs_owner ON picture_jobs(owner,set_id,created)');
   s.sql.exec('CREATE TABLE IF NOT EXISTS picture_rules (owner TEXT NOT NULL,image TEXT NOT NULL,study_only INTEGER NOT NULL,PRIMARY KEY(owner,image))');
  }
- config(identity){const routing=this.s.aiRouteState(identity);return{enabled:this.s.media.enabled() && this.s.env.PICTURE_GENERATION_ENABLED!=='false',keyConfigured:routing.activeProvider!=='unavailable'||routing.directRecheckDue,routing,balance:this.s.usageTracker.summary(identity).balance,models:PICTURE_MODELS,estimatePerPictureUsd:PICTURE_ESTIMATE_USD,budgetNote:'Estimated allowance includes planning, artwork, and automatic review. OpenAI credits are used first; enabled OpenRouter backup uses OpenAI models only after confirmed credit exhaustion. Actual charges may differ. Uncertain paid calls are never retried.'};}
+ config(identity){const routing=this.s.aiRouteState(identity);return{enabled:this.s.media.enabled() && this.s.env.PICTURE_GENERATION_ENABLED!=='false',keyConfigured:routing.activeProvider!=='unavailable'||routing.directRecheckDue,routing,balance:this.s.usageTracker.summary(identity).balance,models:PICTURE_MODELS,estimatePerPictureUsd:PICTURE_ESTIMATE_USD,budgetNote:'Estimated API credit use includes planning, artwork, and automatic review. OpenAI credits are used first; enabled OpenRouter backup uses OpenAI models only after confirmed credit exhaustion. Actual credit use may differ. Uncertain requests are never automatically retried.'};}
  read(owner,id){const row=this.s.one('SELECT value FROM picture_jobs WHERE owner=? AND id=?',owner,id);if(!row)fail(404,'not_found','This picture job is unavailable.');return JSON.parse(row.value);}
  write(job,due=null){this.s.sql.exec('UPDATE picture_jobs SET value=?,due=? WHERE owner=? AND id=?',JSON.stringify(job),due,job.owner,job.id);}
  writeEntry(job,entry,due) {
@@ -47,7 +47,7 @@ export class PictureService {
  }
  async start(identity,input,requestKey) {
   requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
-  requireInput(Number.isInteger(input.maxPictures)&&input.maxPictures>=1&&input.maxPictures<=200 && typeof input.maxCostUsd==='number'&&Number.isFinite(input.maxCostUsd)&&input.maxCostUsd>0&&input.maxCostUsd<=100,'Choose a picture limit and a positive estimated budget up to $100.');
+  requireInput(Number.isInteger(input.maxPictures)&&input.maxPictures>=1&&input.maxPictures<=200 && typeof input.maxCostUsd==='number'&&Number.isFinite(input.maxCostUsd)&&input.maxCostUsd>0&&input.maxCostUsd<=100,'Choose a picture limit and a positive estimated credit allowance up to 100 USD.');
   requireInput(input.feedback===undefined || typeof input.feedback==='string'&&input.feedback.length<=1000&&!/[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.feedback),'Use plain text feedback of up to 1,000 characters.');
   requireInput(input.replaceWords===undefined || Array.isArray(input.replaceWords)&&input.replaceWords.length<=200&&input.replaceWords.every(w=>typeof w==='string'&&w.length<=80),'Choose words to replace explicitly.');
   requireInput(!requestKey || /^[a-zA-Z0-9_.:-]{1,100}$/.test(requestKey),'Use a valid request identifier.');
@@ -64,7 +64,7 @@ export class PictureService {
    const rows=record.pack.words.filter(r=>replace.size?replace.has(r.word):!r.image).slice(0,input.maxPictures);
    requireInput(rows.length,'This selection already has pictures. Choose an individual picture to regenerate.');
    const reserve=Math.round(rows.length*PICTURE_ESTIMATE_USD*1e6)/1e6;
-   requireInput(reserve<=input.maxCostUsd,'The estimated allowance exceeds your budget. Choose fewer pictures or increase the budget.');
+   requireInput(reserve<=input.maxCostUsd,'The credit reservation exceeds your allowance. Choose fewer pictures or increase the credit allowance.');
    const recent=jobs.filter(j=>j.created>s.now()-DAY);if(recent.reduce((n,j)=>n+j.entries.length,0)+rows.length>200)fail(429,'picture_limit','Your daily picture limit has been reached.');
    const used=s.rows('SELECT metadata FROM image_assets WHERE owner=?',owner).reduce((n,r)=>n+JSON.parse(r.metadata).size,0);
    if(used+rows.length*MediaModel.limits.image>Number(s.env.IMAGE_OWNER_QUOTA_MB || 250)*1048576)fail(413,'image_quota','There is not enough image storage for this job. Choose fewer pictures or contact the owner.');
@@ -108,7 +108,7 @@ export class PictureService {
    }
   } catch(error) {
    entry.status=error.code==='picture_stale'?'stale':error.code==='picture_cancelled'?'removed':error.code==='picture_uncertain'?'uncertain':'failed';
-   entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still be charged.':'Picture generation did not complete. Check your OpenAI credits and optional OpenRouter backup, or try this word again.';
+   entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still use credits.':'Picture generation did not complete. Check your OpenAI credits and optional OpenRouter backup, or try this word again.';
   } finally {
    for(const receipt of receiptIds)if(!receipt.finished)s.usageTracker.finish(receipt.id,{errorCode:entry.status==='uncertain'?'picture_uncertain':'picture_incomplete'});
    this.writeEntry(job,entry);this.inFlight.delete(job.id);await s.scheduleAudio();

@@ -565,7 +565,7 @@ test('the actual built app remembers the vocabulary audio toggle across reload a
 
 test('one OpenAI key controls sentences, vocabulary, Marin and file or image extraction',()=>{
  const page=fs.readFileSync('src/page.html','utf8');
- assert.match(page,/for="teacher-openai-key">OpenAI API key[^<]*sentences, vocabulary, Marin audio, and word extraction/);
+ assert.match(page,/for="teacher-openai-key">OpenAI API key[^<]*sentences, vocabulary, Marin audio, pictures, and word extraction/);
  for(const id of ['teacher-openai-status','teacher-delete-openai'])assert(page.includes('id="'+id+'"'));
  for(const removed of ['teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
  assert(page.includes('Each invited teacher needs their own OpenAI API key'));
@@ -591,18 +591,18 @@ test('saved key testing shows only OpenAI for generation and extraction',async()
 });
 
 
-test('usage money formatting retains small costs and distinguishes unavailable estimates',()=>{
- const h=harness();assert.equal(h.run('usageDollars(123456)'), '$0.000123');
- assert.equal(h.run('usageDollars(1)'), '< $0.000001');
+test('usage credit formatting retains small amounts and distinguishes unavailable estimates',()=>{
+ const h=harness();assert.equal(h.run('usageDollars(123456)'), '0.000123 USD');
+ assert.equal(h.run('usageDollars(1)'), '< 0.000001 USD');
  assert.equal(h.run('usageDollars(null)'), 'Unknown');
- assert.equal(h.run('usageDollars(0)'), '$0.000000');
+ assert.equal(h.run('usageDollars(0)'), '0.000000 USD');
 });
 
 function usageFixture(){return {startedAt:1796515200000,pricingDate:'2026-12-06',periods:{today:{nanoUsd:123456,requests:2,unknownRequests:1,inputTokens:10,outputTokens:20},month:{nanoUsd:123456,requests:2,unknownRequests:1},total:{nanoUsd:123456,requests:2,unknownRequests:1}},byFeature:{extraction:{nanoUsd:123456,requests:2,unknownRequests:1}},byProvider:{openai:{nanoUsd:123456,requests:2,unknownRequests:1}},settings:{fallbackEnabled:true,manualBalanceUsd:5,expiresOn:'2027-01-01'},balance:{remainingNanoUsd:4999876544,unknownRequests:1,upperBound:true,expired:false},routing:{activeProvider:'openrouter',reason:'credits_exhausted',directExhausted:true,backupConfigured:true,audioPaused:true}};}
 
 test('usage rendering separates known estimates and unknown attempts with balance coverage warnings',()=>{
  const h=harness();h.context.usage=usageFixture();h.run('renderTeacherUsage(usage)');
- assert.match(h.context.$('teacher-usage-today').textContent,/\$0\.000123.*1 unknown/);
+ assert.match(h.context.$('teacher-usage-today').textContent,/0\.000123 USD estimated API credit use.*1 unpriced/);
  assert.match(h.context.$('teacher-usage-balance').textContent,/upper bound/i);
  assert.match(h.context.$('teacher-usage-route').textContent,/OpenRouter.*credits.*exhausted/i);
  assert.match(h.context.$('teacher-usage-route').textContent,/audio.*paused/i);assert.match(h.context.$('teacher-usage-route').textContent,/backup recordings use OpenAI Alloy/);

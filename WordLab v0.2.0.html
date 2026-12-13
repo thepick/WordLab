@@ -1040,7 +1040,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
  <details id="workspace-vocabulary" class="workspace-section"><summary id="workspace-vocabulary-toggle">Vocabulary <span id="workspace-vocabulary-summary" class="hint">Optional</span></summary><div class="workspace-vocabulary-body stack">
   <div class="stack"><h2>Generate and review vocabulary</h2><p id="workspace-settings-summary" class="hint"></p><p class="hint">Generate definitions, examples, practice sentences, and their audio using your paid AI credits. Existing wording and recordings are kept. Review and approve vocabulary before sharing it.</p><div id="workspace-generation-slot"></div></div>
   <div id="workspace-generated-list" class="stack" aria-label="Generated vocabulary and recordings"></div>
-  <details id="pictures-panel"><summary>Pictures</summary><div class="stack"><label class="checkline"><input id="pictures-enabled" type="checkbox"> Include pictures in student activities</label><p id="images-storage-usage" class="hint" role="status"></p><label for="images-display">Picture activities</label><select id="images-display"><option value="practice">Study and vocabulary practice</option><option value="study">Study only</option><option value="hidden">Hide images</option></select><label class="checkline"><input id="images-tests" type="checkbox"> Also allow images in formal vocabulary tests</label><p class="hint">Images stay hidden during spelling. Uploaded pictures work here too. Save privately, then update the student link to share changes.</p><section id="pictures-generation" class="stack" hidden aria-labelledby="pictures-title"><h3 id="pictures-title">Generate pictures</h3><p class="hint">Optional illustrations for concrete and abstract meanings in grades 5–6. Missing pictures only; existing images are preserved. Save the intended definitions first. Review every candidate before approval. Generating pictures does not turn on picture inclusion.</p><p id="pictures-config" class="hint" role="status"></p><button id="pictures-refresh" type="button" class="ghost small">Refresh picture status</button><div class="picture-budget"><label>Maximum pictures<input id="pictures-max" type="number" min="1" max="200" step="1" value="1"></label><label>Paid budget (USD)<input id="pictures-budget" type="number" min="0.01" step="0.01" value="0.25"></label></div><button id="pictures-generate" type="button" class="secondary" disabled>Generate missing pictures</button><p id="pictures-status" class="status" role="status"></p><div id="pictures-gallery" class="stack"></div></section></div></details>
+  <details id="pictures-panel"><summary>Pictures</summary><div class="stack"><label class="checkline"><input id="pictures-enabled" type="checkbox"> Include pictures in student activities</label><p id="images-storage-usage" class="hint" role="status"></p><label for="images-display">Picture activities</label><select id="images-display"><option value="practice">Study and vocabulary practice</option><option value="study">Study only</option><option value="hidden">Hide images</option></select><label class="checkline"><input id="images-tests" type="checkbox"> Also allow images in formal vocabulary tests</label><p class="hint">Images stay hidden during spelling. Uploaded pictures work here too. Save privately, then update the student link to share changes.</p><section id="pictures-generation" class="stack" hidden aria-labelledby="pictures-title"><h3 id="pictures-title">Generate pictures</h3><p class="hint">Optional illustrations for concrete and abstract meanings in grades 5–6. Missing pictures only; existing images are preserved. Save the intended definitions first. Review every candidate before approval. Generating pictures does not turn on picture inclusion.</p><p id="pictures-config" class="hint" role="status"></p><button id="pictures-refresh" type="button" class="ghost small">Refresh picture status</button><div class="picture-budget"><label>Maximum pictures<input id="pictures-max" type="number" min="1" max="200" step="1" value="1"></label><label>Credit allowance (USD)<input id="pictures-budget" type="number" min="0.01" step="0.01" value="0.25"></label></div><button id="pictures-generate" type="button" class="secondary" disabled>Generate missing pictures</button><p id="pictures-status" class="status" role="status"></p><div id="pictures-gallery" class="stack"></div></section></div></details>
   <div class="workspace-approval-bar"><p id="workspace-review-count" class="hint" role="status" tabindex="-1"></p><div class="actions"><button id="workspace-edit-vocabulary" type="button" class="secondary">Edit vocabulary</button><button id="workspace-approve-all" type="button">Approve all</button></div></div>
   <div id="workspace-review" hidden aria-label="Vocabulary review"></div>
  </div></details>
@@ -1078,7 +1078,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="speech-rate">Local playback speed <span id="rate-label">0.85</span></label><input id="speech-rate" aria-describedby="device-rate-help" type="range" min="0.5" max="1.2" step="0.05"><div id="device-rate-help" class="hint">Changes device speech and recordings saved on this device. Use Listen slowly for shared recordings.</div></div>
   </div><div class="actions"><button id="preview-voice" class="ghost small">Preview device voice</button></div></div><div class="actions"><a id="offline-download" href="WordLab%20v0.2.0.html" download>Download offline app</a></div>
  </details>
- <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build c6debd283a76</span></div><button id="done-tools">Close</button></div>
+ <div class="row between tools-footer"><div><p id="tools-save-help" class="hint">Local practice settings save automatically. API keys have their own Save button.</p><span id="tools-version" class="hint">WordLab v0.2.0</span><span id="release-build" class="hint">Build 40e7b9589a0a</span></div><button id="done-tools">Close</button></div>
 </div></dialog><dialog id="create-list-dialog" class="tools-dialog create-list-dialog" aria-labelledby="create-list-title"><form id="create-list-form" class="tools-panel create-list-form">
  <div class="create-list-body">
   <div class="tools-heading"><h1 id="create-list-title">Create a word list</h1><p id="create-list-intro" class="subhead">Name your list, choose how to add words, then review and save.</p></div>
@@ -1095,7 +1095,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
     <div class="actions"><button id="word-list-clear" type="button" class="ghost" hidden>Clear source</button><button id="word-list-return" type="button" class="ghost" hidden>Return to words</button></div>
    </div>
    <figure id="word-list-source-figure" hidden><img id="word-list-source-image" alt="Workbook screenshot to check against the extracted words"><figcaption>Source screenshot</figcaption></figure>
-  <p id="word-list-cost" class="hint" hidden>Extract words uses OpenAI through your saved OpenAI key and paid credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
+  <p id="word-list-cost" class="hint" hidden>Extract words uses OpenAI through your saved OpenAI key and API credits. The source is sent to OpenAI for analysis and is not saved with the set. Each retry may use additional credits.</p>
    <div class="actions"><button id="word-list-extract" type="button" class="secondary" data-source-ready="false" aria-describedby="word-list-cost" hidden>Extract words</button></div>
    <div id="word-list-review" class="row between" hidden><p class="hint">Review your words against the source. Changes stay in this draft until you save.</p><button id="word-list-change" type="button" class="ghost small">Change source</button></div>
   </section>
@@ -1103,7 +1103,7 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
   <div id="word-list-preview" class="word-list-preview">
    <div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help word-list-uncertain" required></textarea><p id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</p><p id="word-list-uncertain" class="hint"></p></div>
   </div>
-  <p id="create-list-save-cost" class="hint" hidden>Saving word changes prepares paid AI recordings. Existing recordings are reused. Student links change only when you publish or update them.</p>
+  <p id="create-list-save-cost" class="hint" hidden>Saving word changes prepares AI recordings using API credits. Existing recordings are reused. Student links change only when you publish or update them.</p>
   <div class="actions"><button id="save-list-draft" type="submit">Create this list</button></div>
   <details id="create-list-word-tools"><summary>Other import and export options</summary><div class="actions"><button id="create-import-terms" type="button" class="secondary">Import Set</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><button id="copy-list" type="button" class="ghost">Copy as CSV</button></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p></details>
   <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
@@ -1193,12 +1193,12 @@ body[data-teacher-shell=true] .teacher-shell > main { container-type:inline-size
    <div><label for="teacher-openai-key">OpenAI API key · sentences, vocabulary, Marin audio, pictures, and word extraction <span id="teacher-openai-status"></span></label><input id="teacher-openai-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved key"></div>
    <div><label for="teacher-openrouter-key">OpenRouter key · OpenAI backup <span id="teacher-openrouter-status"></span></label><input id="teacher-openrouter-key" type="password" autocomplete="off" placeholder="Leave blank to keep your saved OpenRouter key"></div>
    <details id="teacher-key-options"><summary>Remove saved keys</summary><div class="stack"><label class="checkline"><input id="teacher-delete-openai" type="checkbox"> Remove saved OpenAI key</label><label class="checkline"><input id="teacher-delete-openrouter" type="checkbox"> Remove saved OpenRouter key</label></div></details>
-   <p class="hint">Each invited teacher needs their own OpenAI API key for paid sentences, vocabulary, Marin recordings, pictures, and word extraction from files or images. The site owner can use the server-configured key. Direct OpenAI is used first. An optional OpenRouter key funds backup with OpenAI models for pictures, text, and audio after verified direct credit exhaustion. Rate limits do not switch providers. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
+   <p class="hint">Each invited teacher needs their own OpenAI API key for sentences, vocabulary, Marin recordings, pictures, and word extraction from files or images. The site owner can use the server-configured key. Direct OpenAI is used first. An optional OpenRouter key funds backup with OpenAI models for pictures, text, and audio after verified direct credit exhaustion. Rate limits do not switch providers. Key saved does not mean verified; use Test saved keys. Saving keys makes no generation request.</p>
    <div class="actions"><button id="teacher-keys-save" type="submit">Save API keys</button><button id="teacher-test-keys" type="button" class="secondary">Test saved keys</button></div>
   </form><p id="teacher-account-status" class="status" role="status"></p>
  </section>
  <section id="teacher-usage" class="tool-section stack" hidden aria-labelledby="teacher-title">
-  <p class="hint">Estimated WordLab costs in USD for this teacher only. Other apps and other users sharing your provider organization are not tracked. Prior usage is not backfilled. This is not your actual account balance or an automatic reading of your OpenAI grant.</p>
+  <p class="hint">Estimated API credit use for this teacher only. API credit is measured in USD and may come from your monthly allowance or a purchased balance. Other apps and other users sharing your provider organization are not tracked. Prior usage is not backfilled. This is not your actual account balance or an automatic reading of your OpenAI grant.</p>
   <div class="actions"><button id="teacher-usage-refresh" type="button" class="secondary">Refresh WordLab usage</button><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">OpenAI Billing</a><a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">OpenAI Usage</a></div>
   <dl><dt>Today (UTC)</dt><dd id="teacher-usage-today"></dd><dt>This month (UTC)</dt><dd id="teacher-usage-month"></dd><dt>Since tracking began (UTC)</dt><dd id="teacher-usage-total"></dd></dl>
   <p id="teacher-usage-coverage" class="hint"></p>
@@ -9079,13 +9079,13 @@ async function refreshTeacherAccounts() {
 
 function usageDollars(nanoUsd) {
  if(typeof nanoUsd!=='number' || !Number.isFinite(nanoUsd) || nanoUsd<0)return 'Unknown';
- if(nanoUsd>0 && nanoUsd<1000)return '< $0.000001';
- return '$'+(nanoUsd/1e9).toFixed(6);
+ if(nanoUsd>0 && nanoUsd<1000)return '< 0.000001 USD';
+ return (nanoUsd/1e9).toFixed(6)+' USD';
 }
 function usageAggregate(row) {
  if(!row)return 'Unknown';
  const cost=row.nanoUsd===0 && row.requests>0 && row.unknownRequests>=row.requests?'Unknown':usageDollars(row.nanoUsd);
- return cost+' estimated known cost · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unknown-cost attempts';
+ return cost+' estimated API credit use · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unpriced attempts';
 }
 function clearTeacherUsage() {
  for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-direct-check','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
@@ -9095,7 +9095,7 @@ function clearTeacherUsage() {
 function renderTeacherUsage(usage) {
  for(const period of ['today','month','total'])$('teacher-usage-'+period).textContent=usageAggregate(usage.periods?.[period]);
  const started=Number.isFinite(usage.startedAt)?new Date(usage.startedAt).toISOString().slice(0,10):'unknown';
- $('teacher-usage-coverage').textContent='Tracking began '+started+' (UTC). Pricing date: '+(usage.pricingDate || 'unknown')+'. Unknown-cost attempts are not included in known costs; missing receipts and unsupported pricing are never counted as free.';
+ $('teacher-usage-coverage').textContent='Tracking began '+started+' (UTC). Pricing date: '+(usage.pricingDate || 'unknown')+'. Unpriced attempts are excluded from the credit-use total; missing receipts and unsupported pricing are never counted as free.';
  for(const [name,key] of [['features','byFeature'],['providers','byProvider']]) {
   const host=$('teacher-usage-'+name);host.replaceChildren();
   for(const [label,row] of Object.entries(usage[key] || {})){const item=document.createElement('li');item.textContent=label+': '+usageAggregate(row);host.append(item);}
@@ -9112,7 +9112,7 @@ function renderTeacherUsage(usage) {
  $('teacher-balance-usd').value=usage.settings?.manualBalanceUsd ?? '';
  $('teacher-balance-expiry').value=usage.settings?.expiresOn || '';
  const balance=usage.balance;
- $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unknown-cost attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
+ $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unpriced attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
  $('teacher-usage-direct').disabled=!route.directExhausted;
 }
 async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {
@@ -10932,17 +10932,17 @@ function renderPictureActions(ctx){
  button.hidden=false;button.textContent=working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
  const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !count || !Number.isFinite(estimate) || !Number.isFinite(budget) || budget<estimate || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
  button.disabled=$('pictures-generate').disabled=!!disabled;
- cost.textContent=!ctx.config?'Checking image cost…':!missing.length?'No missing images':count&&rate>0?'Estimated cost: $'+estimate.toFixed(2):'Choose a valid picture limit';
+ cost.textContent=!ctx.config?'Checking image credit use…':!missing.length?'No missing images':count&&rate>0?'Estimated credit use: '+estimate.toFixed(2)+' USD':'Choose a valid picture limit';
  const balance=ctx.config?.balance,remaining=balance?.remainingNanoUsd;
  if(ctx.config&&count&&rate>0){
   if(balance?.expired)cost.textContent+=' · Credit checkpoint expired; refresh it in Usage.';
   else if(remaining===null||remaining===undefined)cost.textContent+=' · Add a credit checkpoint in Usage to compare with remaining OpenAI credits.';
   else if(remaining===0)cost.textContent+=' · OpenAI: no credits remaining in checkpoint (estimate).';
-  else cost.textContent+=' · OpenAI checkpoint: at most $'+(remaining/1e9).toFixed(2)+' remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
-  if(balance?.unknownRequests)cost.textContent+=' Actual balance may be lower: unpriced requests.';
+  else cost.textContent+=' · OpenAI checkpoint: at most '+(remaining/1e9).toFixed(2)+' USD of API credit remaining; '+(estimate/(remaining/1e9)*100).toFixed(1)+'% of that estimate.';
+  if(balance?.unknownRequests)cost.textContent+=' Actual credit balance may be lower: unpriced requests.';
   if(ctx.config.routing?.activeProvider==='openrouter')cost.textContent+=' OpenRouter backup active; its balance is separate.';
  }
- cost.title='Conservative allowance for up to '+count+' missing images, including planning and review. Actual provider charges may differ.';
+ cost.title='Conservative allowance for up to '+count+' missing images, including planning and review. Actual credit use may differ.';
 }
 async function refreshPictureActions(ctx){
  const stamp=ctx.list.updatedAt,request=ctx.actionRead=(ctx.actionRead || 0)+1,rows=await loadVocabulary(ctx.list);
@@ -10959,7 +10959,7 @@ async function refreshPictures(list){
  try{
   const config=await service('/teacher/pictures/config',{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.config=config;
   const estimate=Number(config.estimatePerPictureUsd);
-  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenAI key in API keys to generate pictures. Saving a key makes no paid request.': 'Optional paid pictures: planning, illustration, and review use OpenAI credits first. OpenRouter backup also uses OpenAI models. '+(estimate>0?'Estimated reserve: $'+estimate.toFixed(2)+' per picture. ':'')+(config.budgetNote || 'Actual charges can vary. The budget limits reserved calls, not a guaranteed final invoice.');
+  $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenAI key in API keys to generate pictures. Saving a key makes no paid request.': 'Picture planning, illustration, and review use OpenAI credits first. OpenRouter backup also uses OpenAI models. '+(estimate>0?'Estimated credit reservation: '+estimate.toFixed(2)+' USD per picture. ':'')+(config.budgetNote || 'Actual credit use can vary. The allowance limits reservations, not final provider usage.');
   $('pictures-generate').disabled=!config.enabled || !config.keyConfigured;
   if(estimate>0){const count=Math.min(200,list.words?.length || 1);$('pictures-budget').value=(estimate*count).toFixed(2);$('pictures-max').value=String(count);}
   await refreshPictureActions(ctx);
@@ -10978,7 +10978,7 @@ async function generatePictures(replaceWords,feedback=''){
   picturesClean(ctx.list);if(!ctx.config?.enabled || !ctx.config.keyConfigured)throw Error('Configure your OpenAI picture key or credit-exhaustion backup first.');
   const maxPictures=Number($('pictures-max').value),maxCostUsd=Number($('pictures-budget').value);
   if(!Number.isInteger(maxPictures) || maxPictures<1 || maxPictures>200)throw Error('Choose a whole-number picture limit from 1 to 200.');
-  if(!Number.isFinite(maxCostUsd) || maxCostUsd<=0)throw Error('Enter a positive dollar budget before generating pictures.');
+  if(!Number.isFinite(maxCostUsd) || maxCostUsd<=0)throw Error('Enter a positive credit allowance (USD) before generating pictures.');
   ctx.busy=true;renderPictureActions(ctx);
   const stamp=ctx.list.updatedAt;const rows=await loadVocabulary(ctx.list);if(!picturesActive(ctx))return;
   if(ctx.list.updatedAt!==stamp)throw Error('This set changed. Review and save the intended definitions again.');
@@ -11001,7 +11001,7 @@ function renderPictureJobs(ctx){
  host.replaceChildren();
  for(const job of ctx.jobs){
   const section=document.createElement('section');section.className='picture-job stack';const title=document.createElement('h3');title.textContent='Picture request · '+job.status;section.append(title);
-  const budget=document.createElement('p');budget.className='hint';budget.textContent='Reserved $'+Number(job.reservedCostUsd || 0).toFixed(2)+' · budget $'+Number(job.maxCostUsd || 0).toFixed(2);section.append(budget);
+  const budget=document.createElement('p');budget.className='hint';budget.textContent='Credit reservation: '+Number(job.reservedCostUsd || 0).toFixed(2)+' USD · allowance: '+Number(job.maxCostUsd || 0).toFixed(2)+' USD';section.append(budget);
   if(['queued','running'].includes(job.status)){const cancel=document.createElement('button');cancel.type='button';cancel.className='ghost small';cancel.textContent='Cancel remaining pictures';cancel.onclick=()=>pictureJobAction(ctx,job,'cancel');section.append(cancel);}
   for(const entry of job.entries || []){
    const card=document.createElement('article');card.className='picture-candidate stack';card.dataset.key=job.id+':'+entry.word;
@@ -11029,7 +11029,7 @@ async function pictureJobAction(ctx,job,action,word){
    if(!sameVocabularyRevision(ctx.list,revision))throw Error('Picture approved privately, but this browser changed. Reload saved sets after saving your edits.');
    await applyPictureApproval(ctx.list,response,revision,()=>picturesActive(ctx));
    if(!picturesActive(ctx))return;pictureStatus('Picture approved and saved privately. Choose whether to include pictures, then update the student link.');
-  }else pictureStatus(action==='remove'?'Candidate removed. Existing set pictures are unchanged.':'Remaining pictures canceled. Completed calls may still be charged.');
+  }else pictureStatus(action==='remove'?'Candidate removed. Existing set pictures are unchanged.':'Remaining pictures canceled. Completed calls may still use credits.');
   await pollPictures(ctx);
  }catch(error){if(picturesActive(ctx))pictureStatus(error.message);}
  finally{if(picturesActive(ctx)){ctx.busy=false;renderPictureJobs(ctx);}}

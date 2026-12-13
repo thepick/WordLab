@@ -1037,13 +1037,13 @@ async function refreshTeacherAccounts() {
 
 function usageDollars(nanoUsd) {
  if(typeof nanoUsd!=='number' || !Number.isFinite(nanoUsd) || nanoUsd<0)return 'Unknown';
- if(nanoUsd>0 && nanoUsd<1000)return '< $0.000001';
- return '$'+(nanoUsd/1e9).toFixed(6);
+ if(nanoUsd>0 && nanoUsd<1000)return '< 0.000001 USD';
+ return (nanoUsd/1e9).toFixed(6)+' USD';
 }
 function usageAggregate(row) {
  if(!row)return 'Unknown';
  const cost=row.nanoUsd===0 && row.requests>0 && row.unknownRequests>=row.requests?'Unknown':usageDollars(row.nanoUsd);
- return cost+' estimated known cost · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unknown-cost attempts';
+ return cost+' estimated API credit use · '+row.requests+' requests · '+(row.inputTokens ?? 'unknown')+' input / '+(row.outputTokens ?? 'unknown')+' output reported tokens · '+row.unknownRequests+' unpriced attempts';
 }
 function clearTeacherUsage() {
  for(const id of ['teacher-usage-today','teacher-usage-month','teacher-usage-total','teacher-usage-coverage','teacher-usage-route','teacher-usage-direct-check','teacher-usage-balance','teacher-usage-status'])$(id).textContent='';
@@ -1053,7 +1053,7 @@ function clearTeacherUsage() {
 function renderTeacherUsage(usage) {
  for(const period of ['today','month','total'])$('teacher-usage-'+period).textContent=usageAggregate(usage.periods?.[period]);
  const started=Number.isFinite(usage.startedAt)?new Date(usage.startedAt).toISOString().slice(0,10):'unknown';
- $('teacher-usage-coverage').textContent='Tracking began '+started+' (UTC). Pricing date: '+(usage.pricingDate || 'unknown')+'. Unknown-cost attempts are not included in known costs; missing receipts and unsupported pricing are never counted as free.';
+ $('teacher-usage-coverage').textContent='Tracking began '+started+' (UTC). Pricing date: '+(usage.pricingDate || 'unknown')+'. Unpriced attempts are excluded from the credit-use total; missing receipts and unsupported pricing are never counted as free.';
  for(const [name,key] of [['features','byFeature'],['providers','byProvider']]) {
   const host=$('teacher-usage-'+name);host.replaceChildren();
   for(const [label,row] of Object.entries(usage[key] || {})){const item=document.createElement('li');item.textContent=label+': '+usageAggregate(row);host.append(item);}
@@ -1070,7 +1070,7 @@ function renderTeacherUsage(usage) {
  $('teacher-balance-usd').value=usage.settings?.manualBalanceUsd ?? '';
  $('teacher-balance-expiry').value=usage.settings?.expiresOn || '';
  const balance=usage.balance;
- $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unknown-cost attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
+ $('teacher-usage-balance').textContent=balance?.expired?'The manual credit checkpoint has expired. No remaining-credit estimate is shown.':balance?.remainingNanoUsd===null || balance?.remainingNanoUsd===undefined?'No manual credit checkpoint. Check OpenAI Billing for your actual account balance.':'Estimated credit remaining: at most '+usageDollars(balance.remainingNanoUsd)+' (upper bound), not your actual account balance. Unpriced attempts, other apps, other users, grant expiration, and untracked usage can make the true balance lower.';
  $('teacher-usage-direct').disabled=!route.directExhausted;
 }
 async function loadTeacherUsage({path='/teacher/usage',method='GET',body}={}) {

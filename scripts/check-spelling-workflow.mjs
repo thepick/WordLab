@@ -160,10 +160,16 @@ async function archives(){
  }
 }
 async function student(link){
+ const start=requests.length;
  const p=await profile(390);
+ await p.goto(origin+'/practice/');
+ await p.getByText('Open a practice set',{exact:true}).waitFor();
+ await p.goto(origin+'/practice/?preview=1#pack='+packId+'&draft=expired');
+ await p.getByText('Preview unavailable',{exact:true}).waitFor();
  await p.goto(link);await p.click('#shared-start');await p.waitForSelector('#practice-screen');
  await p.waitForSelector('#answer-input:enabled');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.ok(requests.slice(start).every(([,url])=>!/^\/api\/(teacher|admin)/.test(url)));
  return p;
 }
 try{

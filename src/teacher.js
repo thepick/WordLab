@@ -1,8 +1,6 @@
 const TEACHER_SESSION_KEY='wordlab.teacher-session.v1';
 const CLASS_RECOVERY = 'class-generation-recovery';
 const GENERATION_KEY = 'spell.generation.v1';
-const ONLINE_CONFIG = document.body.dataset.entry !== 'offline' && ['localhost','127.0.0.1'].includes(location.hostname)
- ? location.origin : 'https://wordlab.mtomlinson.ca';
 let ai = {root: '', token: '', role: '', config: {}, job: null, listId: '', published: '', generation: 0};
 let sharing = {list:null, records:null};
 let publishing = false;
@@ -1205,33 +1203,8 @@ function teacherStatus(message) {
  $('teacher-signin-status').textContent = message;
 }
 
-function serviceOrigin(value) {
- const url = new URL(value);
- if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) ||
-     url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-  throw Error('Enter an HTTPS service origin with no path.');
- }
- return url.origin;
-}
-
-async function service(path, {root = ai.root, token = ai.token, method = 'GET', body, requestId, audio = false} = {}) {
- const headers = {Accept: audio ? 'audio/wav' : 'application/json'};
- if (token) headers.Authorization = 'Bearer ' + token;
- if (body) headers['Content-Type'] = 'application/json';
- if (requestId) headers['Idempotency-Key'] = requestId;
- const response = await fetch(root + '/api' + path, {
-  method, headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit',
-  cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(45000)
- });
- if (audio && response.ok && response.headers.get('Content-Type') === 'audio/wav') return response.arrayBuffer();
- let payload;
- try { payload = await response.json(); } catch (error) { throw Error('The service returned an invalid response.'); }
- if (!response.ok) {
-  const error = Error(payload?.error?.message || 'The service could not complete the request.');
-  error.status = response.status;
-  throw error;
- }
- return payload;
+function service(path, options) {
+ return createServiceClient({root:ai.root,getToken:root=>root===ai.root ? ai.token : '',fetch})(path,options);
 }
 
 function saveJob() {

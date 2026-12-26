@@ -30,6 +30,7 @@ function resetMediaUI(){
  if($('image-viewer')?.open)$('image-viewer').close();
 }
 async function digestBlob(blob){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');}
+// @author
 async function processTermImage(file,metadata={}) {
  if(!file || file.size>MediaModel.limits.original || !file.size)throw Error('Choose an image of 10 MB or smaller.');
  const bytes=new Uint8Array(await file.arrayBuffer());
@@ -51,11 +52,14 @@ async function processTermImage(file,metadata={}) {
   return {image,blob};
  }finally{bitmap.close();}
 }
+// @end
 async function imageBlob(image,list,scope=mediaScope()) {
  const cached=await mediaRecord('get',image.id,undefined,scope);if(cached?.blob)return cached.blob;
  let path,root,token='';
  if(list?.sharedOrigin){root=list.sharedOrigin;path='/packs/'+encodeURIComponent(list.packId)+'/images/'+list.packVersion+'/'+image.id;token=ai.role==='class'?ai.token:'';}
+// @author
  else if(ai.role==='teacher' && ai.token){root=ai.root;token=ai.token;path='/teacher/images/'+image.id;}
+// @end
  else throw Error('This image is not saved on this device. Connect to WordLab or import the complete ZIP.');
  const response=await fetch(root+'/api'+path,{headers:token?{Authorization:'Bearer '+token}:{},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('The image could not be loaded. Check your connection and retry.');
@@ -103,6 +107,7 @@ function renderStudyImage(study,card,reverse) {
  if(show)host.append(pictureButton(row.image,study.list,'study',row.word));
  $('study-definition-card').classList.toggle('without-picture',!show);
 }
+// @author
 function renderEditorImage(row,list){const host=$('vocab-review-picture');host.replaceChildren();host.hidden=!row?.image;$('vocab-review-card').classList.toggle('without-picture',!row?.image);if(row?.image)host.append(pictureButton(row.image,list,'teacher',row.word));}
 async function ensureTeacherImages(pack,{root,token,owner}) {
  const images=[...new Map(pack.words.filter(r=>r.image).map(r=>[r.image.id,r.image])).values()];if(!images.length)return;
@@ -338,6 +343,7 @@ async function downloadImportExample(zip) {
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));files[name+'.png']=new Uint8Array(await blob.arrayBuffer());
  }downloadBlob('WordLab example with images.zip',await zipBlob(files));
 }
+// @end
 async function downloadOfflineImages() {
  const review=typeof sharedReview!=='undefined' && sharedReview,current=()=>!review || sharedReview===review;
  const list=review ? findPackList(review.pack.id,review.origin) : selectedList(),rows=review ? review.pack.words : list?await loadVocabulary(list):null;
@@ -346,6 +352,7 @@ async function downloadOfflineImages() {
  if(current())target.textContent=n+' images saved on this device. Keep the set here, or export a complete ZIP for the offline app.';
 }
 function initMediaUI() {
+// @author
  const report=async action=>{try{await action();}catch(e){$('terms-import-status').textContent=e.message;status(e.message);}};
  for(const id of ['import-terms','workspace-import-terms','create-import-terms'])$(id).onclick=openTermImport;
  $('terms-close').onclick=()=>{if(termImport?.rows.length && !confirm('Discard this import preview? Your saved sets will stay as they are.'))return;termImport=null;show(termImportReturn);$(termImportReturn==='prepare-share-screen'?'workspace-nav-terms':'import-terms').focus();};
@@ -361,8 +368,11 @@ function initMediaUI() {
  $('terms-example-zip').onclick=()=>report(()=>downloadImportExample(true));
  $('export-images').onclick=()=>report(exportSetImages);
  $('images-offline').onclick=()=>report(downloadOfflineImages);
+// @end
  $('shared-images-offline').onclick=()=>{const review=sharedReview;return downloadOfflineImages().catch(e=>{if(sharedReview===review)$('shared-images-offline-status').textContent=e.message;});};
  $('image-viewer-close').onclick=()=>$('image-viewer').close();$('image-viewer').addEventListener('close',()=>{$('image-viewer-image').removeAttribute('src');releaseMediaURL(imageViewerURL);imageViewerURL=null;imageViewerOrigin?.focus();});
+// @author
  for(const id of ['images-display','images-tests'])$(id).onchange=()=>report(async()=>{const list=selectedList();if(!list)return;const rows=await loadVocabulary(list);await saveVocabulary(list,rows,{media:{display:$('images-display').value,tests:$('images-tests').checked},packVersion:(list.packVersion || 1)+1});await refreshSetWorkspace();});
  if(typeof initSetTransfers==='function')initSetTransfers();
+// @end
 }

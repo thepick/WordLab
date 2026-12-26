@@ -3,12 +3,12 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
-const sources = ['media-model','spelling','vocabulary','imports','media', 'practice-order', 'learning', 'set-archive', 'generation-settings', 'library', 'library-ui', 'state', 'dictation', 'coach', 'dictation-ui', 'teacher', 'set-transfer', 'shared-review','word-list-import','word-list-upload','pictures'];
+const sources = ['media-model','spelling','vocabulary','imports','media', 'practice-order', 'learning', 'set-archive', 'generation-settings', 'library', 'library-ui', 'state', 'dictation', 'coach', 'dictation-ui', 'service-client', 'teacher', 'set-transfer', 'shared-review','word-list-import','word-list-upload','pictures'];
 const zipWorkerSource = read('src/vendor/fflate.js')+'\n'+read('src/imports.js')+'\nonmessage = function(e){try{postMessage({files:TermImports.inflate(e.data,fflate)});}catch(error){postMessage({error:error.message});}}';
 const modules = 'const ZIP_WORKER_SOURCE = '+JSON.stringify(zipWorkerSource)+';\n'+'const fflate = (()=>{const self={};'+read('src/vendor/fflate.js')+';return self.fflate;})();\n'+read('src/vendor/qrcode.js') + '\n' + sources.map(file => read('src/' + file + '.js')).join('\n');
 const code = read('src/app.js')
   .replace('// BUILD:MODULES', () => modules)
-  .replace('// BUILD:STARTUP', 'initCoach();initMediaUI();initPicturesUI();');
+  .replace('// BUILD:STARTUP', read('src/teacher-entry.js').trim().replaceAll('\n',''));
 let page = read('src/page.html').replace('<!-- BUILD:STYLE -->', () => read('src/styles.css'))
   .replace('<!-- BUILD:SCRIPT -->', () => code)
   .replace('@@BRAND_ICON@@', () => fs.readFileSync(path.join(root, 'favicon.ico')).toString('base64'));
@@ -17,6 +17,10 @@ page = page.replace('@@BUILD_ID@@',buildId);
 const entry = (html, kind) => html.replace('<body>', `<body data-entry="${kind}">`);
 const student = page.replace(/(<link rel="(?:icon|apple-touch-icon|manifest)"[^\n]*?href=")/g, '$1../');
 const offline = page.replace(/^<link rel="(?:icon|apple-touch-icon|manifest)"[^\n]*\n/gm, '');
+if(process.argv[2]==='--spelling-trial'){
+  require('./build-spelling.cjs')({root,read,dir:process.argv[3],teacher:entry(page,'teacher'),sources});
+  return;
+}
 const outputs = { 'index.html': entry(page, 'teacher'), 'practice/index.html': entry(student, 'student'),
  'WordLab v0.2.0.html': entry(offline, 'offline') };
 outputs['release.json'] = JSON.stringify({buildId,assets:Object.fromEntries(Object.entries(outputs).map(([file,content])=>

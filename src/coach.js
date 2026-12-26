@@ -47,6 +47,7 @@ async function loadVocabulary(list) {
  return list.words.map(word => ({...records.get(wordKey(word)),word,vocabulary:records.get(wordKey(word))?.vocabulary || null}));
 }
 
+// @author
 function removeVocabulary(list) {
  if (list.vocabKey) getStore(list.vocabBackend).then(store => store.remove(recordKey(list))).catch(() => {});
 }
@@ -73,7 +74,9 @@ function selectedRecords() {
  return selectedWords().map(word => records.get(word) || {word, vocabulary: null});
 }
 
+// @end
 function coachOptions() {
+ if(entryPage==='student')return {roundSize:state.settings.roundSize,retypeOnMiss:state.settings.retypeOnMiss,allowVariants:state.settings.allowVariants};
  return {
   mode: $('learning-mode').value,
   type: $('learning-type').value,
@@ -87,6 +90,7 @@ function coachOptions() {
  };
 }
 
+// @author
 function updateCoachSetup() {
  const list = selectedList(), options = coachOptions(), records = selectedRecords();
  updateTeacherSelection(list, vocabCache.records);
@@ -112,10 +116,12 @@ function updateCoachSetup() {
  }
 }
 
+// @end
 function learningProgress(list) {
  return state.learning[list.id] || dictionary();
 }
 
+// @author
 async function beginCoach() {
  settingsChanged();
  const options = coachOptions(), list = selectedList(), records = selectedRecords();
@@ -157,6 +163,7 @@ async function beginCoach() {
  } catch (error) { status(error.message); }
 }
 
+// @end
 function beginLearning(list, records, options, dueLists, entryDelay=0) {
  if (options.type === 'practice') options = {...options, phasedVocabulary:true, sequentialPractice:true};
  const session = Learning.createSession(records, options, dueLists ? dueLists.progress : learningProgress(list));
@@ -711,12 +718,15 @@ async function saveVocabulary(list, records, metadata, commit, localOnly=false) 
   throw error;
  }
  if (before) getStore(beforeBackend).then(oldStore => oldStore.remove(before)).catch(() => {});
- renderSetup();
+ if(entryPage!=='student')renderSetup();
+// @author
  if (!localOnly && ai.role === 'teacher' && ai.token && !restoringTeacherSets) await autosaveTeacherSet(list);
+// @end
  if (state !== owner) throw Error('This workspace changed. Sign in again to continue.');
  return writtenRevision;
 }
 
+// @author
 function previewPack(pack) {
  pendingPackCreation=typeof libraryEnabled==='function' && libraryEnabled()?{folderId:libraryDestination()}:null;
  pendingPack = Vocabulary.validatePack(pack);
@@ -726,15 +736,18 @@ function previewPack(pack) {
  $('pack-preview').showModal();
 }
 
+// @end
 async function importPack(pack, origin, creation) {
  const owner = state,token=ai.token,root=ai.root;
  const selectOnImport=!restoringTeacherSets;
  let list = findPackList(pack.id, origin);
  const fresh = !list;let creating=fresh && !!creation;
+// @author
  if(creating && ai.role==='teacher' && token){
   try{await service('/teacher/sets/'+encodeURIComponent(Dictation.canonicalPackId(pack.id)),{root,token});creating=false;}catch(error){if(error.status!==404)throw error;}
   if(state!==owner || ai.token!==token || ai.root!==root)throw Error('The workspace changed. Import cancelled.');
  }
+// @end
  const before = list && structuredClone({progress: state.progress[list.id], learning: state.learning[list.id],
   familiar: state.familiar[list.id], selection: state.settings.selected[list.id]});
  const previousListId = listId;
@@ -747,7 +760,7 @@ async function importPack(pack, origin, creation) {
   const plan = Vocabulary.planPackUpdate(current, pack);
   if (plan.action === 'older' || plan.action === 'unchanged') {
    if (origin && !list.sharedOrigin) { list.sharedOrigin = origin; save(); }
-   if(selectOnImport)listId = list.id; renderSetup(); return creation?{message:'This pack is already up to date.',created:false,localId:list.id}:'This pack is already up to date.';
+   if(selectOnImport)listId = list.id; if(entryPage!=='student')renderSetup(); return creation?{message:'This pack is already up to date.',created:false,localId:list.id}:'This pack is already up to date.';
   }
   for (const key of [...plan.changedWords, ...plan.removedWords]) {
    const data = state.learning[list.id]?.[key];
@@ -789,6 +802,7 @@ async function importPack(pack, origin, creation) {
  const message='Imported “'+pack.name+'”.';return creation?{message,created:creating,localId:list.id}:message;
 }
 
+// @author
 async function exportFullBackup() {
  const owner = state, token = ai.token, snapshot = structuredClone(state), historyStore = getStore('indexedDB');
  const packs = [];
@@ -1117,13 +1131,16 @@ async function openVocabularyEditor(filter = '', inline = false, preferred = '')
  } catch (error) { if (current()) status(error.message); }
 }
 
+// @end
 function initCoach() {
  for(const id of ['learning-autoplay','study-autoplay'])$(id).onclick=toggleVocabularyAutoplay;
+// @author
  for (const id of ['learning-mode', 'learning-difficulty', 'learning-type', 'test-per-word', 'test-choices', 'test-audio-replay']) {
   $(id).addEventListener('change', updateCoachSetup);
  }
  $('open-vocabulary').onclick = () => openVocabularyEditor();
  $('open-report').onclick = () => showReport();
+// @end
  $('practice-complete-done').onclick = backToSetup;
  $('report-exit').onclick = () => {
   if (learningEntry()?.session.status === 'unfinished' && !confirm('Leave this unfinished test? Its answers will remain locked and the test cannot be resumed.')) return;
@@ -1186,8 +1203,11 @@ function initCoach() {
   if (!$('study-show-all').hidden) $('study-show-all').focus();
  };
  $('study-shuffle').onclick = () => openShuffle('study');
+// @author
  $('shuffle-undo').onclick = () => undoWordShuffle('list');
+// @end
  $('study-shuffle-undo').onclick = () => undoWordShuffle('study');
+// @author
  $('vocab-close').onclick = () => {
   if (editorInline) return closeVocabularyEditor();
   if (canLeaveVocabularyEditor()) $('vocab-dialog').close();
@@ -1317,6 +1337,7 @@ function initCoach() {
  if(typeof initLibraryUI==='function')initLibraryUI();
  initDictation();
  initSharedReview();
+// @end
 }
 
 let shuffleUndo = null;
@@ -1327,6 +1348,7 @@ function canUndoShuffle(mode) {
   values?.length === snapshot.after.length && values.every((value,index) => value === snapshot.after[index]);
 }
 
+// @author
 async function saveWordOrder(list, words, receipt) {
  const selection = state.settings.selected[list.id];
  list.words = words;
@@ -1337,6 +1359,7 @@ async function saveWordOrder(list, words, receipt) {
  await autosaveTeacherSet(list);
 }
 
+// @end
 async function openShuffle(mode) {
  const workspace = state, study = mode === 'study', list = study ? studyState?.list : selectedList();
  const values = study ? studyState?.rows : list?.words;

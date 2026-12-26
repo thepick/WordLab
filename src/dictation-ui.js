@@ -141,6 +141,7 @@ async function playStudyRecordings(card, example) {
  else speak(example || (study.revealed ? spoken : $('study-reverse').checked ? card.frontAudio : spoken),undefined,failed);
 }
 
+// @author
 function editorRecordingTarget() {
  const word = $('vocab-word').value;
  const row = editorRecords.find(item => item.word === word);
@@ -244,3 +245,4 @@ function initDictation() {
   renderRecordingControls();
  };
 }
+// @end

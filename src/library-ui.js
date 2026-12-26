@@ -11,6 +11,7 @@ function cleanLibraryState(value){
  }catch{const error=Error('Saved folder organization needs recovery.');error.libraryState=true;throw error;}
 }
 
+// @author
 let libraryEpoch=0;
 let libraryRuntime={epoch:0,chain:Promise.resolve(),ready:false,busy:0,loading:null,proposal:null,view:'folder',folderId:null,query:'',expandedFolderIds:new Set(),selecting:false,checkedLocalIds:new Set(),message:'',restoredServer:null};
 function libraryEnabled(){return entryPage!=='student' && !sharedReview && (ai.role==='teacher' && !!ai.token || entryPage==='offline' && !ai.token);}
@@ -604,3 +605,4 @@ async function deleteLibrarySelection(localIds=null){
  }catch(error){if(libraryActive(scope))libraryMessage(deleted+' of '+lists.length+' sets deleted. Remaining sets are still selected. '+error.message);return false;}
  finally{runtime.deleting=false;if(libraryActive(scope)){renderSetup();renderLibrary();$('library-search').focus();}}
 }
+// @end

@@ -190,7 +190,7 @@ async function openSharedReview() {
   $('shared-study').hidden = true;
   sharedReview = null;
   sharedLoad++;
-  if(hasSavedTeacherSession() && await restoreTeacherSession())return;
+  if(entryPage!=='student' && hasSavedTeacherSession() && await restoreTeacherSession())return;
   showLanding();
   return;
  }

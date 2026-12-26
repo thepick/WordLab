@@ -20,6 +20,7 @@ function harness(options={}) {
   entryPage:options.entryPage || 'teacher', location:options.location || {origin:'https://example.test'},
   document:{body:{dataset:{entry:options.entryPage || 'teacher'}},createElement:node},
  });
+ vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'), context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}', context);
  return {context,run:code => vm.runInContext(code,context),elements};

@@ -1,0 +1,3 @@
+initCoach();
+initMediaUI();
+initPicturesUI();

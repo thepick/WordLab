@@ -22,6 +22,7 @@ async function readSetAudio(listId,word,skill,text){
  if(!blob || blob.size!==clip.size || await digestBlob(blob)!==clip.hash)throw Error('Saved audio is unavailable for '+word+'. Import its audio again.');
  return blob;
 }
+// @author
 function transferChoices(prefix){return {terms:$(prefix+'-terms').checked,audio:$(prefix+'-audio').checked,images:$(prefix+'-images').checked};}
 function requireTransferChoice(options){if(!options.terms && !options.audio && !options.images)throw Error('Select terms & definitions, audio, or images.');}
 async function collectArchive(packs,options,backup){
@@ -263,3 +264,4 @@ function initSetTransfers(){
  };
  for(const component of ['terms','audio','images'])$('terms-include-'+component).onchange=updateImportCounts;
 }
+// @end

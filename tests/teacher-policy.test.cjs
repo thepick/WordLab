@@ -38,6 +38,7 @@ function harness(){
   $:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},window:{open(){},matchMedia:()=>({matches:true})},
   MediaModel:require('../src/media-model.js'),Dictation:{canonicalPackId:id=>id},Vocabulary:{spelling:require('../src/spelling.js'),validatePack:pack=>pack,normalizeWords:require('../src/vocabulary.js').normalizeWords},
   now:()=>String(Date.now()),copy:async()=>false,show(){}});
+ vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext(`state={settings:{selected:{},retypeOnMiss:true,allowVariants:false},lists:[]};
   let list={id:'local',packId:'pack',packVersion:1,name:'Week',words:['atom'],updatedAt:'same',audioStatus:{recordings:[{key:'0-s',status:'ready'}]}};state.lists=[list];

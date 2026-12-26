@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 function harness(restoring=true){
- const context=vm.createContext({Vocabulary:require('../src/vocabulary.js'),structuredClone,restoringTeacherSets:restoring,
+ const context=vm.createContext({entryPage:'teacher',Vocabulary:require('../src/vocabulary.js'),structuredClone,restoringTeacherSets:restoring,
   state:{lists:[],settings:{selected:{}},progress:{},learning:{},familiar:{}},ai:{role:'teacher',token:'fixture'},listId:'chosen',
   dictionary:()=>({}),newListId:()=> 'imported',now:()=>1,renderSetup(){},save(){}});
  vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);

@@ -25,7 +25,7 @@ function harness(){
   isVocabularyDraft:row=>row.vocabulary && row.vocabulary.status!=='approved',editorInline:false,
   document:{body:{dataset:{entry:'teacher'}},createElement:node},location:{hostname:'127.0.0.1',origin:'http://127.0.0.1'},
   $:id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);}});
- for(const dep of ['set-workspace','set-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}',context);
  vm.runInContext("state={lists:[]};ai={root:'http://127.0.0.1',token:'teacher-token',teacher:{id:'teacher-a'},role:'teacher',config:{}};save=()=>true;selectedList=()=>state.lists[0]||null;",context);
@@ -52,7 +52,7 @@ test('generation metadata validates its fields and keeps context out of reusable
 });
 
 test('chosen creation preset is copied onto the set before its explicit private save',()=>{
- const h=harness(), source=fs.readFileSync('src/app.js','utf8');
+ const h=harness(), source=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
  vm.runInContext(source.slice(source.indexOf('function addList('),source.indexOf('function clearListLearningData(')),h.context);
  h.run("newListId=()=> 'new-set';wordsUnique=words=>words;dictionary=value=>value||{};now=()=> 'now';state.settings={selected:{}};renderSetup=()=>{};let observed;autosaveTeacherSet=async list=>{observed=JSON.parse(JSON.stringify(list.generationSettings));};let preset=GenerationSettings.defaults(8);let created=addList('Grade 8',['atom'],{},preset);autosaveTeacherSet(created);preset.readingLevel=3;");
  assert.equal(h.run('observed.readingLevel'),8);
@@ -133,7 +133,7 @@ test('dialog views show only controls for the named task',()=>{
   for(const id of ids)assert.equal(h.elements.get(id).hidden,!visible.includes(id),view+': '+id);
  }
  assert.match(h.elements.get('teacher-title').textContent,/Administration/);
- const html=fs.readFileSync('src/page.html','utf8');
+ const html=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
  assert.match(html,/Create student link/);assert.match(html,/OpenAI API key[^<]*sentences, vocabulary, Marin audio, pictures, and word extraction/);assert.match(html,/teacher-openrouter-key/);
  assert.doesNotMatch(html,/teacher-alternate-audio|Troy|Publish set/);
 });

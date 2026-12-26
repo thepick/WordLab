@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const Library=require('../src/library.js');
 function harness(){let saves=0;const nodes=new Map();const c=vm.createContext({Library,Dictation:require('../src/dictation.js'),console,structuredClone,Date,Set,Map,Intl,entryPage:'teacher',sharedReview:null,navigator:{onLine:true},ai:{role:'teacher',token:'a',root:'https://test'},state:{lists:[]},localStorage:{setItem(){}},KEY:'test',save:()=>{saves++;return true;},$:id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,textContent:'',replaceChildren(){},disabled:false});return nodes.get(id);},service:async()=>({revision:0,library:Library.empty()})});
- vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);vm.runInContext('state.library=emptyLibraryState();renderLibrary=()=>{};',c);
+ vm.runInContext((fs.readFileSync('src/library-state.js','utf8')+'\n'+fs.readFileSync('src/library-ui.js','utf8')),c);vm.runInContext('state.library=emptyLibraryState();renderLibrary=()=>{};',c);
  return{c,run:code=>vm.runInContext(code,c),saves:()=>saves};}
 const op="{type:'createFolder',id:'f_new',parentId:null,name:'New'}";
 test('library load and CAS save adopt confirmed server state independently of content',async()=>{const h=harness();assert.equal(h.run("typeof loadTeacherLibrary"),'function');await h.run('loadTeacherLibrary()');h.c.service=async(path,o)=>({revision:1,library:o.body.library});assert.equal(await h.run('saveTeacherLibrary('+op+')'),true);assert.equal(h.run('state.library.snapshot.folders[0].name'),'New');assert.equal(h.run('state.library.revision'),1);});

@@ -73,8 +73,8 @@ function cards(realMedia=false) {
   state:{lists:[list]},editorInline:false,isVocabularyDraft:row=>row.vocabulary && row.vocabulary.status!=='approved',openVocabularyEditor:async(...args)=>{calls.push(args);context.editorInline=true;return true;},
   displayVocabularyEditor:()=>calls.push('edit'),workspaceSavePending:()=>false,
  });
- if(realMedia){Object.assign(context,{KEY:'spell.teacher:fixture',vocabularyRevision:()=>1,sameVocabularyRevision:()=>true,MediaModel:require('../src/media-model.js')});vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);context.definitionCard=(row,text)=>text;}
- for(const dep of ['set-workspace','set-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ if(realMedia){Object.assign(context,{KEY:'spell.teacher:fixture',vocabularyRevision:()=>1,sameVocabularyRevision:()=>true,MediaModel:require('../src/media-model.js')});vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),context);context.definitionCard=(row,text)=>text;}
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  context.list=list;context.rows=[row];
  vm.runInContext("renderSharing=()=>{};service=recordedService;ai.token='teacher';ai.role='teacher';ai.teacher={id:'fixture'};sharing={list,records:rows};teacherStatus=()=>{};renderWorkspaceVocabulary();renderWorkspaceAudio()",context);

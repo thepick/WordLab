@@ -28,10 +28,10 @@ function harness() {
   stopRecording:()=>events.push('stop'),refreshSetWorkspace:async()=>events.push('refresh'),confirm:()=>true,
  });
  vm.runInContext(fs.readFileSync('src/set-storage.js','utf8'),context);
- vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8')),context);
  const run=code=>vm.runInContext(code,context);
  context.rows=[row()];
- run('const originalSaveVocabulary=saveVocabulary;let selected={id:"set",name:"Words",words:["solid"],packVersion:1,updatedAt:"before"};state.lists=[selected];selectedList=()=>selected;loadVocabulary=async()=>rows;saveVocabulary=async(list,records,metadata)=>{Object.assign(list,metadata);return {vocabKey:list.vocabKey,packVersion:list.packVersion,updatedAt:list.updatedAt};};initCoach();');
+ run('const originalSaveVocabulary=saveVocabulary;let selected={id:"set",name:"Words",words:["solid"],packVersion:1,updatedAt:"before"};state.lists=[selected];selectedList=()=>selected;loadVocabulary=async()=>rows;saveVocabulary=async(list,records,metadata)=>{Object.assign(list,metadata);return {vocabKey:list.vocabKey,packVersion:list.packVersion,updatedAt:list.updatedAt};};initCoach();initEditor();');
  get('vocab-dialog').append(get('vocab-editor-panel'));get('workspace-review').hidden=true;
  return {context,run,elements,events,get};
 }
@@ -196,7 +196,7 @@ test('the create-set form closes first then opens the signed-in teacher workspac
   if(entry==='signed-out')h.context.ai.token='';
   Object.assign(h.context,{listDraft:{id:null,defs:{}},draftWords:()=>['solid'],draftDefinitions:()=>({}),presetForGrade:()=>({readingLevel:5}),
    editorStatus:()=>{},addList:()=>{h.events.push('created');if(entry==='changed-token')h.context.ai.token='teacher-b';if(entry==='changed-state')h.context.state={...h.context.state};},showTeacherTools:async view=>h.events.push('workspace:'+view)});
-  const app=fs.readFileSync('src/app.js','utf8');
+  const app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
   vm.runInContext(app.slice(app.indexOf("$('create-list-form').onsubmit"),app.indexOf("$('split-list').onclick")),h.context);
   h.get('create-list-name').value='New set';h.get('create-list-grade').value='5';h.get('create-list-dialog').open=true;
   await h.get('create-list-form').onsubmit({preventDefault(){}});

@@ -65,19 +65,19 @@ test('loadVocabulary and outputPack retain images, IDs, prompt preference and se
  const value=pack(),list={id:'local',packId:value.id,packVersion:1,name:value.name,words:['evaporation'],defs:{},vocabKey:'local',media:value.media};
  const context=vm.createContext({Vocabulary,Dictation:{canonicalPackId:x=>x},studentPreview:false,KEY:'spell.teacher:a',structuredClone});
  vm.runInContext(fs.readFileSync('src/set-storage.js','utf8'),context);
- vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);context.list=list;context.rows=value.words;
+ vm.runInContext((fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8')),context);context.list=list;context.rows=value.words;
  vm.runInContext('getStore=async()=>({get:async()=>rows});',context);
  assert.deepEqual(JSON.parse(JSON.stringify(await vm.runInContext('loadVocabulary(list).then(rows=>outputPack(list,rows))',context))),value);
 });
 test('the built guide includes the complete CSV/image instructions and usable download controls',()=>{
- const html=fs.readFileSync('src/page.html','utf8');
+ const html=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
  for(const text of ['CSV format and adding images','image_alt','images/evaporation.png','Download CSV template','Download example ZIP with images','Use filenames rather than web links'])assert(html.includes(text));
  assert(html.includes('id="learning-definition-card"'));assert(html.includes('id="study-definition-card"'));
 });
 test('question renderer hides pictures during spelling and follows snapshotted image rules',()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{children:[],hidden:false,replaceChildren(){this.children=[];},append(x){this.children.push(x);},classList:{toggle(){}}});return nodes.get(id);};
  const context=vm.createContext({MediaModel:Model,$:get,state:{lists:[{id:'local'}]},KEY:'student'});
- vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),context);
  vm.runInContext('pictureButton=(image,list,context)=>({id:image.id,context});',context);context.entry={listId:'local',session:{type:'practice',media:{display:'practice',tests:false},records:[record('evaporation')]}};
  context.question={type:'dictation',recordIndex:0};vm.runInContext('renderQuestionImage(entry,question)',context);assert.equal(get('learning-picture').hidden,true);
  context.question.type='definition-recall';vm.runInContext('renderQuestionImage(entry,question)',context);assert.equal(get('learning-picture').children[0].id,image.id);
@@ -92,7 +92,7 @@ test('opening Import flushes pending terms without destroying the workspace auto
  const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  const context=vm.createContext({$:get,document:{createElement:node},entryPage:'teacher',state:{lists:[]},ai:{token:'fixture'},
   canLeaveVocabularyEditor:()=>true,canLeaveSpellingAudio:()=>true,libraryEnabled:()=>false,libraryDestinationText:()=>'',show(){}});
- vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),context);
  vm.runInContext("workspaceEdit={pending:true};originalEditor=workspaceEdit;flushed=0;flushWorkspaceWords=async()=>{flushed++;workspaceEdit.pending=false;return true};leaveTeacherSetWorkspace=async()=>{workspaceEdit=null;return true};mediaScope=()=>({});",context);
  await vm.runInContext('openTermImport()',context);
  assert.equal(vm.runInContext('flushed',context),1);
@@ -100,5 +100,5 @@ test('opening Import flushes pending terms without destroying the workspace auto
 });
 
 test('late picture-save success or failure cannot write into another shared set',async()=>{
- for(const fails of [false,true]){const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',addEventListener(){}});return nodes.get(id)};let finish;const c=vm.createContext({$:get,sharedReview:{pack:{id:'one',version:1,words:[{image:{id:'fixture'}}]},origin:'https://fixture.test'},findPackList:()=>null});vm.runInContext(fs.readFileSync('src/media.js','utf8'),c);c.imageBlob=()=>new Promise((resolve,reject)=>{finish=()=>fails?reject(Error('Old set error')):resolve({})});vm.runInContext('initMediaUI()',c);const saving=get('shared-images-offline').onclick();c.sharedReview={pack:{id:'two',words:[]}};get('shared-images-offline-status').textContent='New set status';finish();await saving;assert.equal(get('shared-images-offline-status').textContent,'New set status');}
+ for(const fails of [false,true]){const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',addEventListener(){}});return nodes.get(id)};let finish;const c=vm.createContext({$:get,sharedReview:{pack:{id:'one',version:1,words:[{image:{id:'fixture'}}]},origin:'https://fixture.test'},findPackList:()=>null});vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),c);c.imageBlob=()=>new Promise((resolve,reject)=>{finish=()=>fails?reject(Error('Old set error')):resolve({})});vm.runInContext('initMediaUI()',c);const saving=get('shared-images-offline').onclick();c.sharedReview={pack:{id:'two',words:[]}};get('shared-images-offline-status').textContent='New set status';finish();await saving;assert.equal(get('shared-images-offline-status').textContent,'New set status');}
 });

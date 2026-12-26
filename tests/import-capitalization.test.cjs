@@ -21,7 +21,7 @@ function harness(mode='replace'){
   structuredClone
  });
  function $(id){return get(id);}
- vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),context);
  vm.runInContext("termImport={owner:state,token:ai.token,rows:[{include:true,term:'apple',definition:'A fruit.',pos:'',image:null}],targetRevision:'revision'}",context);
  return {context,state,list,get,saved:()=>saved,run:code=>vm.runInContext(code,context)};
 }

@@ -16,7 +16,7 @@ function harness(reduced = false) {
   document:{hidden:false,createElement:()=>canvas,body:{append(){}},
    addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:type=>listeners.delete(type)},
   window:{addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:type=>listeners.delete(type)}});
- vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8')),context);
  return {context,motion,listeners,launches,canvas,run:code=>vm.runInContext(code,context),
   tick(ms){clock+=ms;const queued=[...frames.values()];frames.clear();queued.forEach(fn=>fn(clock));},
   get frames(){return frames.size;},get removed(){return removed;},get saves(){return saves;}};

@@ -5,8 +5,8 @@ const vm = require('node:vm');
 const Dictation = require('../src/dictation.js');
 const GenerationSettings = require('../src/generation-settings.js');
 
-const app = fs.readFileSync('src/app.js', 'utf8').replace('// BUILD:MODULES', () =>
- ['library','library-ui','state', 'dictation-ui','word-list-import','word-list-upload'].map(name => fs.readFileSync('src/' + name + '.js', 'utf8')).join('\n'));
+const app = fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8')).replace('// BUILD:MODULES', () =>
+ ['library','library-state','library-ui','state', 'dictation-ui','word-list-import','word-list-upload'].map(name => fs.readFileSync('src/' + name + '.js', 'utf8')).join('\n'));
 const submitEvent = {preventDefault(){}};
 
 function openApp({entry = 'offline', settings = {}, version = 2, recording, history = [{attempts:4}]} = {}) {
@@ -37,7 +37,7 @@ function openApp({entry = 'offline', settings = {}, version = 2, recording, hist
   stopMasteryCelebration(){}, openSharedReview(){}, recordLegacySpelling(){},
   getStore:async()=>({get:name => name === Dictation.recordingKey('list','quartz') ? recording : null}),
  });
- vm.runInContext(app.replace('// BUILD:STARTUP', "Object.assign(globalThis,{showLanding:()=>show('setup-screen')});"), context);
+ vm.runInContext(app.replace('// BUILD:STARTUP', "Object.assign(globalThis,{showLanding:()=>show('setup-screen')});renderSetup();warning();openSharedReview();"), context);
  return {ai, clips, get, original, storage, document:context.document, saved:()=>JSON.parse(storage.get(key))};
 }
 
@@ -59,7 +59,7 @@ test('a legacy PIN never blocks return to setup and migration preserves local pr
 
 test('pause uses a native modal and Escape resumes the same saved practice session',()=>{
  const app=openApp(),pause=app.get('pause-overlay');
- assert.match(fs.readFileSync('src/page.html','utf8'),/<dialog id="pause-overlay"/);
+ assert.match(require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher'),/<dialog id="pause-overlay"/);
  app.get('resume-practice').onclick();
  app.get('pause-button').onclick();
  assert.equal(pause.hidden,false);

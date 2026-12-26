@@ -5,7 +5,7 @@ function fixture(){
   state:{lists:[]},$:()=>({}),calls:[],loadVocabulary:async l=>l.rows,outputPack:(l,words)=>({id:l.id,version:l.packVersion,words}),
   ensureTeacherImages:async()=>{},save:()=>true,status(){},selectedList:()=>context.state.lists[0]});
  const run=code=>vm.runInContext(code,context);
- for(const name of ['set-workspace','set-storage','teacher']){
+ for(const name of ['set-workspace','set-storage','private-storage','teacher']){
   const file='src/'+name+'.js';run(fs.readFileSync(file,'utf8'));
  }
  run(`ai.token='A';ai.root='https://test.invalid';ai.role='teacher';renderPrivateAudio=watchPrivateAudio=teacherStatus=()=>{};

@@ -4,7 +4,7 @@ function fixture(){
  const image={id:'a'.repeat(64),hash:'a'.repeat(64),type:'image/png',width:100,height:100,size:200,alt:'A leaf on a slide.',source:'Original source',credit:'Original credit',license:'Original license'};
  const row={word:'microscope',image,promptType:'sentence',vocabulary:{definition:'An instrument for seeing small things.'}},list={id:'set',packVersion:1,media:{display:'study',tests:false}};let saved;
  const context=vm.createContext({KEY:'scope',document:{createElement:node},ai:{role:'teacher',token:'token'},state:{},vocabularyRevision:()=>1,sameVocabularyRevision:()=>true,teacherStorageKey:()=> 'scope',editorInline:false,loadVocabulary:async()=>[row],saveVocabulary:async(list,rows)=>{saved=rows;},refreshSetWorkspace:async()=>{},generatePictures:async()=>{},$:()=>({scrollIntoView(){}}),URL,Map,Set,WeakMap});
- vm.runInContext(fs.readFileSync('src/media.js','utf8'),context);const controls=context.imageEditControls(row,list);
+ vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),context);const controls=context.imageEditControls(row,list);
  const nodes=[];function walk(n){nodes.push(n);for(const child of n.children || [])walk(child);}walk(controls);
  return{nodes,image,context,get saved(){return saved;}};
 }

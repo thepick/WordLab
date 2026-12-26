@@ -24,8 +24,8 @@ function harness(seed=true){
   createImageBitmap:async()=>({width:1,height:1,close(){}}),document:{createElement(){return get('element');}},
  });
  vm.runInContext(fs.readFileSync('src/imports.js','utf8'),c);
- vm.runInContext(fs.readFileSync('src/media.js','utf8'),c);
- vm.runInContext(fs.readFileSync('src/set-transfer.js','utf8'),c);
+ vm.runInContext((fs.readFileSync('src/media.js','utf8')+'\n'+fs.readFileSync('src/media-editor.js','utf8')),c);
+ vm.runInContext((fs.readFileSync('src/local-audio.js','utf8')+'\n'+fs.readFileSync('src/set-transfer.js','utf8')),c);
  c.mediaScope=()=> 'fixture';c.mediaRecord=async(action,id,value)=>{if(action==='get')return media.get(id);writes.push([action,id]);if(action==='put')media.set(id,value);else media.delete(id);};
  c.imageBlob=async metadata=>media.get(metadata.id)?.blob;
  c.readRecording=async()=>null;

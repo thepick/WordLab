@@ -7,7 +7,7 @@ function harness(restoring=true){
   state:{lists:[],settings:{selected:{}},progress:{},learning:{},familiar:{}},ai:{role:'teacher',token:'fixture'},listId:'chosen',
   dictionary:()=>({}),newListId:()=> 'imported',now:()=>1,renderSetup(){},save(){}});
  vm.runInContext(fs.readFileSync('src/set-storage.js','utf8'),context);
- vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8')),context);
  vm.runInContext("findPackList=()=>null;saveVocabulary=async(list,rows,metadata)=>Object.assign(list,metadata);pack={kind:'spellingcoach-pack',v:1,id:'remote',name:'Remote',version:1,words:[{word:'cat',vocabulary:null}]}",context);
  return{context,run:code=>vm.runInContext(code,context)};
 }

@@ -1,13 +1,12 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const path=require('node:path');
-const child=require('node:child_process');
-const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'wordlab-entry-'));
-test('trial builds a student player without authoring or generation controls', t=>{
- t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- child.execFileSync(process.execPath,['scripts/build.cjs','--spelling-trial',dir]);
- const html=file=>fs.readFileSync(path.join(dir,file),'utf8');
+test('normal build separates practice from authoring and preserves offline tools',()=>{
+ const html=file=>fs.readFileSync(file,'utf8');
+ const offline=html('WordLab v0.2.0.html');
+ for(const id of ['create-list-dialog','terms-import-panel','practice-screen','learning-screen','library-browser','set-export-dialog']){
+  assert.ok(offline.includes('id="'+id+'"'),id);
+ }
  const student=html('practice/index.html'),teacher=html('index.html');
  for(const item of ['id="teacher-secret"','id="teacher-dialog"','id="prepare-share-screen"','id="create-list-dialog"','id="library-browser"','id="terms-import-panel"','/teacher/','initTeacher(','initPicturesUI(','autosaveTeacherSet(','openTermImport(','/admin/dictation','initWordListUpload(']){
   assert.ok(teacher.includes(item),item+' missing from teacher');

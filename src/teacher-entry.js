@@ -1,3 +1,2 @@
-initCoach();
-initMediaUI();
-initPicturesUI();
+initAuthoring();
+renderSetup();warning();openSharedReview();

@@ -21,7 +21,7 @@ function harness(options={}) {
   document:{body:{dataset:{entry:options.entryPage || 'teacher'}},createElement:node},
  });
  vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
- for(const dep of ['set-workspace','set-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'), context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}', context);
  return {context,run:code => vm.runInContext(code,context),elements};
@@ -72,7 +72,7 @@ test('public study routing requires the full-example manifest entry', () => {
   sharedReview:{pack:{id:'set',version:3,words:[{word:'solid'}]},origin:'https://service.test',audio:new Set(['e0'])},
   findPackList:()=>({id:'local'}), Dictation:{publishedClip:()=>null},
   Learning:{requiredAudio:()=>[{key:'e0',skill:'study',text:'A solid holds its shape.'},{key:'v0',skill:'vocabulary',text:'A blank holds its shape.'}]}});
- vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/dictation-ui.js','utf8')+'\n'+fs.readFileSync('src/recording-editor.js','utf8')),context);
  assert.equal(vm.runInContext("sharedAudioPath('local','solid','study','A solid holds its shape.')",context),'https://service.test/api/packs/set/audio/3/e0');
  assert.equal(vm.runInContext("sharedAudioPath('local','solid','missing-word','A solid holds its shape.')",context),null);
 });
@@ -276,7 +276,7 @@ test('automatic draft application preserves approved words and avoids identical 
 test('store handles retain their captured teacher namespace across account changes',async()=>{
  const context=vm.createContext({Vocabulary:{spelling:require('../src/spelling.js'),wordKey:word=>word,openStore:async()=>({kind:'indexedDB',get:async key=>key})},
   studentPreview:false,KEY:'spell.teacher:a',structuredClone});
- vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8')),context);
  const old=await vm.runInContext("getStore('indexedDB')",context);
  context.KEY='spell.teacher:b';
  const current=await vm.runInContext("getStore('indexedDB')",context);
@@ -324,8 +324,10 @@ function startBuiltPage(entry='teacher',initialState=null,options={}) {
   close(){this.open=false;},showModal(){this.open=true;},focus(){this.focused=true;},reset(){},click(){return this.onclick?.();},
  });
  for(const match of html.matchAll(/\bid="([^"]+)"/g)) elements.set(match[1],node());
+ if(entry!=='student'){
  const loginOptions=html.match(/<select id="teacher-login-kind">([\s\S]*?)<\/select>/)[1];
  elements.get('teacher-login-kind').value=(loginOptions.match(/<option value="([^"]+)"[^>]*selected[^>]*>/)||loginOptions.match(/<option value="([^"]+)"/))[1];
+ }
  const document={body:{dataset:{entry}},documentElement:{dataset:{}},getElementById:id=>elements.get(id)||null,
   querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){},createElement:()=>node()};
  const context=vm.createContext({document,URL,URLSearchParams,console,structuredClone,AbortSignal,
@@ -368,10 +370,14 @@ test('teacher settings owns account controls while offline and student Tools kee
   const page=startBuiltPage(entry);
   await new Promise(resolve=>setImmediate(resolve));
   page.context.document.querySelectorAll=selector=>selector==='dialog[open]'?['tools-dialog','teacher-dialog'].map(id=>page.elements.get(id)).filter(dialog=>dialog.open):[];
-  if(entry!=='teacher') {
+  if(entry==='student'){
+   for(const id of ['open-tools','tools-api-keys','teacher-login-kind'])assert.equal(page.elements.has(id),false);
+   assert.equal(page.elements.get('shared-title').textContent,'Open a practice set');
+   continue;
+  }
+  if(entry==='offline') {
    page.elements.get('open-tools').click();
-   assert.equal(page.elements.get('tools-api-keys').hidden,entry==='student');
-   if(entry==='student')continue;
+   assert.equal(page.elements.get('tools-api-keys').hidden,false);
    await page.elements.get('open-teacher').click();
    assert.equal(page.elements.get('tools-dialog').open,false);
    assert.equal(page.elements.get('teacher-dialog').open,true);
@@ -517,7 +523,7 @@ test('an unrevealed reverse study card never plays the answer recording',async()
  const context=vm.createContext({URL,studyState:{list:{id:'x'},revealed:false},sharedReview:{preparedAudio:true},
   $:id=>elements.get(id),speech:false,played:0,spoken:[],
   speak:text=>context.spoken.push(text)});
- vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/dictation-ui.js','utf8')+'\n'+fs.readFileSync('src/recording-editor.js','utf8')),context);
  vm.runInContext('sharedAudioPath=()=>"answer.wav";playPublishedRecording=async()=>{played++}',context);
  await vm.runInContext('playStudyRecordings({word:"solid",audio:"solid",frontAudio:"A material that holds its shape."})',context);
  assert.equal(context.played,0);
@@ -594,7 +600,7 @@ test('the actual built app remembers the vocabulary audio toggle across reload a
 
 
 test('one OpenAI key controls sentences, vocabulary, Marin and file or image extraction',()=>{
- const page=fs.readFileSync('src/page.html','utf8');
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
  assert.match(page,/for="teacher-openai-key">OpenAI API key[^<]*sentences, vocabulary, Marin audio, pictures, and word extraction/);
  for(const id of ['teacher-openai-status','teacher-delete-openai'])assert(page.includes('id="'+id+'"'));
  for(const removed of ['teacher-groq-key','teacher-delete-groq','teacher-paid-text','paid text options'])assert(!page.includes(removed));
@@ -660,7 +666,7 @@ test('usage routing mutations refresh their own profile through authenticated te
 });
 
 test('usage panel keeps billing links and fallback setting without manual checkpoint controls',()=>{
- const page=fs.readFileSync('src/page.html','utf8');
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
  for(const text of ['AI usage &amp; credits','Today (UTC)','This month (UTC)','Since tracking began','not backfilled','Other apps','not your actual account balance','https://platform.openai.com/settings/organization/billing/overview','https://platform.openai.com/usage'])assert(page.includes(text),text);
  for(const id of ['teacher-usage','teacher-usage-settings','teacher-fallback-enabled','teacher-usage-status','teacher-usage-direct'])assert(page.includes('id="'+id+'"'));
  for(const id of ['teacher-usage-checkpoint','teacher-balance-usd','teacher-balance-expiry','teacher-checkpoint-save','teacher-usage-balance'])assert(!page.includes('id="'+id+'"'));
@@ -698,7 +704,7 @@ test('exhausted routing shows a server-scheduled UTC direct retry without new se
 });
 
 test('automatic return copy explains manual override, cached playback, and new Marin recordings',()=>{
- const page=fs.readFileSync('src/page.html','utf8');
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
  assert(page.includes('an immediate override'));
  assert(fs.readFileSync('src/teacher.js','utf8').includes('Cached playback does not trigger a check'));
  assert(page.includes('restores Marin for new recordings'));

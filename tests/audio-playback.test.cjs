@@ -19,7 +19,7 @@ function harness(fetcher = async () => new Response(new Blob(['complete recordin
   location:{origin:'https://fixture.test'},storageOK:true,studentPreview:false,state:{lists:[],session:null,learningSession:null},
   Learning:{practiceMastered:()=>false},setTimeout:()=>0,clearTimeout:()=>{},visibleScreen:'shared-ready',
  });
- vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/dictation-ui.js','utf8')+'\n'+fs.readFileSync('src/recording-editor.js','utf8')),context);
  const run=code=>vm.runInContext(code,context);
  context.failed=()=>errors.push('failed');
  return {context,run,clips,urls,revoked,spoken,errors,elements};
@@ -130,7 +130,7 @@ test('a delayed audio-readiness poll cannot show the ready screen over active pr
 test('resuming the same already-active learning entry on the same screen invalidates a delayed ready render',async()=>{
  const h=readyHarness(),parked=deferred();h.context.readParked=()=>parked.promise;
  h.run("visibleScreen='learning-screen';sharedReview.mode='mixed';state.learningSession={listId:'local',session:{mode:'mixed',type:'test',status:'active'}};parkedActivity=readParked;Learning.resume=session=>session;Learning.upgradePractice=()=>{};save=()=>{};renderLearning=()=>show('learning-screen')");
- const resume=fs.readFileSync('src/app.js','utf8').match(/^function resumeActivity\([^)]*\).*$/m)[0];vm.runInContext(resume,h.context);
+ const resume=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8')).match(/^function resumeActivity\([^)]*\).*$/m)[0];vm.runInContext(resume,h.context);
  const pending=h.run('renderSharedReady()');h.run('resumeActivity()');
  await h.run("playPublishedRecording('/word.wav',false,failed)");parked.resolve(null);await pending;
  assert.equal(h.run('visibleScreen'),'learning-screen');assert.equal(h.clips[0].paused,false);
@@ -182,7 +182,7 @@ test('shared study stays hidden while a pack loads or its audio is pending',asyn
 
 test('starting study without changing a saved activity invalidates a delayed ready-screen read',async()=>{
  const h=readyHarness(),parked=deferred();h.context.readParked=()=>parked.promise;
- const coach=fs.readFileSync('src/coach.js','utf8');
+ const coach=(fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8'));
  const begin=coach.slice(coach.indexOf('function beginStudy('),coach.indexOf('function studyCards('));
  vm.runInContext('let studyState;renderStudy=()=>show("study-screen");'+begin,h.context);
  h.run('parkedActivity=readParked');const pending=h.run('renderSharedReady()');

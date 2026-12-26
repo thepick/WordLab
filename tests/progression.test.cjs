@@ -7,7 +7,7 @@ const PracticeOrder=require('../src/practice-order.js');
 const records=Array.from({length:44},(_,i)=>({word:'word'+i,vocabulary:{senseId:'literal',definition:'A classroom term.',partOfSpeech:'noun',status:'approved',acceptedSpellings:[],meaningDistractors:[],examples:['We use word'+i+'.'],clozeQuestions:[{id:'q1',sentence:'We use _____.',answer:'word'+i,explanation:''}]}}));
 const answer=(s,text)=>{Learning.submit(s,text ?? Learning.current(s).answer);Learning.advance(s);};
 function pure(){
- const source=fs.readFileSync('src/app.js','utf8'),coach=fs.readFileSync('src/coach.js','utf8');
+ const source=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8')),coach=(fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8'));
  const c=vm.createContext({PracticeOrder,state:{settings:{roundSize:20,retypeOnMiss:false},progress:{},learning:{}},equal:(a,b)=>a===b,dictionary:()=>Object.create(null),wordKey:word=>word,save(){},now:()=>Date.now(),diff:()=>''});
  vm.runInContext(source.slice(source.indexOf('function comparator('),source.indexOf('function retype(')),c);
  vm.runInContext(coach.slice(coach.indexOf('function recordLegacySpelling(')),c);

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 function harness(stored=null){
  const events={},handle={attributes:{},setAttribute(k,v){this.attributes[k]=v;},setPointerCapture(){},releasePointerCapture(){}},sidebar={getBoundingClientRect:()=>({width:Number(styles['--library-width']?.replace('px','')||280),left:0})},styles={},storage=new Map(stored===null?[]:[['wordlab.library-width',String(stored)]]);
  const c=vm.createContext({entryPage:'teacher',document:{documentElement:{clientWidth:1440,style:{setProperty:(k,v)=>styles[k]=v}},body:{classList:{toggle(){}}}},$:id=>id==='library-resizer'?handle:sidebar,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},addEventListener:(k,v)=>events[k]=v});
- vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);vm.runInContext('initLibraryResize()',c);
+ vm.runInContext((fs.readFileSync('src/library-state.js','utf8')+'\n'+fs.readFileSync('src/library-ui.js','utf8')),c);vm.runInContext('initLibraryResize()',c);
  return {c,handle,styles,storage,events,key(key){let prevented=false;handle.onkeydown({key,preventDefault(){prevented=true;}});return prevented;}};
 }
 test('sidebar resizing supports keys, bounds, persistence and responsive restoration',()=>{

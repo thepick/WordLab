@@ -163,7 +163,7 @@ test('pending extraction locks modes and returning to an older source cannot app
 });
 
 test('extraction disclosure names OpenAI credits and retains source and retry warnings',()=>{
- const page=fs.readFileSync('src/page.html','utf8');
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
  const notice=page.match(/<p id="word-list-cost"[^>]*>([^<]+)<\/p>/)[1];
  assert.match(notice,/OpenAI.*your.*OpenAI key.*API credits/);
  assert.match(notice,/source is sent to OpenAI for analysis/);

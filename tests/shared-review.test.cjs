@@ -64,7 +64,7 @@ test('reopened and parked spelling, vocabulary, and mixed sets resume serialized
   h.run('state=JSON.parse(JSON.stringify(state));let storedActivity={session:state.session,learningSession:state.learningSession}');
   const progress=mode==='spelling'?h.run('state.session.perWord.color.streak'):h.run('Learning.practiceWordProgress(state.learningSession.session).progress');
   if(parked)h.run('state.session=null;state.learningSession=null;parkedActivity=async()=>storedActivity');
-  const app=fs.readFileSync('src/app.js','utf8');vm.runInContext(app.match(/^function resumeActivity\(.*$/m)[0],h.context);
+  const app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));vm.runInContext(app.match(/^function resumeActivity\(.*$/m)[0],h.context);
   await h.run('renderSharedReady()');assert.equal(h.elements.get('shared-start').textContent,'Continue practice',mode+' parked='+parked);
   await h.run('startSharedReview()');
   assert.equal(mode==='spelling'?h.run('state.session.perWord.color.streak'):h.run('Learning.practiceWordProgress(state.learningSession.session).progress'),progress);
@@ -85,7 +85,7 @@ function policyHarness(practice,mode='mixed') {
   vocabCache:{records:rows},learningProgress:()=>({}),makeStat:()=>({}),show:()=>{},
  });
  vm.runInContext(fs.readFileSync('src/shared-review.js','utf8'),context);
- const app=fs.readFileSync('src/app.js','utf8');
+ const app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
  vm.runInContext(app.match(/^function sessionOK\(.*$/m)[0],context);
  vm.runInContext(app.slice(app.indexOf('async function start('),app.indexOf('function retype(')),context);
  const run=code=>vm.runInContext(code,context);
@@ -169,7 +169,7 @@ test('the normal spelling summary missed button preserves the serialized assignm
   const h=policyHarness({retypeOnMiss:enabled},'spelling');h.run(`state.settings.retypeOnMiss=${!enabled}`);await h.run('startSharedReview()');
   h.run('state.session.summary={missed:["color"]};state.session=JSON.parse(JSON.stringify(state.session))');
   if(enabled === undefined)h.run('sharedReview=null;state.settings.retypeOnMiss=false');
-  const app=fs.readFileSync('src/app.js','utf8');
+  const app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
   vm.runInContext(app.match(/^function practiceMissed\(.*$/m)[0]+'\n'+app.match(/^\$\('practice-missed'\)\.onclick=.*$/m)[0],h.context);
   h.elements.get('practice-missed').onclick();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(h.run('state.session.retypeOnMiss'),enabled);h.run('submit(state.session,"wrong")');
@@ -182,7 +182,7 @@ test('the normal modern report missed button preserves shared assignment rules w
   const h=policyHarness({retypeOnMiss:false,allowVariants:false});await h.run('startSharedReview()');
   h.run('state.learningSession=JSON.parse(JSON.stringify(state.learningSession));state.learningSession.session.status="finished";missedFor=()=>["color"]');
   if(!shared)h.run('sharedReview=null');
-  const coach=fs.readFileSync('src/coach.js','utf8');vm.runInContext(coach.slice(coach.indexOf('function showReport('),coach.indexOf('async function beginDueReview(')),h.context);
+  const coach=(fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8'));vm.runInContext(coach.slice(coach.indexOf('function showReport('),coach.indexOf('async function beginDueReview(')),h.context);
   h.run('showReport(null,state.learningSession)');h.elements.get('review-missed').onclick();
   assert.equal(h.run('created.retypeOnMiss'),!shared);assert.equal(h.run('created.allowVariants'),!shared);
   assert.equal(h.run('created.allowHints'),shared?false:undefined);

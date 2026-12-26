@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const page=fs.readFileSync('src/page.html','utf8');
+const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');
 
 test('Terms and Audio precede Share and Copy sits beside the generated student link',()=>{
  assert(page.indexOf('id="workspace-words-editor"')<page.indexOf('id="workspace-audio-list"'));
@@ -65,7 +65,7 @@ test('usage panel shares the named dialog heading and picture saving starts hidd
 });
 
 test('word grouping controls appear only when there is another group',()=>{
- const vm=require('node:vm'),app=fs.readFileSync('src/app.js','utf8');const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)};
+ const vm=require('node:vm'),app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id)};
  const c=vm.createContext({$:get,selectedList:()=>c.list,selectedWords:()=>c.chosen,updateCoachSetup(){}});
  vm.runInContext(app.slice(app.indexOf('function selectedGroup('),app.indexOf('function selectedWords(')),c);vm.runInContext(app.slice(app.indexOf('function countSelected('),app.indexOf('function loadSettings(')),c);
  for(const n of [0,1,20,21,40]){c.list={words:Array.from({length:n},(_,i)=>'word'+i)};c.chosen=c.list.words.slice(0,20);vm.runInContext('countSelected()',c);assert.equal(get('select-next-group').hidden,n<=20,String(n));assert.equal(get('group-status').hidden,n<=20,String(n));if(n<=20)assert.equal(get('group-status').textContent,'');else{assert.match(get('group-status').textContent,/Group 1 of 2/);assert.equal(get('select-next-group').textContent,'Next 20');}}

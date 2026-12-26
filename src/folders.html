@@ -1,0 +1,19 @@
+<div id="library-drag-preview" hidden aria-hidden="true"><svg class="drag-file-icon" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/></svg><svg id="library-drag-folder-icon" class="drag-folder-icon" viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v12H3z"/></svg><span id="library-drag-name"></span></div>
+<div id="library-context-menu" role="menu" tabindex="-1" hidden><p id="library-context-name" class="hint"></p><button id="library-context-rename" type="button" class="ghost small" role="menuitem">Rename</button><button id="library-context-move" type="button" class="ghost small" role="menuitem">Move</button><button id="library-context-new-subfolder" type="button" class="ghost small" role="menuitem">New subfolder</button><button id="library-context-color" type="button" class="ghost small" role="menuitem">Change color</button><button id="library-context-delete" type="button" class="danger small" role="menuitem">Delete</button></div>
+<dialog id="library-color-dialog" class="tools-dialog" aria-labelledby="library-color-title"><form id="library-color-form" class="tools-panel"><h2 id="library-color-title">Folder color</h2><label for="library-color-value">Folder icon color</label><input id="library-color-value" type="color" value="#4f46e5"><p id="library-color-error" class="status" role="alert"></p><div class="actions"><button type="submit">Save color</button><button id="library-color-reset" type="button" class="secondary">Use default</button><button id="library-color-cancel" type="button" class="ghost">Cancel</button></div></form></dialog>
+<dialog id="library-folder-dialog" class="tools-dialog" aria-labelledby="library-folder-title"><form id="library-folder-form" class="tools-panel">
+ <h2 id="library-folder-title">New folder</h2><p id="library-folder-parent" class="hint"></p><label for="library-folder-name">Folder name</label><input id="library-folder-name" required autocomplete="off" aria-describedby="library-folder-error">
+ <p id="library-folder-error" class="status" role="alert"></p><div class="actions"><button type="submit">Save folder</button><button id="library-folder-cancel" type="button" class="secondary">Cancel</button></div>
+</form></dialog>
+<dialog id="library-move-dialog" class="tools-dialog" aria-labelledby="library-move-title"><form id="library-move-form" class="tools-panel">
+ <h2 id="library-move-title">Move selected sets</h2><label for="library-move-destination">Destination</label><select id="library-move-destination"></select>
+ <button id="library-move-new" type="button" class="ghost small">New destination folder</button><p id="library-move-error" class="status" role="alert"></p>
+ <div class="actions"><button type="submit">Move here</button><button id="library-move-cancel" type="button" class="secondary">Cancel</button></div>
+</form></dialog>
+
+<dialog id="library-restore-dialog" class="tools-dialog" aria-labelledby="library-restore-title"><form id="library-restore-form" class="tools-panel">
+ <h2 id="library-restore-title">Review restored organization</h2><p>This replaces private folders and set locations in this account. Lesson content and student links stay unchanged. A recovery copy of the current folders will be saved on this device.</p>
+ <label for="library-restore-current">Current server organization</label><textarea id="library-restore-current" readonly rows="8"></textarea>
+ <label for="library-restore-next">Restored organization to save</label><textarea id="library-restore-next" readonly rows="8"></textarea>
+ <div class="actions"><button id="library-restore-confirm" type="submit">Replace private organization</button><button id="library-restore-cancel" type="button" class="secondary">Cancel</button></div>
+</form></dialog>

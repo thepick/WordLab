@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 const ctx=vm.createContext({Learning:require('../src/learning.js'),SharedReview:require('../src/shared-review.js')});
 const run=source=>vm.runInContext(source,ctx);
-for(const name of ['set-storage','sharing'])run(fs.readFileSync('src/'+name+'.js','utf8'));
+for(const name of ['private-storage','sharing'])run(fs.readFileSync('src/'+name+'.js','utf8'));
 test('a dropped reply can only confirm the matching public pack and assignment',async()=>{
  const pack={id:'old',version:4,words:[{word:'solid'}]},practice={mode:'spelling',allowHints:true,retypeOnMiss:true,allowVariants:false};
  ctx.request={body:{pack,...practice,visibility:'public'}};

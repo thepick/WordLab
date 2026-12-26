@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function audioHarness(){
  const timers=[],paints=[],document={hidden:false};let plays=0;
  const c=vm.createContext({document,state:{},setTimeout:(fn,ms)=>{const timer={fn,ms};timers.push(timer);return timer;},clearTimeout:t=>{if(t)t.canceled=true;},requestAnimationFrame:fn=>paints.push(fn),play:()=>plays++});
- vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),c);
+ vm.runInContext((fs.readFileSync('src/dictation-ui.js','utf8')+'\n'+fs.readFileSync('src/recording-editor.js','utf8')),c);
  return {c,timers,paints,document,plays:()=>plays,run:code=>vm.runInContext(code,c),fire(){for(const p of paints.splice(0))p();for(const t of timers.splice(0))if(!t.canceled)t.fn();}};
 }
 test('entry audio waits for paint and a second, while normal playback stays immediate',()=>{
@@ -32,12 +32,12 @@ test('draft mode metadata survives cleaning only when valid',()=>{
 test('new signed-in teacher sets start mixed and local student lists keep their original defaults',()=>{
  for(const entryPage of ['teacher','offline','student']){
   const c=vm.createContext({entryPage,ai:{role:'teacher',token:'fixture'},GenerationSettings:require('../src/generation-settings.js'),newListId:()=> 'new',wordsUnique:words=>words,dictionary:()=>({}),now:()=> 'now',state:{lists:[],settings:{selected:{}}},save(){},renderSetup(){}});
-  const source=fs.readFileSync('src/app.js','utf8');vm.runInContext(source.match(/^function addList\(.*$/m)[0],c);
+  const source=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));vm.runInContext(source.match(/^function addList\(.*$/m)[0],c);
   const list=vm.runInContext("addList('Words',['apple','Bangkok'],{})",c);assert.equal(list.draftPracticeMode,entryPage==='teacher'?'mixed':undefined);assert.deepEqual(Array.from(list.words),['apple','Bangkok']);
  }
 });
 test('preparation follows terms, mode, vocabulary, audio and share in the document',()=>{
- const page=fs.readFileSync('src/page.html','utf8');const positions=['workspace-terms-section','workspace-mode-slot','workspace-vocabulary','workspace-audio','workspace-share-slot'].map(id=>page.indexOf('id="'+id+'"'));
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');const positions=['workspace-terms-section','workspace-mode-slot','workspace-vocabulary','workspace-audio','workspace-share-slot'].map(id=>page.indexOf('id="'+id+'"'));
  assert(positions.every((p,i)=>p>=0&&(!i||p>positions[i-1])),positions.join(','));
  assert(!page.includes('Optional vocabulary'));assert(!page.includes('Vocabulary &amp; pictures'));
  assert.match(page,/id="ai-generate">Generate vocabulary<\/button>/);

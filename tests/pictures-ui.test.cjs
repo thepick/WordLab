@@ -36,7 +36,7 @@ test('picture controls omit speculative balances and per-job reservations',async
  }
  h.run("picturesContext.jobs=[{id:'job',status:'complete',reservedCostUsd:.25,maxCostUsd:1,entries:[]}];renderPictureJobs(picturesContext)");
  const texts=[];function visit(node){texts.push(node.textContent);for(const child of node.children||[])visit(child);}visit(h.get('pictures-gallery'));assert.doesNotMatch(texts.join(' '),/credit reservation|allowance|unpriced|estimated/i);
- const page=fs.readFileSync('src/page.html','utf8');assert.doesNotMatch(page,/id="pictures-cost"|aria-describedby="pictures-cost"/);
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');assert.doesNotMatch(page,/id="pictures-cost"|aria-describedby="pictures-cost"/);
 });
 test('job polling refreshes generation readiness without balance commentary',async()=>{
  const h=harness();await h.run('refreshPictures(selectedList())');h.context.service=async path=>path.endsWith('/config')?{enabled:true,keyConfigured:false,estimatePerPictureUsd:.1,balance:{unknownRequests:1}}:{jobs:[]};await h.run('pollPictures(picturesContext)');assert.equal(h.get('pictures-generate-main').disabled,true);assert.equal(h.get('pictures-cost').textContent,'');
@@ -58,7 +58,7 @@ test('regeneration shows immediate progress before save completes and real job s
  h.run('resetPicturesUI()');assert.equal(h.get('pictures-progress').hidden,true);
 });
 test('image limits are absent and polling errors preserve a visible waiting indicator',async()=>{
- const page=fs.readFileSync('src/page.html','utf8');assert.doesNotMatch(page,/id="pictures-max"|id="pictures-budget"/);
+ const page=require('../scripts/entries.cjs').markup(file=>fs.readFileSync(file,'utf8'),'teacher');assert.doesNotMatch(page,/id="pictures-max"|id="pictures-budget"/);
  const h=harness();await h.run('refreshPictures(selectedList())');h.run("picturesContext.jobs=[{id:'new',status:'running',entries:[{word:'kind',status:'rendering'}]}]");h.context.service=async()=>{throw Error('Network unavailable');};await h.run('pollPictures(picturesContext)');assert.match(h.get('pictures-progress-label').textContent,/waiting|refresh/i);assert.equal(h.get('pictures-progress-bar').value,undefined);
 });
 

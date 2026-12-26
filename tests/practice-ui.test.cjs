@@ -23,7 +23,7 @@ function harness(draws = [0,0]) {
   autosaveTeacherSet:async()=>{context.saves++;},saves:0,finished:false});
  vm.runInContext(fs.readFileSync('src/practice-order.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/state.js','utf8'),context);
- vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);
+ vm.runInContext((fs.readFileSync('src/coach.js','utf8')+'\n'+fs.readFileSync('src/editor.js','utf8')),context);
  vm.runInContext("let activeList={id:'a',words:['one','two','three'],defs:{one:'First'},packVersion:4,updatedAt:'before'};state.lists=[activeList];state.settings.selected.a=['one','three'];state.progress={a:{words:{one:{mastered:true}}}};selectedList=()=>activeList;renderSetup=()=>{};",context);
  return {context,elements,run:code=>vm.runInContext(code,context)};
 }
@@ -126,7 +126,7 @@ test('partial progress is distinct from mastered count and reserves 100 percent 
 });
 
 test('legacy spelling shows half credit for each first answer and preserves it on restore',()=>{
- const h=harness(),app=fs.readFileSync('src/app.js','utf8');
+ const h=harness(),app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
  vm.runInContext(app.slice(app.indexOf('function setSpellingAnswerEnabled('),app.indexOf('\nfunction advance(')),h.context);
  h.run("state.session={listName:'Test',round:1,phase:'prompt',current:'one',words:Array.from({length:12},(_,i)=>String(i)),perWord:Object.fromEntries(Array.from({length:12},(_,i)=>[String(i),{streak:1,mastered:false}])),defs:{},log:[]};renderPractice(false)");
  const meter=h.elements.get('spelling-mastery');
@@ -139,7 +139,7 @@ test('legacy spelling shows half credit for each first answer and preserves it o
 });
 
 test('legacy completion celebrates only the final mastery transition, not summary reopening',()=>{
- const h=harness(),app=fs.readFileSync('src/app.js','utf8');
+ const h=harness(),app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
  vm.runInContext(app.slice(app.indexOf('function advance(){'),app.indexOf('\nfunction showSummary(')),h.context);
  h.run("let blasts=0;celebrateMastery=()=>blasts++;finish=()=>{};next=()=>{};renderPractice=()=>{};state.session={phase:'feedback',words:['one'],perWord:{one:{mastered:false}}};advance()");
  assert.equal(h.run('blasts'),0);
@@ -208,11 +208,11 @@ test('Continue into a saved spelling correction keeps correction input enabled w
 });
 
 test('actual device speech stops when a revealed example is hidden or a practice answer is submitted',()=>{
- const h=harness(),app=fs.readFileSync('src/app.js','utf8');
+ const h=harness(),app=fs.readFileSync('src/app.js','utf8').replace('// BUILD:SETUP',()=>fs.readFileSync('src/setup.js','utf8'));
  h.context.records=JSON.parse(fs.readFileSync('tests/fixtures/vocabulary-pack.json','utf8')).words.slice(0,2);
  h.context.document.querySelectorAll=()=>[];
  h.run("let activeSpeech='';let voices=[];SpeechSynthesisUtterance=function(text){this.text=text};speechSynthesis={cancel(){activeSpeech=''},speak(utterance){activeSpeech=utterance.text;utterance.onstart?.()}};state.settings.rate=.85;state.familiar={}");
- vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),h.context);
+ vm.runInContext((fs.readFileSync('src/dictation-ui.js','utf8')+'\n'+fs.readFileSync('src/recording-editor.js','utf8')),h.context);
  vm.runInContext(app.match(/^function show\(.*$/m)[0],h.context);
  vm.runInContext(app.match(/^function speak\(.*$/m)[0],h.context);
  h.run("studyState={list:activeList,rows:records,index:0,revealed:true};$('study-reverse').checked=true;renderStudy()");

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 function fixture(){
  const nodes=new Map(),menus=[],listeners={};const node=()=>({children:[],attributes:{},hidden:true,style:{},classList:{toggle(){}},append(...children){this.children.push(...children);},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},getBoundingClientRect:()=>({width:180,height:40}),focus(){this.focused=true;}});
  const document={documentElement:{clientWidth:800,clientHeight:600},createElement:node,querySelectorAll:()=>menus,addEventListener:(k,v)=>listeners[k]=v,elementFromPoint:()=>null};
- const c=vm.createContext({document,$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},state:{lists:[{id:'a',name:'A <long> lesson'}],library:{snapshot:{folders:[{id:'f_english',name:'English',parentId:null}]}}},console});vm.runInContext(fs.readFileSync('src/library-ui.js','utf8'),c);
+ const c=vm.createContext({document,$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},state:{lists:[{id:'a',name:'A <long> lesson'}],library:{snapshot:{folders:[{id:'f_english',name:'English',parentId:null}]}}},console});vm.runInContext((fs.readFileSync('src/library-state.js','utf8')+'\n'+fs.readFileSync('src/library-ui.js','utf8')),c);
  return{c,nodes,menus,listeners,node,run:code=>vm.runInContext(code,c)};
 }
 test('blank library space targets root, folder containers retain containment, and controls are excluded',()=>{

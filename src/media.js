@@ -267,7 +267,7 @@ async function saveLegacyTermImport() {
    for(const row of selected){const previous=old.find(r=>wordKey(r.word)===wordKey(row.word));if(previous?.vocabulary?.definition!==row.vocabulary?.definition){changed.add(wordKey(row.word));if(next?.[wordKey(row.word)])delete next[wordKey(row.word)].vocabulary;}}
    if(next)draft.owner.learning[list.id]=next;if(familiar)draft.owner.familiar[list.id]=familiar.filter(key=>!changed.has(key));return ()=>{if(before)draft.owner.learning[list.id]=before;if(familiar)draft.owner.familiar[list.id]=familiar;};
   },typeof savePortableSetImport==='function');
- if(typeof savePortableSetImport==='function'){archiveImports.set(list.id,draft.owner);try{await autosaveTeacherSet(list);}finally{if(archiveImports.get(list.id)===draft.owner)archiveImports.delete(list.id);}}}
+ if(typeof savePortableSetImport==='function')await autosaveTeacherSet(list);}
  catch(e){if(!list.vocabKey && fresh && state===draft.owner){state.lists=state.lists.filter(l=>l!==list);delete state.settings.selected[list.id];if(state.library)state.library.pendingPlacements=state.library.pendingPlacements.filter(p=>p.localId!==list.id);listId=oldListId;}else if(importActive(draft)){const option=document.createElement('option');option.value=list.id;option.textContent='Retry saved set: '+list.name;$('terms-target').append(option);$('terms-target').value=list.id;state.settings.selected[list.id]=list.words.slice();save();}throw e;}
  if(!importActive(draft))return;
  if(fresh && typeof placeCreatedSets==='function')await placeCreatedSets([list],draft.folderId);

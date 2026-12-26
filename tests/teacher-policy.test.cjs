@@ -39,7 +39,7 @@ function harness(){
   MediaModel:require('../src/media-model.js'),Dictation:{canonicalPackId:id=>id},Vocabulary:{spelling:require('../src/spelling.js'),validatePack:pack=>pack,normalizeWords:require('../src/vocabulary.js').normalizeWords},
   now:()=>String(Date.now()),copy:async()=>false,show(){}});
  vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
- for(const dep of ['set-workspace','set-storage'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext(`state={settings:{selected:{},retypeOnMiss:true,allowVariants:false},lists:[]};
   let list={id:'local',packId:'pack',packVersion:1,name:'Week',words:['atom'],updatedAt:'same',audioStatus:{recordings:[{key:'0-s',text:'atom. An atom is tiny. atom.',status:'ready'}]}};state.lists=[list];
@@ -470,4 +470,13 @@ test('conflict recovery instructions follow the current teacher or offline navig
 
 test('workspace overview retains old-publication guidance without repeating it in sharing',async()=>{
  const h=harness();h.run("sharing={list,records};ai.published='https://site.test/#pack=pack';ai.publishedListId=list.id;ai.publishedUpdatedAt='old';$('prepare-share-screen').hidden=false;$('workspace-words').value='';$('workspace-name').value=list.name;workspaceEdit={list,owner:state,token:ai.token,revision:0,pending:true,error:''};renderSharing()");assert.equal(h.nodes.get('workspace-unshared').hidden,true);assert.match(h.nodes.get('workspace-publication-note').textContent,/last published version/);h.run("$('prepare-share-screen').hidden=true;renderSharing()");assert.equal(h.nodes.get('workspace-unshared').hidden,false);assert.match(h.nodes.get('workspace-unshared').textContent,/last published version/);
+});
+test('lost publication and unavailable lookup block another write until link refresh',async()=>{
+ const h=harness();
+ h.run("sharing={list,records};let posts=0;service=async path=>{if(path==='/admin/publish')posts++;throw Error('network')}");
+ await h.nodes.get('ai-publish').onclick();
+ assert.equal(h.run('sharing.linkLookup'),'error');
+ assert.equal(h.nodes.get('ai-publish').disabled,true);
+ await h.nodes.get('ai-publish').onclick();
+ assert.equal(h.run('posts'),1);
 });

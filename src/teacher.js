@@ -829,7 +829,13 @@ async function restoreTeacherSets() {
    if (ai.token !== token || state !== owner) return;
    const pack = Vocabulary.validatePack(saved.pack || saved), local = findPackList(pack.id);
    if (local && (local.remoteConflict || local.remoteVersion !== undefined && local.packVersion > local.remoteVersion)) {
-    if (pack.version !== local.remoteVersion) local.remoteConflict = true;
+    if(!local.remoteConflict && pack.version===local.packVersion){
+     const rows=await loadVocabulary(local);
+     if(ai.token!==token || state!==owner)return;
+     if(matchesPrivate(saved,{pack:outputPack(local,rows),generationSettings:local.generationSettings})){
+      local.remoteVersion=pack.version;local.audioStatus=saved.audioStatus;
+     }else local.remoteConflict=true;
+    }else if(pack.version!==local.remoteVersion)local.remoteConflict=true;
     save(); continue;
    }
    if (local && local.remoteVersion === undefined && JSON.stringify(outputPack(local,await loadVocabulary(local))) !== JSON.stringify(pack)) {
@@ -1386,13 +1392,9 @@ function renderSharing() {
  resetStudentLinkCopy();
  const mode = $('shared-mode').value;
  $('shared-practice-summary').textContent='· '+($('shared-hints').checked?'Hints on':'Hints off')+' · '+($('shared-retype').checked?'Corrections on':'Corrections off');
- const info = sharing.records && SharedReview.sharingContent(sharing.records, mode);
- const {approved, drafts, missing} = info || {approved:[], drafts:[], missing:[]};
- const clips = sharing.list?.audioStatus?.recordings || [];
  const lookupProblem=linkLookupProblem();
- const audioReady = !ai.teacher || Learning.audioReady(sharing.records || [],mode,clips);
- const sentenceReady=mode==='vocabulary' || !!sharing.records?.every(row=>row.spelling);
- const shareReady = !!info?.ready && sentenceReady && !publishing && !lookupProblem && audioReady && !sharing.list?.remoteConflict && !workspaceSavePending();
+ const {info,audioReady,sentenceReady,shareReady}=sharingReadiness({...sharing,needsAudio:!!ai.teacher,pending:publishing || workspaceSavePending(),lookupProblem},mode);
+ const {approved,drafts,missing}=info || {approved:[],drafts:[],missing:[]};
  const needsReview = !!info && mode !== 'spelling' && !info.ready;
  const existingLink=!!ai.published && ai.publishedListId===sharing.list?.id;
  if(!existingLink) { $('ai-qr-result').replaceChildren(); $('ai-qr-result').hidden=true; }
@@ -1903,12 +1905,13 @@ function initTeacher() {
    await autosaveTeacherSet(list);
    if (list.updatedAt !== stamp || ai.token !== token || state!==owner || selectedList()!==list) throw Error('The set changed while preparing the link. Try again with the current version.');
    if(!linkOptionsMatch(options))throw Error('Student rules changed while preparing the link. Try again with the current choices.');
-   const info = SharedReview.sharingContent(records, mode);
-   if(mode!=='vocabulary' && records.some(row=>!row.spelling))throw Error('Prepare a spelling sentence for every word before sharing.');
+   const {info,sentenceReady,shareReady}=sharingReadiness({list,records,needsAudio:!!ai.teacher,pending:workspaceSavePending(),lookupProblem:linkLookupProblem()},mode);
+   if(!sentenceReady)throw Error('Prepare a spelling sentence for every word before sharing.');
    if (!info.ready) throw Error('Review the vocabulary before creating a student link, or choose Spelling.');
+   if(!shareReady)throw Error('Check pending edits and recordings before sharing.');
    const pack = MediaModel.forStudents(outputPack(list, info.words));
-   const {pack: published, audioStatus} = await service('/admin/publish', {root, token, method: 'POST',
-    body: {pack, mode, allowHints,retypeOnMiss,allowVariants, visibility: 'public'}, requestId: newListId()});
+   const {pack: published, audioStatus} = await publishSnapshot({root, token, method: 'POST',
+    body: {pack, mode, allowHints,retypeOnMiss,allowVariants, visibility: 'public'}, requestId: newListId()},()=>ai.token===token && state===owner && selectedList()===list && ai.linkGeneration===generation);
    if (ai.token !== token || ai.linkGeneration!==generation || state!==owner || selectedList()!==list) return;
    if (list.updatedAt !== stamp) throw Error('The set changed while creating the link. Create it again for the current version.');
    if(!linkOptionsMatch(options))throw Error('Student rules changed while creating the link. Update the link again with the current choices.');
@@ -1928,7 +1931,9 @@ function initTeacher() {
    if(ai.token===token && state===owner && selectedList()===list)status.textContent=copied?'Student link created and copied.':'Student link ready. Use Copy student link below.';
    watchPracticeAudio();
   } catch (error) {
-   if (ai.token === token) status.textContent = error.status === 401 ? 'Your sign-in expired. Sign out, sign back in, and try again.' : error.message;
+   if(ai.token!==token || state!==owner || ai.linkGeneration!==generation)return;
+   if(error.checkLink){sharing.linkLookup='error';sharing.linkLoaded=false;}
+   status.textContent = error.status === 401 ? 'Your sign-in expired. Sign out, sign back in, and try again.' : error.message;
   } finally { publishing = false; renderSharing(); }
  };
  $('ai-share').onclick = teacherAction(async () => {

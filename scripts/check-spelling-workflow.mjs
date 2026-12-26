@@ -48,24 +48,24 @@ const server=createServer(async(req,res)=>{
   requests.push([req.method,path,response.status]);
   if(response.ok && req.method==='POST' && path==='/api/teacher/sets'){
    const {pack}=await response.clone().json();
-   if(pack.name==='Matter')packId=pack.id;
+   if(pack.name==='Matter')packId??=pack.id;
    saves.push([pack.name,pack.version,pack.words.map(w=>w.word)]);
-   if(dropSave){dropSave=false;res.destroy();return;}
+   if(dropSave){dropSave=false;res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;}
   }
   if(response.ok && path==='/api/admin/publish'){
    published.push((await response.clone().json()).pack.version);
-   if(dropPublish){dropPublish=false;res.destroy();return;}
+   if(dropPublish){dropPublish=false;res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;}
   }
   res.writeHead(response.status,Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));return;
  }
- const file={'/':'index.html','/practice/':'practice/index.html','/practice/index.html':'practice/index.html','/release.json':'release.json','/favicon.ico':'favicon.ico','/site.webmanifest':'site.webmanifest'}[path];
+ const file={'/':'index.html','/practice/':'practice/index.html','/practice/index.html':'practice/index.html','/favicon.ico':'favicon.ico','/site.webmanifest':'site.webmanifest'}[path];
  if(!file || typeof file!=='string'){res.writeHead(404).end();return;}
  let bytes=readFileSync(join(root,file));
  if(file.endsWith('.html')){
   res.setHeader('Content-Type','text/html;charset=utf-8');
   if(file==='index.html')bytes=bytes.toString().replace('renderSetup();warning();openSharedReview();',
-   'window.fixture={current:selectedList,loadVocabulary,outputPack,collectArchive,refreshSetWorkspace,openTermImport,get ai(){return ai}};renderSetup();warning();openSharedReview();');
+   'window.fixture={current:selectedList,loadVocabulary,outputPack,collectArchive,refreshSetWorkspace,openTermImport,save,autosaveTeacherSet,get ai(){return ai}};renderSetup();warning();openSharedReview();');
  }
  res.end(bytes);
  }catch(e){errors.push(e.message);res.writeHead(500).end();}
@@ -76,10 +76,12 @@ service.origins.add(origin);
 const browser=await chromium.launch({headless:true});
 let page;
 async function profile(width=1280){
- const p=await browser.newPage({viewport:{width,height:860},serviceWorkers:'block'});
+ const browserContext=await browser.newContext({viewport:{width,height:860},serviceWorkers:'block'});
+ const p=await browserContext.newPage();
  p.setDefaultTimeout(9000);
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack?.slice(0,360));});
- await p.route('**/*',r=>{
+ p.context().on('page',tab=>tab.on('pageerror',e=>errors.push(e.message)));
+ await p.context().route('**/*',r=>{
   if(new URL(r.request().url()).origin===origin)return r.continue();
   if(new URL(r.request().url()).hostname==='local.adguard.org')filtered.push('adguard');else blocked.push(r.request().url().split('?')[0]);return r.abort();
  });
@@ -149,20 +151,76 @@ async function archives(){
    writeFileSync(join(out,name+'-manifest.json'),JSON.stringify(a.manifest,null,2));
   }
   const p=await profile();
-  await p.goto(origin);await p.evaluate(()=>fixture.openTermImport());
+  await p.goto(origin);
+  const signed=exerciseFaults && missing;
+  const start=requests.length;
+  if(signed){
+   await p.selectOption('#teacher-login-kind','teacher');
+   await p.fill('#teacher-username','secondteacher');
+   await p.fill('#teacher-secret','synthetic spelling local only');
+   await p.click('#teacher-login');await p.waitForSelector('#teacher-open-publishing');
+   await p.route('**/api/teacher/sets/*/audio/*',r=>r.abort(),{times:1});
+  }
+  await p.evaluate(()=>fixture.openTermImport());
   await p.setInputFiles('#terms-source',{name:name+'.zip',mimeType:'application/zip',buffer:bytes});
   await p.waitForSelector('#terms-save:enabled');
   await p.locator('#terms-include-audio').check();
   await p.click('#terms-save');await p.waitForSelector('#terms-import-panel',{state:'hidden'});
+  if(signed){
+   await p.waitForFunction(()=>document.querySelector('#setup-status').textContent.includes('sync needs retry'));
+   await p.evaluate(()=>fixture.autosaveTeacherSet(fixture.current()));
+   assert.ok(requests.slice(start).filter(([m,u])=>m==='PUT' && u.includes('/audio/')).length>=2);
+   assert.ok(!requests.slice(start).some(([,u])=>u.endsWith('/retry')));
+   assert.equal(await p.evaluate(()=>fixture.current().audioStatus.pending),false);
+  }
   const result=await p.evaluate(async()=>({words:await fixture.loadVocabulary(fixture.current()),clips:fixture.current().archiveAudio.length}));
   assert.deepEqual(result.words.map(w=>w.word),Object.keys(rows));
   assert.equal(result.clips,3-Number(missing));
   console.log('Restored',name,result.clips); await p.close();
  }
 }
+async function previews(){
+ const before=log.length;
+ await page.click('#ai-qr');
+ await page.locator('#ai-qr-result img').evaluate(img=>img.decode());
+ assert.equal(await page.inputValue('#ai-student-link'),await page.evaluate(()=>fixture.ai.published));
+ for(const button of ['#ai-preview','#workspace-preview-draft']){
+  const opened=page.context().waitForEvent('page');
+  await page.locator(button).evaluate(b=>b.click());
+  const q=await opened;
+  q.setDefaultTimeout(6000);
+  await q.waitForSelector('#shared-start');
+  assert.equal(q.url().includes('draft='),button==='#workspace-preview-draft');
+  await q.click('#shared-start');await q.waitForSelector('#practice-screen');
+  assert.equal(await q.evaluate(()=>localStorage.getItem('spell.state')),null);
+  await q.close();
+ }
+ assert.equal(log.length,before);
+}
+async function failUpdate(previous){
+ // Abort the second insert inside the real publication transaction.
+ db.exec("CREATE TRIGGER interrupt_copy BEFORE INSERT ON pack_audio WHEN (SELECT count(*) FROM pack_audio WHERE pack=NEW.pack AND version=NEW.version)=1 BEGIN SELECT RAISE(ABORT,'test interrupted copy'); END");
+ const failure=page.waitForResponse(r=>r.url().endsWith('/api/admin/publish'));
+ await page.click('#ai-publish');
+ assert.equal((await failure).status(),500);
+ await page.waitForSelector('#ai-publish:enabled');
+ db.exec('DROP TRIGGER interrupt_copy');
+ assert.deepEqual(await clips(),previous);
+ assert.equal(published.length,1);
+}
+async function resume(p,link){
+ await p.reload();
+ await p.getByText('Continue practice',{exact:true}).waitFor();
+ await p.click('#shared-start');await p.waitForSelector('#practice-screen');
+ const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('spell.state')).session);
+ assert.equal(saved.log.length,1);
+ assert.equal(saved.spellingPrompts.evaporate,record().recordings[2].text);
+ assert.equal(p.url(),link);
+}
 async function student(link){
- const start=requests.length;
  const p=await profile(390);
+ const routes=[];
+ p.on('request',r=>routes.push(new URL(r.url()).pathname));
  await p.goto(origin+'/practice/');
  await p.getByText('Open a practice set',{exact:true}).waitFor();
  await p.goto(origin+'/practice/?preview=1#pack='+packId+'&draft=expired');
@@ -170,7 +228,7 @@ async function student(link){
  await p.goto(link);await p.click('#shared-start');await p.waitForSelector('#practice-screen');
  await p.waitForSelector('#answer-input:enabled');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.ok(requests.slice(start).every(([,url])=>!/^\/api\/(teacher|admin)/.test(url)));
+ assert.ok(routes.every(url=>!/^\/api\/(teacher|admin)/.test(url)));
  return p;
 }
 try{
@@ -190,19 +248,72 @@ try{
  console.log('Published',published,initial,link);
  await archives();
  const p=await student(link);
+ if(out)await p.screenshot({path:join(out,'student.png')});
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'answer-input');
  await p.fill('#answer-input','test');await p.press('#answer-input','Enter');
  await p.click('#pause-button');await p.waitForSelector('#pause-overlay');
+ const beforeEdit=requests.length;
  dropSave=exerciseFaults;
  await edit('evaporate',null,'ee-vap-uh-rate');
- assert.equal(dropSave,false);assert.deepEqual(await clips(),initial);
+ assert.equal(dropSave,false);
+ if(exerciseFaults){
+  const sent=requests.slice(beforeEdit);
+  assert.equal(sent.filter(([m])=>m==='POST').length,1);
+  assert.ok(sent.some(([m,url])=>m==='GET' && url==='/api/teacher/sets/'+packId));
+ }
+ assert.deepEqual(await clips(),initial);
  await student(link);
+ if(exerciseFaults){
+  await page.waitForSelector('#ai-publish:enabled');
+  await previews();
+  await page.reload();
+  await page.locator('#library-items').getByRole('button',{name:'Matter',exact:true}).click();
+  await page.waitForSelector('#ai-publish:enabled');
+  assert.equal(await page.innerText('#ai-publish'),'Update student link');
+  assert.equal(await page.inputValue('#ai-student-link'),link);
+  await page.getByRole('button',{name:'Listen to evaporate',exact:true}).click();
+  if(out)await page.screenshot({path:join(out,'teacher.png')});
+  await failUpdate(initial);
+  dropPublish=true;
+ }
  await page.click('#ai-publish');
  await page.waitForFunction(()=>document.querySelector('#ai-publish').hidden);
+ if(exerciseFaults){assert.equal(dropPublish,false);await resume(p,link);}
+ if(exerciseFaults)assert.deepEqual(published,[4,5]);
  const updated=await clips();
  assert.deepEqual(updated.slice(0,2),initial.slice(0,2));
  assert.notEqual(updated[2],initial[2]);assert.equal(log.length-count,1);
  assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
- const evidence={filtered,saves,published,link,initial,updated,log,requests,errors,blocked};
+ if(exerciseFaults){
+  const tab=await page.context().newPage();
+  tab.setDefaultTimeout(5000);
+  await tab.goto(origin);
+  await tab.locator('#library-items').getByRole('button',{name:'Space',exact:true}).click();
+  await tab.waitForSelector('#prepare-share-screen');
+  // A new metadata write in the second tab makes the original library stale.
+  await tab.evaluate(()=>{fixture.current().updatedAt='second-tab';if(!fixture.save())throw Error('save failed');});
+  assert.equal(await page.evaluate(()=>fixture.save()),false);
+  assert.match(await page.textContent('#storage-warning'),/Another tab/);
+  await tab.close();
+  // Hold an acknowledged save while signing out of the original account.
+  await page.reload();
+  await page.locator('#library-items').getByRole('button',{name:'Matter',exact:true}).click();
+  await page.waitForSelector('#ai-publish-readiness[data-state=ready]');
+  let release,entered;
+  const gate=new Promise(r=>release=r),held=new Promise(r=>entered=r);
+  await page.route('**/api/teacher/sets',async route=>{
+   const response=await route.fetch();entered();await gate;await route.fulfill({response});
+  },{times:1});
+  await page.evaluate(()=>{window.pending=fixture.autosaveTeacherSet(fixture.current());});
+  await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(Error('private save not sent')),4000).unref())]);
+  await page.locator('#teacher-logout').evaluate(b=>b.click());
+  release();await page.evaluate(()=>window.pending);
+  await page.waitForSelector('#teacher-secret');
+  assert.equal(await page.evaluate(()=>fixture.current()),null);
+  assert.equal(await page.evaluate(()=>fixture.ai.token),'');
+  assert.equal(log.length,count+1);
+ }
+ const evidence={exerciseFaults,prompts:record().recordings.map(({key,skill,text})=>({key,skill,text})),filtered,saves,published,link,initial,updated,log,requests,errors,blocked};
  if(out)writeFileSync(join(out,'journey.json'),JSON.stringify(evidence,null,2));
  console.log('PASS',published,updated,log.length);
 } catch(e){

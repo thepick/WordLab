@@ -24,6 +24,6 @@ module.exports = function buildSpelling({root,read,dir,teacher,sources}) {
  fs.mkdirSync(path.join(target,'practice'),{recursive:true});
  fs.writeFileSync(path.join(target,'index.html'),teacher);
  fs.writeFileSync(path.join(target,'practice/index.html'),html);
- fs.writeFileSync(path.join(target,'entries.json'),JSON.stringify({teacher:sources,student:shared},null,2));
- for(const name of ['favicon.ico','site.webmanifest','release.json'])fs.copyFileSync(path.join(root,name),path.join(target,name));
+ fs.writeFileSync(path.join(target,'entries.json'),JSON.stringify({teacher:[...sources,'teacher-entry'],student:[...shared,'student-entry'],base:['app','page.html','styles.css']},null,2));
+ for(const name of ['favicon.ico','site.webmanifest'])fs.copyFileSync(path.join(root,name),path.join(target,name));
 };

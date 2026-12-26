@@ -25,7 +25,7 @@ function harness(){
   isVocabularyDraft:row=>row.vocabulary && row.vocabulary.status!=='approved',editorInline:false,
   document:{body:{dataset:{entry:'teacher'}},createElement:node},location:{hostname:'127.0.0.1',origin:'http://127.0.0.1'},
   $:id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);}});
- for(const dep of ['set-workspace','set-storage'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}',context);
  vm.runInContext("state={lists:[]};ai={root:'http://127.0.0.1',token:'teacher-token',teacher:{id:'teacher-a'},role:'teacher',config:{}};save=()=>true;selectedList=()=>state.lists[0]||null;",context);
@@ -189,7 +189,7 @@ test('a new owner student link requires recordings and still accepts intended me
  h.run("ai.teacher.isAdmin=true;ai.config={dictationEnabled:false};state.lists=[{id:'set',words:['atom'],generationSettings:GenerationSettings.defaults(5)}];sharing={list:state.lists[0],records:[{word:'atom',spelling:{sentence:'An atom is tiny.',pronunciation:''}}]};$('shared-mode').value='spelling';renderSharing()");
  assert.equal(h.elements.get('ai-publish').disabled,true);
  assert.match(h.elements.get('ai-publish-readiness').textContent,/Connect OpenAI/);
- h.run("ai.config.dictationEnabled=true;state.lists[0].audioStatus={recordings:[{key:'0-s',status:'ready'}]};state.lists[0].generationSettings.sense='a particular meaning';renderSharing()");
+ h.run("ai.config.dictationEnabled=true;state.lists[0].audioStatus={recordings:[{key:'0-s',text:'atom. An atom is tiny. atom.',status:'ready'}]};state.lists[0].generationSettings.sense='a particular meaning';renderSharing()");
  assert.equal(h.elements.get('ai-publish').disabled,false);
 });
 

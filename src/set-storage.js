@@ -41,16 +41,50 @@ function sameSnapshot(left,right){
  const keys=Object.keys(left);
  return keys.length===Object.keys(right).length && keys.every(k=>Object.hasOwn(right,k) && sameSnapshot(left[k],right[k]));
 }
-async function savePrivate(snapshot,expectedVersion,{root,token,current}){
+const unconfirmedSaves=new WeakMap();
+
+function matchesPrivate(saved,snapshot){
+ return sameSnapshot(saved.pack,snapshot.pack) && (!snapshot.generationSettings ||
+  sameSnapshot(saved.generationSettings,snapshot.generationSettings));
+}
+
+async function checkPrivate(scope){
+ const pending=unconfirmedSaves.get(scope.list);
+ const {root,token,current}=scope;
+ const path='/teacher/sets/'+encodeURIComponent(pending.pack.id);
+ let saved;
+ try {saved=await service(path,{root,token});}
+ catch(error){
+  if(error.status===404 && !scope.list.remoteVersion){
+   unconfirmedSaves.delete(scope.list);
+   return null;
+  }
+ }
+ if(!current() || !saved?.pack)throw Error('Private save unconfirmed. Keep your draft and reconnect before retrying.');
+ unconfirmedSaves.delete(scope.list);
+ if(matchesPrivate(saved,pending))return saved;
+ if(saved.pack.version!==(scope.list.remoteVersion || 0))throw Object.assign(Error('Conflicting private revision.'),{status:409});
+ return null;
+}
+
+async function savePrivate(snapshot,expectedVersion,scope){
+ const {root,token,current,list}=scope;
+ if(unconfirmedSaves.has(list)){
+  const prior=await checkPrivate(scope);
+  if(!current())throw Error('Workspace changed.');
+  if(prior){
+   if(matchesPrivate(prior,snapshot))return prior;
+   list.remoteVersion=expectedVersion=prior.pack.version;
+  }
+ }
  try {
   return await service('/teacher/sets',{root,token,method:'POST',body:{...snapshot,expectedVersion}});
  }catch(error){
   if(!current() || error.status && error.status<500)throw error;
-  const saved=await service('/teacher/sets/'+encodeURIComponent(snapshot.pack.id),{root,token}).catch(()=>null);
-  if(!current() || !saved)throw Error('Private save unconfirmed. Keep your draft and reconnect before retrying.');
-  if(sameSnapshot(saved.pack,snapshot.pack) && (!snapshot.generationSettings || sameSnapshot(saved.generationSettings,snapshot.generationSettings)))return saved;
-  if(saved.pack.version!==expectedVersion)throw Object.assign(Error('Conflicting private revision.'),{status:409});
-  throw error;
+  unconfirmedSaves.set(list,snapshot);
+  const saved=await checkPrivate(scope);
+  if(!saved)throw error;
+  return saved;
  }
 }
 async function autosaveTeacherSet(list) {

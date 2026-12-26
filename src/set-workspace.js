@@ -7,7 +7,7 @@ const teacherSaves=new Map();
 function privateWorkspace(list){
  const owner=state, {root,token}=ai;
  const current=()=>state===owner && ai.root===root && ai.token===token && owner.lists.includes(list);
- return {owner,root,token,current};
+ return {owner,root,token,current,list};
 }
 function resetPrivateWorkspace(){
  teacherSaves.clear();

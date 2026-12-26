@@ -37,9 +37,16 @@ function restoreLearningFields(target, source) {
  return target;
 }
 
+// Preserve the existing format. A stale tab may not write its entire old library
+// over another tab's newer list pointers. No cross-account state is merged.
+let lastTeacherState;
+function observeTeacherState(text){
+ lastTeacherState=KEY.startsWith('spell.teacher:')?{key:KEY,text}:null;
+}
 function loadState() {
  try {
   const text = localStorage.getItem(KEY);
+  observeTeacherState(text);
   if (!text) return blank();
   const original = JSON.parse(text);
   if (!original || ![0, 1, 2].includes(original.v)) throw Error('Unsupported saved state.');
@@ -63,7 +70,9 @@ function loadState() {
     const originalBackup = localStorage.getItem(recoveryKey);
     if (originalBackup === null) localStorage.setItem(recoveryKey, text);
     else if (originalBackup !== text) localStorage.setItem(recoveryKey + '.' + Date.now(), text);
-    localStorage.setItem(KEY, JSON.stringify(migrated));
+    const updated=JSON.stringify(migrated);
+    localStorage.setItem(KEY,updated);
+    observeTeacherState(updated);
    } catch (error) {
     storageIssue = 'The upgrade could not save a recovery copy. The original spelling data is still in this browser.';
     storageOK = false;
@@ -100,7 +109,15 @@ let checkpointChain = Promise.resolve();
 
 function writeLocalState(value) {
  try {
-  localStorage.setItem(KEY, JSON.stringify(value));
+  const text=JSON.stringify(value);
+  if(lastTeacherState?.key===KEY && localStorage.getItem(KEY)!==lastTeacherState.text){
+   storageOK=false;
+   storageIssue='Another tab changed this teacher library. Copy unsaved edits before reloading. This tab cannot save further edits.';
+   warning();
+   return false;
+  }
+  localStorage.setItem(KEY,text);
+  observeTeacherState(text);
   return true;
  } catch (error) {
   storageOK = false;

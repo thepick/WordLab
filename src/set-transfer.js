@@ -1,4 +1,3 @@
-const archiveImports=new Map();
 const audioBlobId=clip=>'audio:'+clip.hash;
 const audioIdentity=clip=>JSON.stringify([wordKey(clip.word),clip.skill,clip.text]);
 function localAudioMetadata(list){
@@ -122,7 +121,6 @@ async function uploadImportedAudio(list,pack,{root,token,owner}){
   if(!response.ok){const error=await response.json().catch(()=>null);throw Error(error?.error?.message || 'Audio upload failed. Saved audio remains in this browser; retry saving this set.');}
  }
  if(!active())return;
- if(archiveImports.get(list.id)!==owner)await service('/teacher/sets/'+encodeURIComponent(pack.id)+'/retry',{root,token,method:'POST'});
  return service('/teacher/sets/'+encodeURIComponent(pack.id),{root,token});
 }
 
@@ -205,9 +203,7 @@ async function savePortableSetImport(){
  state.settings.selected[list.id]=list.words.slice();save();termImport=null;$('terms-import-panel').hidden=true;renderSetup();show('setup-screen');
  let message='Set imported. '+imported.length+' recordings restored.';
  if(options.audio && bundle?.manifest.missingAudio.length)message+=' '+bundle.manifest.missingAudio.length+' recordings were not ready when exported; none were regenerated.';
- archiveImports.set(list.id,owner);
  try{await autosaveTeacherSet(list);if(fresh && state===owner && ai.token===token && typeof placeCreatedSets==='function')await placeCreatedSets([list],draft.folderId);}catch(error){message+=' Saved in this browser; server sync needs retry: '+error.message;}
- finally{if(archiveImports.get(list.id)===owner)archiveImports.delete(list.id);}
  if(state===owner && ai.token===token){const placementPending=state.library?.pendingPlacements.some(p=>p.localId===list.id);if(placementPending)message+=' Folder placement needs retry.';status(message);if(ai.role==='teacher' && !placementPending)await showTeacherTools('workspace');teacherStatus(message);}
 }
 

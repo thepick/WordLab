@@ -145,6 +145,14 @@ async function renderSharedReady() {
  show('shared-ready');
 }
 
+// Keep earned progress tied to exact spellings, including capitalization.
+// Validate before parking a different active session or modifying stored data.
+function resumedPrompts(session,pack){
+ const prompts=new Map(pack.words.map(row=>[row.word,Learning.spellingText(row)]));
+ if(session.words.some(word=>!prompts.has(word)))throw Error('The words in this set changed. Your previous practice is saved. Ask your teacher before starting over.');
+ return Object.fromEntries(session.words.map(word=>[word,prompts.get(word)]));
+}
+
 async function startSharedReview() {
  const review = sharedReview, button = $('shared-start');
  if (!review || button.disabled) return;
@@ -154,6 +162,7 @@ async function startSharedReview() {
  try {
   const oldList = findPackList(review.pack.id, review.origin);
   const activeMode = SharedReview.matchingPractice(state, oldList?.id, review.mode);
+  if(activeMode==='spelling')state.session.spellingPrompts=resumedPrompts(state.session,review.pack);
   if (activeMode) {
    if (activeMode === 'learning') Object.assign(state.learningSession.session.settings,{allowHints:review.allowHints},rules);
    else if (typeof rules.retypeOnMiss === 'boolean') state.session.retypeOnMiss = rules.retypeOnMiss;
@@ -162,8 +171,11 @@ async function startSharedReview() {
    return;
   }
   const parked = await parkedActivity(oldList?.id);
-  await parkCurrentActivity();
+  if(sharedReview!==review)return;
   const parkedMode = SharedReview.matchingPractice(parked || {}, oldList?.id, review.mode);
+  if(parkedMode==='spelling')parked.session.spellingPrompts=resumedPrompts(parked.session,review.pack);
+  await parkCurrentActivity();
+  if(sharedReview!==review)return;
   if (parkedMode) {
    if (parkedMode === 'learning') Object.assign(parked.learningSession.session.settings,{allowHints:review.allowHints},rules);
    else if (typeof rules.retypeOnMiss === 'boolean') parked.session.retypeOnMiss = rules.retypeOnMiss;

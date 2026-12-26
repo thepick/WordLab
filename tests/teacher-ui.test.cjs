@@ -21,7 +21,7 @@ function harness(options={}) {
   document:{body:{dataset:{entry:options.entryPage || 'teacher'}},createElement:node},
  });
  vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
- for(const dep of ['set-workspace','set-storage'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'), context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}', context);
  return {context,run:code => vm.runInContext(code,context),elements};

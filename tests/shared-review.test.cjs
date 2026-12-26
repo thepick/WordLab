@@ -104,7 +104,7 @@ test('shared Start threads the one-use settling delay through fresh, active and 
  for(const mode of ['spelling','mixed','vocabulary'])for(const path of ['fresh','active','parked']){
   const h=policyHarness({},mode);h.context.delays=[];
   h.run('renderPractice=(play,delay)=>delays.push(delay);beginLearning=(list,records,options,due,delay)=>delays.push(delay);resumeActivity=delay=>delays.push(delay)');
-  if(path!=='fresh')h.run(mode==='spelling'?'let activity={session:{listId:"local",phase:"prompt"}}':'let activity={learningSession:{listId:"local",session:{mode:assignment.mode,type:"practice",status:"active",settings:{}}}}');
+  if(path!=='fresh')h.run(mode==='spelling'?'let activity={session:{listId:"local",words:["color"],phase:"prompt"}}':'let activity={learningSession:{listId:"local",session:{mode:assignment.mode,type:"practice",status:"active",settings:{}}}}');
   if(path==='active')h.run('Object.assign(state,activity)');
   if(path==='parked')h.run('parkedActivity=async()=>activity');
   await h.run('startSharedReview()');assert.deepEqual(h.context.delays,[1000],mode+' '+path);
@@ -155,7 +155,7 @@ test('loading a public assignment retains its explicit practice rules for starti
 test('active and parked spelling practice use teacher correction rules while older sessions retain device fallback',async()=>{
  for(const parked of [false,true]) {
   const h=policyHarness({retypeOnMiss:false},'spelling');
-  h.run('let activity={session:{listId:"local",phase:"paused",retypeOnMiss:true}}');
+  h.run('let activity={session:{listId:"local",words:["color"],phase:"paused",retypeOnMiss:true}}');
   h.run(parked ? 'parkedActivity=async()=>activity' : 'state.session=activity.session');await h.run('startSharedReview()');
   assert.equal(h.run('resumed.retypeOnMiss'),false);
  }
@@ -186,5 +186,21 @@ test('the normal modern report missed button preserves shared assignment rules w
   h.run('showReport(null,state.learningSession)');h.elements.get('review-missed').onclick();
   assert.equal(h.run('created.retypeOnMiss'),!shared);assert.equal(h.run('created.allowVariants'),!shared);
   assert.equal(h.run('created.allowHints'),shared?false:undefined);
+ }
+});
+test('reordered and revised spelling prompts follow words, removed words leave saved practice intact',async()=>{
+ for(const parked of [true,false]){
+  const h=policyHarness({},'spelling');
+  h.run('let activity={session:{listId:"local",words:["color","red"],phase:"paused",perWord:{red:{streak:1}},spellingPrompts:{color:"color",red:"red"}}}');
+  h.run(parked?'parkedActivity=async()=>activity':'state.session=activity.session');
+  await h.run('startSharedReview()');
+  assert.match(h.elements.get('shared-ready-status').textContent,/previous practice is saved/);
+  assert.equal(h.run('resumed'),undefined);
+  assert.equal(h.run('activity.session.perWord.red.streak'),1);
+  h.run('assignment.pack.words.unshift({word:"red",spelling:{sentence:"That is red."}})');
+  await h.run('startSharedReview()');
+  assert.equal(h.run('resumed.spellingPrompts.red'),'red. That is red. red.');
+  assert.equal(h.run('resumed.spellingPrompts.color'),'color');
+  assert.equal(h.run('resumed.perWord.red.streak'),1);
  }
 });

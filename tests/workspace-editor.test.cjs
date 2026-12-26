@@ -27,6 +27,7 @@ function harness() {
   wordListCanSave:()=>true,backToSetup(){},show(){},speech:false,sharedReview:null,
   stopRecording:()=>events.push('stop'),refreshSetWorkspace:async()=>events.push('refresh'),confirm:()=>true,
  });
+ vm.runInContext(fs.readFileSync('src/set-storage.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);
  const run=code=>vm.runInContext(code,context);
  context.rows=[row()];

@@ -64,6 +64,7 @@ test('display rules separate study, practice and tests',()=>{
 test('loadVocabulary and outputPack retain images, IDs, prompt preference and settings',async()=>{
  const value=pack(),list={id:'local',packId:value.id,packVersion:1,name:value.name,words:['evaporation'],defs:{},vocabKey:'local',media:value.media};
  const context=vm.createContext({Vocabulary,Dictation:{canonicalPackId:x=>x},studentPreview:false,KEY:'spell.teacher:a',structuredClone});
+ vm.runInContext(fs.readFileSync('src/set-storage.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/coach.js','utf8'),context);context.list=list;context.rows=value.words;
  vm.runInContext('getStore=async()=>({get:async()=>rows});',context);
  assert.deepEqual(JSON.parse(JSON.stringify(await vm.runInContext('loadVocabulary(list).then(rows=>outputPack(list,rows))',context))),value);

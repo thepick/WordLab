@@ -21,6 +21,7 @@ function harness(options={}) {
   document:{body:{dataset:{entry:options.entryPage || 'teacher'}},createElement:node},
  });
  vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'), context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}', context);
  return {context,run:code => vm.runInContext(code,context),elements};
@@ -84,7 +85,7 @@ function savingHarness() {
   loadVocabulary=async list=>list.rows;
   outputPack=(list,rows)=>({id:list.id,version:list.packVersion || 1,words:rows});
   ai.token='token-a'; ai.root='https://example.test'; ai.role='teacher';
-  let list={id:'set-a',packVersion:1,updatedAt:'first',rows:[{word:'solid',vocabulary:null}]}; state.lists.push(list);`);
+  let list={id:'set-a',packVersion:1,updatedAt:'first',rows:[{word:'solid',vocabulary:null}]}; state.lists.push(list);selectedList=()=>list;`);
  return h;
 }
 function generationHarness() {

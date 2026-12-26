@@ -5,7 +5,7 @@ module.exports = function buildSpelling({root,read,dir,teacher,sources}) {
  const target=path.resolve(dir);
  if (target===root || !path.relative(root,target).startsWith('..')) throw Error('Choose an output directory outside WordLab.');
  const shared=['media-model','spelling','vocabulary','media','practice-order','learning',
-  'generation-settings','library','library-ui','state','dictation','coach','dictation-ui',
+  'generation-settings','library','library-ui','state','set-storage','dictation','coach','dictation-ui',
   'service-client','set-transfer','shared-review'];
  const player=file=>read(file).replace(/^\/\/ @author\n[\s\S]*?^\/\/ @end$/gm,'')
   .replace(/<!-- @author -->[\s\S]*?<!-- @end -->/g,'');

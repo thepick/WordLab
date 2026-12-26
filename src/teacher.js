@@ -20,7 +20,6 @@ let privateAudioTimer;
 let restoringTeacherSets = false;
 let teacherUsageRequest = 0;
 let teacherLoginRequest = 0;
-const teacherSaves = new Map();
 let teacherPresets = GenerationSettings.presets();
 let preferencesIdentity = null;
 let preferencesRequest = null;
@@ -378,9 +377,6 @@ function renderWorkspaceAudio() {
  if(focusedWord){const item=Array.from(host.children).find(row=>row.dataset.word===focusedWord);(item && !item.hidden?item.querySelector('.audio-edit'):$('workspace-audio-filter')).focus();}
 }
 
-const spellingDrafts = new Map();
-let spellingDraftOwner = null;
-function hasSpellingDrafts(list){return !!list && spellingDrafts.size>0 && spellingDraftOwner===state && [...spellingDrafts.keys()].some(key=>JSON.parse(key)[0]===list.id);}
 async function prepareSpellingSentences() {
  const list=selectedList(),owner=state,token=ai.token;
  if(!list || workspaceSavePending() || pendingGeneration || ['ready','processing'].includes(ai.job?.status) && !jobNeedsContinue())return;
@@ -444,7 +440,7 @@ function spellingAudioControls(row,list) {
    if(state!==owner || ai.token!==token || selectedList()!==list || !sameVocabularyRevision(list,revision))throw Error('The set changed. Reopen it before saving spelling audio.');
    const updated=records.map(record=>record.word===row.word?{...record,spelling}:record);
    await saveVocabulary(list,updated,{packVersion:(list.packVersion || 1)+1});
-   if(state!==owner || ai.token!==token)return;
+   if(state!==owner || ai.token!==token || selectedList()!==list)return;
    if(sentence.value===submitted.sentence && pronunciation.value===submitted.pronunciation)spellingDrafts.delete(key);
    result.textContent='Saved privately. Recordings are preparing. Update the student link when ready.';
    if(!spellingDrafts.has(key))form.closest?.('.audio-term')?.querySelector('.audio-edit').focus();
@@ -814,7 +810,7 @@ function resetTeacherWorkspace() {
  editorList = null; editorRecords = []; undoVocabulary = null; pendingPack = null; studyState = null;
  listDraft = null; ++importRequest;
  sharing = {list:null,records:null}; sharedReview = null; previewRecords.clear();
- teacherSaves.clear();
+ resetPrivateWorkspace();
  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
  for (const form of document.querySelectorAll('form')) form.reset();
  for (const id of ['teacher-recordings','teacher-invitations','teacher-accounts','ai-class-status','word-chips','study-back']) $(id).replaceChildren();
@@ -857,46 +853,6 @@ async function restoreTeacherSets() {
  } finally { restoringTeacherSets = false; }
  if (ai.token !== token || state !== owner) return;
  renderSetup(); renderPrivateAudio(); watchPrivateAudio();
-}
-
-async function autosaveTeacherSet(list) {
- if (!list || !ai.token || ai.role !== 'teacher' || restoringTeacherSets) return;
- const {root,token} = ai, owner = state;
- const previous = teacherSaves.get(list.id) || Promise.resolve();
- const task = previous.catch(()=>{}).then(async () => {
-  if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
-  if (list.remoteConflict) throw Error('This set has a version conflict. Export your local changes, then reload saved sets before saving or sharing.');
-  const rows = await loadVocabulary(list);
-  if (ai.token !== token || state !== owner) return;
-  const pack = outputPack(list, rows), stamp = list.updatedAt;
-  await ensureTeacherImages(pack,{root,token,owner});
-  if (state !== owner || ai.token !== token) return;
-  $('teacher-private-audio-status').textContent = 'Saving privately and queuing recordings…';
-  let saved;
-  try { saved = await service('/teacher/sets', {root,token,method:'POST',body:{pack,expectedVersion:list.remoteVersion || 0,
-   ...(GenerationSettings.validate(list.generationSettings)?{generationSettings:GenerationSettings.validate(list.generationSettings)}:{}),
-   ...(Array.isArray(list.archiveAudio)?{deferAudio:true}:{})}}); }
-  catch (error) {
-   if (ai.token !== token || state !== owner) return;
-   if (error.status === 409) { list.remoteConflict = true; save(); throw Error('This set changed in another tab or browser. Export your local changes, then reload saved sets before editing again.'); }
-   throw error;
-  }
-  if (ai.token !== token || state !== owner) return;
-  list.lastSaveCreated=saved.created===true;
-  list.packId = saved.pack.id; list.remoteVersion = saved.pack.version; save();
-  if (list.updatedAt !== stamp || (list.packVersion || 1)!==pack.version) return;
-  list.packVersion = saved.pack.version;
-  if(Array.isArray(list.archiveAudio)){
-   saved=await uploadImportedAudio(list,pack,{root,token,owner}) || saved;
-   if(ai.token!==token || state!==owner || list.updatedAt!==stamp || (list.packVersion || 1)!==pack.version)return;
-  }
-  list.audioStatus = saved.audioStatus; save(); renderPrivateAudio(); watchPrivateAudio();
-  status('Set saved privately. Recordings prepare automatically.');
- });
- teacherSaves.set(list.id,task);
- try { await task; }
- catch (error) { if (ai.token === token && state === owner) { $('teacher-private-audio-status').textContent = error.message; teacherStatus(error.message); } throw error; }
- finally { if (teacherSaves.get(list.id) === task) teacherSaves.delete(list.id); }
 }
 
 async function deleteTeacherSet(list) {

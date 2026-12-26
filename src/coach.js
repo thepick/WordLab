@@ -692,32 +692,9 @@ function outputPack(list, records) {
 }
 
 async function saveVocabulary(list, records, metadata, commit, localOnly=false) {
- const owner = state, revision = vocabularyRevision(list);
- const store = await getStore();
- if (state !== owner || !owner.lists.includes(list)) throw Error('This workspace changed. Sign in again to continue.');
- if (!sameVocabularyRevision(list,revision)) throw Error(VOCABULARY_CHANGED);
- const before = list.vocabKey, beforeBackend = list.vocabBackend;
- const next = 'list:' + list.id + ':' + newListId();
- await store.put(next, records);
- if (state !== owner || !owner.lists.includes(list) || !sameVocabularyRevision(list,revision)) {
-  await store.remove(next).catch(()=>{});
-  throw Error(state !== owner || !owner.lists.includes(list) ? 'This workspace changed. Sign in again to continue.' : VOCABULARY_CHANGED);
- }
- const snapshot = {...list};
- let rollback, writtenRevision;
- try {
-  Object.assign(list, metadata, {vocabKey: next, vocabBackend: store.kind, audioStatus:null, updatedAt: now()});
-  writtenRevision = vocabularyRevision(list);
-  if (commit) rollback = commit();
-  if (!save()) throw Error('Browser storage could not save your changes.');
- } catch (error) {
-  if (rollback) rollback();
-  for (const key of Object.keys(list)) delete list[key];
-  Object.assign(list, snapshot);
-  await store.remove(next).catch(() => {});
-  throw error;
- }
- if (before) getStore(beforeBackend).then(oldStore => oldStore.remove(before)).catch(() => {});
+ const owner=state;
+ const writtenRevision=await saveLocal({list,records,metadata,commit});
+ if(state!==owner || !owner.lists.includes(list))throw Error('This workspace changed. Sign in again to continue.');
  if(entryPage!=='student')renderSetup();
 // @author
  if (!localOnly && ai.role === 'teacher' && ai.token && !restoringTeacherSets) await autosaveTeacherSet(list);

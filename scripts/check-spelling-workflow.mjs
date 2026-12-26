@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {VocabularyService} from '../worker/service.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=resolve(process.argv[2]||'.'), out=process.argv[3];
+const exerciseFaults=process.argv.includes('--faults');
 if(out) mkdirSync(out,{recursive:true});
 const db=new DatabaseSync(':memory:');
 const storage={async setAlarm(){},sql:{exec(query,...args){
@@ -191,8 +192,9 @@ try{
  const p=await student(link);
  await p.fill('#answer-input','test');await p.press('#answer-input','Enter');
  await p.click('#pause-button');await p.waitForSelector('#pause-overlay');
+ dropSave=exerciseFaults;
  await edit('evaporate',null,'ee-vap-uh-rate');
- assert.deepEqual(await clips(),initial);
+ assert.equal(dropSave,false);assert.deepEqual(await clips(),initial);
  await student(link);
  await page.click('#ai-publish');
  await page.waitForFunction(()=>document.querySelector('#ai-publish').hidden);

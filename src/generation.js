@@ -1,3 +1,7 @@
+function generationTarget(list){
+ return ai.role==='teacher' && ai.config.generationTarget ? {target:list.packId||list.id} : {};
+}
+
 async function restoreTeacherGeneration(reference) {
  const {root,token,role} = ai, owner = state;
  if (reference?.root !== root || reference.role !== role || !/^[a-z0-9_-]+$/i.test(reference.id) || !owner.lists.some(row=>row.id===reference.listId)) return;

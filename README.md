@@ -19,6 +19,20 @@ node scripts/check-pictures.mjs
 node scripts/check-word-list-upload.mjs
 ```
 
+### Local compatibility rehearsal
+
+Use a trusted, unmodified local export of commit `c64b61fb4dbf3fef1e68c89bec15e0ec70db8dc9` as `WORDLAB_PREVIOUS`. The rehearsal imports that Worker's code. Check the export before using it. From the candidate root, run the following commands with the same Playwright installation as above.
+
+```sh
+node scripts/build.cjs --check
+node --test
+node scripts/check-release-compatibility.mjs ../compatibility-results
+```
+
+The last check serves the exact HTML bytes in fresh browser contexts and switches Worker versions on one disposable SQLite store. It checks retained edits, interrupted saves, partial practice, publication failure, queued work and rollback. The report includes response summaries and screenshots. Without `WORDLAB_PREVIOUS`, the automated tests exercise the current Worker only.
+
+If an older server cannot report pending picture choices, the current browser disables picture generation. Save your edits and choose **Refresh picture status** after the service is updated. Existing student practice stays available.
+
 ## Picture review and recovery
 
 Canceling a batch stops remaining work. You can still approve or discard finished pictures. Bulk generation skips pending choices. **Generate replacement picture** requests a new image and can use credits. Each pending choice expires 30 days after the job starts. Its review date appears beside it. A saved picture stays in use until a replacement is approved. Publish separately when students should see the change.

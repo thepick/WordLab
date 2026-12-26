@@ -285,7 +285,7 @@ export class VocabularyService {
   publicConfig() {
     const draftingAvailable = this.env.AI_ENABLED === 'true' && this.providers(true).length > 0;
     return {
-      draftingAvailable,
+      draftingAvailable, generationTarget:true,
       generationEnabled: draftingAvailable && this.enabled(true),
       dictationEnabled: this.dictationEnabled(),
       studentGenerationEnabled: this.enabled(false) && this.providers(false).length > 0,
@@ -426,7 +426,14 @@ export class VocabularyService {
     const entry = this.one('SELECT owner, value FROM jobs WHERE id = ? AND created > ?', id, this.now() - JOB_LIFETIME);
     if (!entry || (!identity.isAdmin && entry.owner !== identity.sid)) notFound();
     if (mutation && identity.isAdmin && entry.owner !== 'operator' && this.accounts.read(entry.owner)) notFound();
-    return JSON.parse(entry.value);
+    const job=JSON.parse(entry.value);
+    // Only the Worker that recognizes this lease may treat the rollback pause as processing.
+    if(job.dispatchLease && job.manualPause && job.status==='paused' &&
+       this.one('SELECT 1 FROM leases WHERE id=? AND job=?',job.dispatchLease,id)){
+      job.status='ready';job.manualPause=false;job.message='';
+    }
+    delete job.dispatchLease;
+    return job;
   }
 
   writeJob(job) {
@@ -487,7 +494,7 @@ export class VocabularyService {
         const previous = jobs.find((job) => job.idempotencyKey === idempotencyKey);
         if (previous) {
           if (previous.fingerprint !== fingerprint) fail(409, 'request_conflict', 'This request identifier was used for a different job.');
-          return { detail: this.jobDetail(previous), existing: true };
+          return { detail: this.jobDetail(this.readJob(previous.id,identity)), existing: true };
         }
       }
       const entries = words.map((word) => {
@@ -503,7 +510,7 @@ export class VocabularyService {
         if (!this.enabled(teacher) || !this.providers(teacher ? identity : false).length) fail(503, 'generation_offline', teacher && this.aiRouteState(identity).directExhausted ? 'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.' : 'AI generation is unavailable. Connect your provider key or import approved content.');
         const active = jobs.find((job) => !terminal(job));
         if (active) {
-          if (active.fingerprint === fingerprint) return { detail: this.jobDetail(active), existing: true };
+          if (active.fingerprint === fingerprint) return { detail: this.jobDetail(this.readJob(active.id,identity)), existing: true };
           fail(409, 'active_job', 'Finish or cancel your current generation job first.');
         }
         if (this.meter(day, owner + 'jobs') >= LIMITS.sessionJobs
@@ -549,6 +556,7 @@ export class VocabularyService {
         job.message = 'Generation paused.';
       }
       if (action === 'resume') {
+        if(this.one('SELECT 1 FROM leases WHERE job=? AND expires>?',id,this.now()))return this.jobDetail(job);
         job.manualPause = false;
         if (!job.retryAt || job.retryAt <= this.now()) {
           const pending = this.one("SELECT position FROM job_words WHERE job = ? AND status = 'pending' LIMIT 1", id);
@@ -677,7 +685,10 @@ export class VocabularyService {
           this.charge(day,prefix+'openRouterCalls',1);
         }
         delete active.unsentLease;
-        this.writeJob(active);
+        // The previous Worker drops expired leases. Persist a pause it already understands
+        // before sending, so a rollback cannot silently repeat a paid request.
+        this.writeJob({...active,dispatchLease:lease,status:'paused',manualPause:true,
+          message:'This request may already have been charged. Check the result before choosing Continue.'});
       }));
     } catch(error) {
       result = { records: [], unavailable: true,directRecheckFailed:error.directRecheckFailed===true };
@@ -760,6 +771,7 @@ export class VocabularyService {
       && vocabularyEntries.every((entry) => cacheEligible(entry, settings))), 'Reusable packs must be public and match the declared settings.');
     const practice = {mode:input.mode || 'mixed', allowHints:input.allowHints !== false,
       ...Object.fromEntries(['retypeOnMiss','allowVariants'].filter(key => input[key] !== undefined).map(key => [key,input[key]]))};
+    if(pack.words.some(row=>row.image))this.pictures.recoverStudyRules(identity.teacherId);
     this.media.assertAssets(pack,identity.teacherId);
     const privateSet = this.accounts.readSet(identity.teacherId,pack.id);
     const info = {pack, visibility, practice, ...(privateSet ? {preparedAudio:true} : {}), ...(visibility === 'class' ? {classId} : {})};

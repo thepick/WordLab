@@ -13,13 +13,28 @@ function pictureWordProgress(ctx,word,resolved=pictureLatestEntry(ctx,word)){
  if(ctx.progressFailure?.words.includes(word))return{active:false,text:word+': '+ctx.progressFailure.message};
  if(ctx.preparing&&(!ctx.preparing.words||ctx.preparing.words.includes(word)))return{active:true,text:word+': '+PICTURE_STAGES[ctx.preparing.stage]};
  const {job,entry}=resolved;if(!entry)return{active:false,text:''};
+ if(entry.uncertainJobId)return {active:false,text:word+': A newer request is unconfirmed. You can still review this earlier picture.'};
  if(pictureEntryCanceled(job,entry))return{active:false,text:word+': Canceled'};
  return{active:['queued','running'].includes(job.status)&&PICTURE_ACTIVE.includes(entry.status),text:word+': '+(PICTURE_STAGES[entry.status] || 'Waiting for status update…')};
+}
+const REVIEW_UNAVAILABLE='Picture status is unavailable. Choose Refresh picture status before generating. If it stays unavailable, save your edits and reopen the set after the update.';
+function pictureReviews(response){
+ if(!Array.isArray(response?.jobs)||!Array.isArray(response.reviews))return null;
+ const reviews=new Map();
+ for(const item of response.reviews){
+  const entry=item?.entry;
+  if(!item?.jobId || !entry?.word || reviews.has(entry.word) ||
+     !['candidate','expired','missing','stale','uncertain'].includes(entry.status) ||
+     entry.status==='candidate'&&!entry.image?.id)return null;
+  reviews.set(entry.word,item);
+ }
+ return reviews;
 }
 function pictureLatestEntry(ctx,word){
  const jobs=ctx.jobs||[],job=jobs.find(j=>j.entries?.some(e=>e.word===word));
  const entry=job?.entries.find(e=>e.word===word);
- if(!ctx.reviews||PICTURE_ACTIVE.includes(entry?.status))return {job,entry};
+ if(PICTURE_ACTIVE.includes(entry?.status))return {job,entry};
+ if(!ctx.reviews)return {};
  const choice=ctx.reviews.get(word);
  if(choice)return {job:{id:choice.jobId},entry:choice.entry};
  return entry?.status==='candidate'?{}:{job,entry};
@@ -34,7 +49,7 @@ function pictureWordReview(row,list){
  generate.onclick=()=>{
   const entry=picturesContext&&pictureLatestEntry(picturesContext,row.word).entry;
   const replacement=!!host.pictureReview.row.image || ['candidate','uncertain'].includes(entry?.status);
-  if(entry?.status==='uncertain'&&!confirm('The last picture may already have used credits. Generate again and risk another charge?'))return;
+  if((entry?.status==='uncertain'||entry?.uncertainJobId)&&!confirm('The last picture may already have used credits. Generate again and risk another charge?'))return;
   return generatePictures([row.word],feedback.value.trim(),replacement);
  };
  if(picturesContext&&picturesActive(picturesContext)&&picturesContext.list===list)refreshInlinePictureReviews(picturesContext,host);else generate.disabled=true;
@@ -48,10 +63,10 @@ function refreshInlinePictureReviews(ctx,initialHost){
   const row=ctx.records?.find(r=>r.word===ui.row.word);if(row)ui.row=row;
   const word=ui.row.word,resolved=pictureLatestEntry(ctx,word),{job,entry}=resolved,state=pictureWordProgress(ctx,word,resolved),candidate=entry?.status==='candidate'&&entry.image;
   const working=ctx.busy||!!ctx.unconfirmed||ctx.jobs.some(j=>['queued','running'].includes(j.status));
-  ui.generate.disabled=working||!ctx.config?.enabled||!ctx.config.keyConfigured;ui.generate.textContent=state.active?(ui.row.image?'Regenerating…':'Generating…'):ui.row.image||candidate?'Generate replacement picture':'Generate this picture';ui.generate.setAttribute('aria-busy',state.active?'true':'false');
+  ui.generate.disabled=!ctx.reviews||working||!ctx.config?.enabled||!ctx.config.keyConfigured;ui.generate.textContent=state.active?(ui.row.image?'Regenerating…':'Generating…'):ui.row.image||candidate?'Generate replacement picture':'Generate this picture';ui.generate.setAttribute('aria-busy',state.active?'true':'false');
   if(state.active||candidate)ui.reserved=true;
-  if(entry&&['approved','removed','expired','missing','stale'].includes(entry.status)&&!state.active)ui.reserved=false;
-  ui.status.textContent=ctx.pollError&&state.active?'Waiting for status update…':state.text;ui.status.hidden=!ui.status.textContent;ui.progress.hidden=!(state.active||ui.reserved);ui.progress.style.visibility=state.active?'visible':'hidden';ui.progress.removeAttribute('value');
+  if((!ctx.reviews||entry&&['approved','removed','expired','missing','stale'].includes(entry.status))&&!state.active)ui.reserved=false;
+  ui.status.textContent=ctx.pollError&&state.active?'Waiting for status update…':ctx.reviews===null?REVIEW_UNAVAILABLE:state.text;ui.status.hidden=!ui.status.textContent;ui.progress.hidden=!(state.active||ui.reserved);ui.progress.style.visibility=state.active?'visible':'hidden';ui.progress.removeAttribute('value');
   if(!ui.reserved&&(document.activeElement===ui.approve||document.activeElement===ui.remove))ui.generate.focus?.({preventScroll:true});
   ui.preview.hidden=!ui.reserved;ui.heading.textContent=candidate?'New picture to review':'New picture';ui.description.textContent=candidate?[entry.plan?.intended_sense,entry.plan?.study_only?'Use this picture for study only.':'',entry.message,entry.expiresAt?'Review by '+new Date(entry.expiresAt).toLocaleString()+'.':''].filter(Boolean).join(' '):state.active?(ui.row.image?'Your current picture stays in use until you approve the replacement.':'Review the new picture here before sharing it.'):entry?.message||'';
   const imageKey=candidate?job.id+':'+entry.image.id:null;
@@ -98,7 +113,7 @@ function renderPictureProgress(ctx){
   if(ctx.pollError&&state.active)state.text='Waiting for status update…';
   if(caption){caption.hidden=!state.text;if(caption.textContent!==state.text)caption.textContent=state.text;}
   if(progress){progress.hidden=!state.active;progress.removeAttribute('value');}
-  if(button){button.disabled=state.active || ctx.busy || !!ctx.unconfirmed || ctx.jobs.some(j=>['queued','running'].includes(j.status));button.setAttribute('aria-busy',state.active?'true':'false');button.textContent=state.active?(button.dataset.pictureActiveLabel||'Regenerating…'):button.dataset.pictureIdleLabel;}
+  if(button){button.disabled=!ctx.reviews || state.active || ctx.busy || !!ctx.unconfirmed || ctx.jobs.some(j=>['queued','running'].includes(j.status));button.setAttribute('aria-busy',state.active?'true':'false');button.textContent=state.active?(button.dataset.pictureActiveLabel||'Regenerating…'):button.dataset.pictureIdleLabel;}
  }
 }
 function needsPicture(ctx,row){
@@ -110,7 +125,7 @@ function renderPictureActions(ctx){
  const working=!!ctx.unconfirmed || ctx.jobs.some(job=>['queued','running'].includes(job.status));
  $('pictures-refresh').textContent=ctx.unconfirmed?.retryReady?'Retry picture request':'Refresh picture status';
  button.hidden=false;$('pictures-balance').hidden=false;button.textContent=ctx.unconfirmed?'Checking request…':working?'Generating images…':ctx.busy?'Preparing images…':'Generate images';
- const disabled=ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !missing.length || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
+ const disabled=!ctx.reviews || ctx.busy || working || !ctx.config?.enabled || !ctx.config.keyConfigured || !missing.length || workspaceSavePending() || editorInline || hasSpellingDrafts(ctx.list) || ctx.list.remoteConflict || missing.some(row=>!row.vocabulary?.definition?.trim());
  button.disabled=$('pictures-generate').disabled=!!disabled;
  renderPictureProgress(ctx);refreshInlinePictureReviews(ctx);
 }
@@ -130,21 +145,27 @@ async function refreshPictures(list){
   const config=await service('/teacher/pictures/config',{root:ctx.root,token:ctx.token});if(!picturesActive(ctx))return;ctx.config=config;
   $('pictures-config').textContent=!config.enabled?'Picture generation is unavailable. Uploaded pictures still work.':!config.keyConfigured?'Add your own OpenAI key in API keys to generate pictures. Saving a key makes no paid request.':'';
   $('pictures-config').hidden=!$('pictures-config').textContent;
-  $('pictures-generate').disabled=!config.enabled || !config.keyConfigured;
+  $('pictures-generate').disabled=true;
   await refreshPictureActions(ctx);
   await pollPictures(ctx);
  }catch(error){if(picturesActive(ctx)){$('pictures-config').hidden=false;$('pictures-config').textContent=error.message;}}
 }
 async function pollPictures(ctx){
  clearTimeout(picturesTimer);if(!picturesActive(ctx))return;const request=ctx.pollRead=(ctx.pollRead||0)+1;
- try{const [response,config]=await Promise.all([service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token}),service('/teacher/pictures/config',{root:ctx.root,token:ctx.token})]);if(!picturesActive(ctx)||ctx.pollRead!==request)return;ctx.config=config;ctx.jobs=response.jobs || [];ctx.reviews=response.reviews&&new Map(response.reviews.map(item=>[item.entry.word,item]));ctx.pollError='';const recovered=ctx.unconfirmed&&ctx.jobs.find(job=>job.requestId===ctx.unconfirmed.id);if(recovered){ctx.lastRequestedJob=recovered.id;ctx.unconfirmed=null;ctx.progressFailure=null;ctx.progressError='';pictureStatus('Picture request confirmed.');}else if(ctx.unconfirmed){ctx.unconfirmed.retryReady=true;ctx.unconfirmed.message='No saved request found. Use Retry picture request to safely submit the same request.';}renderPictureJobs(ctx);}
- catch(error){if(picturesActive(ctx)&&ctx.pollRead===request){ctx.pollError=error.message;pictureStatus(error.message);renderPictureProgress(ctx);}}
+ try{const [response,config]=await Promise.all([service('/teacher/pictures/jobs?setId='+encodeURIComponent(ctx.list.packId || ctx.list.id),{root:ctx.root,token:ctx.token}),service('/teacher/pictures/config',{root:ctx.root,token:ctx.token})]);if(!picturesActive(ctx)||ctx.pollRead!==request)return;ctx.config=config;ctx.jobs=response.jobs || [];ctx.reviews=pictureReviews(response);
+  ctx.pollError='';
+  if(!ctx.reviews)pictureStatus(REVIEW_UNAVAILABLE);
+  else if($('pictures-status').textContent===REVIEW_UNAVAILABLE)pictureStatus('');
+  const recovered=ctx.unconfirmed&&ctx.jobs.find(job=>job.requestId===ctx.unconfirmed.id);if(recovered){ctx.lastRequestedJob=recovered.id;ctx.unconfirmed=null;ctx.progressFailure=null;ctx.progressError='';pictureStatus('Picture request confirmed.');}else if(ctx.unconfirmed){ctx.unconfirmed.retryReady=true;ctx.unconfirmed.message='No saved request found. Use Retry picture request to safely submit the same request.';}renderPictureJobs(ctx);}
+ catch(error){if(picturesActive(ctx)&&ctx.pollRead===request){ctx.pollError=error.message;ctx.reviews=null;pictureStatus(REVIEW_UNAVAILABLE);renderPictureActions(ctx);}}
  if(picturesActive(ctx)&&ctx.pollRead===request)picturesTimer=setTimeout(()=>pollPictures(ctx),ctx.unconfirmed||ctx.jobs.some(job=>['queued','running'].includes(job.status))?2500:15000);
 }
 async function generatePictures(replaceWords,feedback='',replace=true){
  const ctx=picturesContext;if(!ctx || !picturesActive(ctx) || ctx.busy)return;
+ if(!ctx.reviews){pictureStatus(REVIEW_UNAVAILABLE);return;}
  if(ctx.unconfirmed){pictureStatus('Checking the previous request before another can start.');await pollPictures(ctx);return;}
  if(ctx.jobs.some(job=>['queued','running'].includes(job.status))){pictureStatus('Picture generation is already running.');return;}
+ const review=replaceWords&&ctx.reviews.get(replaceWords[0]);
  ctx.inlineOnly=!!replaceWords;
  const requestedWords=replaceWords || (ctx.records||[]).filter(row=>!row.image).map(row=>row.word);ctx.progressFailure=null;let submittedRequestId=null,failed=false;
  try{
@@ -161,7 +182,12 @@ async function generatePictures(replaceWords,feedback='',replace=true){
   await autosaveTeacherSet(ctx.list);if(!picturesActive(ctx))return;picturesClean(ctx.list);
   if(ctx.list.updatedAt!==stamp)throw Error('This set changed while saving. Review your changes before generating pictures.');
   ctx.preparing.stage='submitting';renderPictureProgress(ctx);
-  const requestBody={setId:ctx.list.packId || ctx.list.id,expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion,...(replaceWords?{replaceWords,feedback,...(!replace?{missingOnly:true}:{})}:{})};ctx.submittedBody=requestBody;
+  // A previous Worker rejects missingOnly rather than charging after a mid-request rollback.
+  if(!ctx.reviews)throw Error(REVIEW_UNAVAILABLE);
+  const requestBody={setId:ctx.list.packId || ctx.list.id,expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion,
+   missingOnly:!replaceWords||!replace,...(replaceWords?{replaceWords,feedback}:{}),
+   ...(review&&['candidate','uncertain'].includes(review.entry.status)?{reviewJobId:review.entry.uncertainJobId||review.jobId}:{})};
+  ctx.submittedBody=requestBody;
   submittedRequestId=newListId();const job=await service('/teacher/pictures/jobs',{root:ctx.root,token:ctx.token,method:'POST',requestId:submittedRequestId,body:requestBody});
   if(!picturesActive(ctx))return;ctx.pollRead=(ctx.pollRead||0)+1;ctx.lastRequestedJob=job.id;ctx.preparing=null;ctx.jobs=[job,...ctx.jobs.filter(j=>j.id!==job.id)];renderPictureJobs(ctx);pictureStatus('Picture request saved. Review each candidate before approval. Existing pictures stay unchanged until you approve a replacement.');await pollPictures(ctx);
  }catch(error){if(picturesActive(ctx)){failed=true;if(submittedRequestId&&(!error.status||error.status>=500))ctx.unconfirmed={id:submittedRequestId,body:ctx.submittedBody,words:requestedWords,message:'Response not confirmed. Checking saved jobs.'};else{ctx.progressError=error.message;ctx.progressFailure={words:requestedWords,message:'Request could not start: '+error.message};}pictureStatus(error.message);}}
@@ -169,6 +195,7 @@ async function generatePictures(replaceWords,feedback='',replace=true){
 }
 async function retryPictureRequest(ctx){
  const pending=ctx.unconfirmed;if(!picturesActive(ctx)||ctx.busy||!pending?.retryReady)return;
+ if(!ctx.reviews){await pollPictures(ctx);return;}
  ctx.busy=true;pending.retryReady=false;ctx.pollRead=(ctx.pollRead||0)+1;clearTimeout(picturesTimer);renderPictureActions(ctx);
  try{
   const job=await service('/teacher/pictures/jobs',{root:ctx.root,token:ctx.token,method:'POST',requestId:pending.id,body:pending.body});
@@ -184,11 +211,12 @@ function renderPictureJobs(ctx){
 }
 async function pictureJobAction(ctx,job,action,word){
  if(!picturesActive(ctx) || ctx.busy)return;
+ if(action!=='cancel'&&!ctx.reviews){pictureStatus(REVIEW_UNAVAILABLE);return;}
  try{
   if(word){ctx.actionMessages??={};delete ctx.actionMessages[word];}
   if(action==='approve')picturesClean(ctx.list);
   const revision=vocabularyRevision(ctx.list);ctx.busy=true;renderPictureJobs(ctx);
-  const response=await service('/teacher/pictures/jobs/'+encodeURIComponent(job.id)+'/'+action,{root:ctx.root,token:ctx.token,method:'POST',...(word?{body:{word,...(action==='approve'?{expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion}:{})}}:{})});
+  const response=await service('/teacher/pictures/jobs/'+encodeURIComponent(job.id)+'/'+action,{root:ctx.root,token:ctx.token,method:'POST',...(word?{body:{word,reviewJobId:job.id,...(action==='approve'?{expectedVersion:ctx.list.remoteVersion || ctx.list.packVersion}:{})}}:{})});
   if(!picturesActive(ctx))return;
   if(action==='approve'){
    if(!sameVocabularyRevision(ctx.list,revision))throw Error('Picture approved privately, but this browser changed. Reload saved sets after saving your edits.');

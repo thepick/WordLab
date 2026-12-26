@@ -388,7 +388,7 @@ async function prepareSpellingSentences() {
   ai.listId=list.id;ai.autoApply=true;ai.recoveringJob=false;
   const words=updated.filter(row=>!row.spelling).map(row=>row.word);
   const definitions=updated.filter(row=>words.includes(row.word) && row.vocabulary).map(row=>({word:row.word,definition:row.vocabulary.definition}));
-  const job=await service('/generate',{root:ai.root,token,method:'POST',body:{words,target:list.packId||list.id,purpose:'spelling',settings:GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults(),...(definitions.length?{definitions}:{})},requestId:newListId()});
+  const job=await service('/generate',{root:ai.root,token,method:'POST',body:{words,...generationTarget(list),purpose:'spelling',settings:GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults(),...(definitions.length?{definitions}:{})},requestId:newListId()});
   if(state!==owner || ai.token!==token || selectedList()!==list)return;
   applyJob(job);await continueGeneration(ai.job.id,state);
  }else teacherStatus('Spelling sentences saved privately. Listen to the prepared recordings, then update the student link.');
@@ -1730,7 +1730,7 @@ function initTeacher() {
    ai.listId = list.id;
    ai.autoApply = true; ai.recoveringJob = false;
    const definitions=ai.role==='teacher'?sentenceDefinitions(records):[];
-   const job = await service('/generate', {root,token,method: 'POST', body: {words,...(ai.role==='teacher'?{target:list.packId||list.id}:{}), settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
+   const job = await service('/generate', {root,token,method: 'POST', body: {words,...generationTarget(list), settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
    if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
    ai.listId=list.id;
    applyJob(job);
@@ -1948,7 +1948,7 @@ function initTeacher() {
    if (!words.length) return;
    ai.autoApply = true; ai.recoveringJob = false;
    const definitions=sentenceDefinitions(rows).filter(row=>words.includes(row.word));
-   const job = await service('/generate', {root,token,method: 'POST', body: {words,...(ai.role==='teacher'?{target:list.packId||list.id}:{}), settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
+   const job = await service('/generate', {root,token,method: 'POST', body: {words,...generationTarget(list), settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
    if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
    ai.listId=list.id;applyJob(job);await continueGeneration(ai.job.id,state);
   } finally {if(pendingGeneration===request)pendingGeneration=null;if(ai.token===token && state===owner)refreshTeacher();}

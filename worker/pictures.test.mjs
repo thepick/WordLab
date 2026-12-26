@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
@@ -20,12 +22,12 @@ function fixture(extra={}) {
  const db=new DatabaseSync(':memory:'),objects=new Map();let now=Date.now();
  const storage={setAlarm:async()=>{},sql:{exec(query,...args){const stmt=db.prepare(query);if(stmt.columns().length)return{toArray:()=>stmt.all(...args)};stmt.run(...args);return{toArray:()=>[]};}},transactionSync(work){db.exec('BEGIN');try{const value=work();db.exec('COMMIT');return value;}catch(e){db.exec('ROLLBACK');throw e;}}};
  const env={ADMIN_AUTH_SECRET:secret,SESSION_SIGNING_SECRET:'picture-tests-signing-secret-long-enough',OPENAI_API_KEY:'synthetic-direct-key',OPENROUTER_API_KEY:'synthetic-router-key',WORDLAB_IMAGES:{put:async(k,v)=>objects.set(k,new Uint8Array(v)),get:async k=>objects.has(k)?{body:new Blob([objects.get(k)]).stream(),size:objects.get(k).length}:null,delete:async k=>objects.delete(k)},...extra};
- const service=new VocabularyService(storage,env,{now:()=>now});
+ let service=new VocabularyService(storage,env,{now:()=>now});
  const call=async(method,path,body,token=secret,key)=>{const response=await service.fetch(new Request('https://wordlab.test/api'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{})}));return{status:response.status,body:await response.json()};};
  const pack={kind:'spellingcoach-pack',v:2,id:'picture-pilot',version:1,name:'Picture pilot',words:['microscope','cooperation'].map((word,i)=>({id:'entry-'+i,word,vocabulary:{contentType:'definition',senseId:'intended',partOfSpeech:'noun',definition:i?'Working together toward a shared goal.':'An instrument used to see very small objects.',examples:[],clozeQuestions:[],meaningDistractors:[],acceptedSpellings:[],readingLevel:5,status:'approved'}}))};
  const save=()=>call('POST','/teacher/sets',{pack,expectedVersion:0,deferAudio:true});
  const start=(body={},key)=>call('POST','/teacher/pictures/jobs',{setId:pack.id,expectedVersion:pack.version,...body},secret,key);
- return{service,call,save,start,pack,db,objects,env,advance:ms=>{now+=ms;}};
+ return{get service(){return service;},use(Worker){service=new Worker(storage,env,{now:()=>now});},call,save,start,pack,db,objects,env,advance:ms=>{now+=ms;}};
 }
 test('picture configuration requires teacher access and reports an explicit independent OpenRouter route',async()=>{
  const f=fixture();assert.equal((await f.call('GET','/teacher/pictures/config',undefined,'')).status,401);
@@ -105,7 +107,7 @@ test('concrete and abstract pictures are generated as candidates, separately app
  const approved=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(approved.status,200);assert.equal(approved.body.pack.version,2);assert.equal(approved.body.pack.media.display,'hidden');assert(approved.body.pack.words[1].image);assert(!approved.body.pack.words[0].image);
  const again=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(again.status,200);assert.equal(again.body.pack.version,2);
  assert.equal((await f.start({expectedVersion:2})).status,400);
- const remaining=await f.start({expectedVersion:2,replaceWords:["microscope"]});assert.equal(remaining.status,200);
+ const remaining=await f.start({expectedVersion:2,replaceWords:["microscope"],reviewJobId:job.id});assert.equal(remaining.status,200);
  assert.deepEqual(remaining.body.entries.map(entry=>entry.word),['microscope']);
 });
 test('definition edits make in-flight pictures stale instead of overwriting the changed entry',async()=>{
@@ -218,7 +220,9 @@ test('bulk skips pending pictures, failed replacement preserves review outside r
  f.service.pictureGenerator=async()=>{throw Error('simulated failure');};
  for(let i=0;i<31;i++){
   f.advance(1000);
-  assert.equal((await f.start({replaceWords:[i?'cooperation':'microscope']})).status,200);
+  const word=i?'cooperation':'microscope';
+  const choice=(await reviews(f)).reviews.find(item=>item.entry.word===word);
+  assert.equal((await f.start({replaceWords:[word],reviewJobId:choice.jobId})).status,200);
   await f.service.pictures.process();
  }
  const result=await reviews(f);
@@ -262,7 +266,8 @@ test('twenty retained assets read twenty job rows in one pass',async()=>{
  for(let i=0;i<20;i++){
   const bytes=samplePng(i),id=createHash('sha256').update(bytes).digest('hex');
   f.service.pictureGenerator=async()=>({status:'candidate',bytes,image:{...image,id,hash:id,size:bytes.length}});
-  assert.equal((await f.start({replaceWords:['microscope']})).status,200);
+  const [prior]=(await reviews(f)).reviews;
+  assert.equal((await f.start({replaceWords:['microscope'],reviewJobId:prior?.jobId})).status,200);
   await f.service.pictures.process();f.advance(1000);
  }
  f.advance(8*86400000);
@@ -291,4 +296,53 @@ test('duplicate alarms and a restarted worker keep independent work scheduled af
  assert.equal((await reviews(f)).jobs[0].entries[0].status,'uncertain');
  release();await assert.rejects(first,/interrupted recording/);
  assert.equal((await reviews(f)).jobs[0].entries[0].status,'uncertain');
+});
+
+test('an old tab cannot replace a pending choice without identifying the review it saw',async()=>{
+ const f=fixture(),path=await pendingPicture(f,{maxPictures:1});
+ const input={replaceWords:['microscope']};
+ assert.equal((await f.start(input,'old-tab')).status,409);
+ assert.equal((await f.start({...input,reviewJobId:'different'},'stale-tab')).status,409);
+ assert.equal((await f.start({...input,reviewJobId:path.split('/').pop()},'confirmed')).status,200);
+});
+
+test('a newer unconfirmed replacement stays protected through expiry of an earlier candidate',async()=>{
+ const f=fixture(),path=await pendingPicture(f,{maxPictures:1});
+ const firstId=path.split('/').pop();f.advance(1000);
+ const input={replaceWords:['microscope']};
+ const replacement=await f.start({...input,reviewJobId:firstId},'first-replacement');
+ assert.equal(replacement.status,200);
+ f.service.pictureGenerator=async()=>{throw Object.assign(Error('unconfirmed'),{code:'picture_uncertain'});};
+ await f.service.pictures.process();
+ const [choice]=(await reviews(f)).reviews;
+ assert.equal(choice.jobId,firstId);assert.equal(choice.entry.status,'candidate');
+ assert.equal(choice.entry.uncertainJobId,replacement.body.id);
+ assert.equal((await f.start({...input,reviewJobId:firstId},'stale-confirmation')).status,409);
+ f.advance(30*86400000);
+ assert.equal((await reviews(f)).reviews[0].entry.status,'uncertain');
+ assert.equal((await f.start({...input,missingOnly:true},'implicit')).status,400);
+ assert.equal((await f.start({...input,reviewJobId:replacement.body.id},'confirmed')).status,200);
+});
+
+test('interrupted legacy study-only approval stays restricted through save, publication and rollback',async()=>{
+ const f=fixture(),previous=process.env.WORDLAB_PREVIOUS;
+ const old=previous?(await import(pathToFileURL(resolve(previous,'worker/service.mjs')))).VocabularyService:null;
+ if(old)f.use(old);
+ const path=await pendingPicture(f,{maxPictures:1});
+ if(old)f.service.scheduleAudio=async()=>{throw Error('interrupted after save');};
+ const result=await f.call('POST',path+'/approve',approval);
+ assert.equal(result.status,old?500:200);
+ if(!old)f.db.exec('DELETE FROM picture_rules');
+ const pack=f.service.accounts.readSet('operator',f.pack.id).pack;
+ assert.equal(pack.version,2);assert.equal(pack.words[0].image.id,image.id);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM picture_rules').get().n,0);
+ f.use(VocabularyService);
+ const changed={...pack,version:3,media:{display:'practice',tests:true}};
+ const unsafe=()=>f.call('POST','/teacher/sets',{pack:changed,expectedVersion:2,deferAudio:true});
+ assert.equal((await unsafe()).body.error?.code,'picture_study_only');
+ const publication=await f.call('POST','/admin/publish',{pack:changed,mode:'vocabulary',visibility:'public'});
+ assert.equal(publication.body.error?.code,'picture_study_only');
+ assert.equal(f.service.accounts.readSet('operator',f.pack.id).pack.version,2);
+ if(old)f.use(old);
+ assert.equal((await unsafe()).body.error?.code,'picture_study_only');
 });

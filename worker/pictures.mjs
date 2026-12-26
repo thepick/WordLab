@@ -61,7 +61,10 @@ export class PictureService {
      status='missing';message='Picture unavailable. Generate a new picture.';
     }
     const safe=status==='candidate'?this.detail({...job,entries:[entry]}).entries[0]:{word,status,message};
-    result.set(word,{jobId:job.id,entry:{...safe,expiresAt}});
+    // The older picture can still be approved, but only the newer request can be retried.
+    const uncertainJobId=result.get(word)?.jobId;
+    if(uncertainJobId && status!=='candidate')continue;
+    result.set(word,{jobId:job.id,entry:{...safe,expiresAt,...(uncertainJobId?{uncertainJobId}:{})}});
    }
   }
   return result;
@@ -80,13 +83,26 @@ export class PictureService {
   if(!row || signature(row,this.context(record))!==entry.snapshot)fail(409,'picture_stale','This word or its meaning changed. Generate its picture again.');
   return{record,row};
  }
+ checkedOwners=new Set();
+ recoverStudyRules(owner) {
+  // The previous Worker saved the image before recording its restriction. Recover
+  // affirmative evidence only, once per owner per instance, outside a rejected edit.
+  if(this.checkedOwners.has(owner))return;
+  this.s.sql.exec(`INSERT INTO picture_rules (owner,image,study_only)
+   SELECT j.owner,json_extract(e.value,'$.image.id'),1
+   FROM picture_jobs j,json_each(j.value,'$.entries') e
+   WHERE j.owner=? AND json_extract(e.value,'$.plan.study_only')=1
+    AND json_extract(e.value,'$.image.id') IS NOT NULL
+   ON CONFLICT(owner,image) DO UPDATE SET study_only=1 WHERE study_only=0`,owner);
+  this.checkedOwners.add(owner);
+ }
  rules(pack,owner) {
   if(pack.media?.display==='hidden' || pack.media?.display==='study')return;
   for(const row of pack.words)if(row.image && this.s.one('SELECT study_only FROM picture_rules WHERE owner=? AND image=?',owner,row.image.id)?.study_only)
    fail(400,'picture_study_only','This picture needs Study only. Change image display or remove the picture before allowing practice.');
  }
  async start(identity,input,requestKey) {
-  requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','missingOnly','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
+  requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','missingOnly','reviewJobId','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
   const {maxPictures,maxCostUsd}=input;
   requireInput(maxPictures===undefined || Number.isInteger(maxPictures)&&maxPictures>=1&&maxPictures<=200,'Choose a picture limit from 1 to 200.');
   requireInput(maxCostUsd===undefined || typeof maxCostUsd==='number'&&maxCostUsd>0&&maxCostUsd<=100,'Choose a positive estimated credit allowance up to 100 USD.');
@@ -103,9 +119,15 @@ export class PictureService {
    const record=s.accounts.readSet(owner,input.setId);if(!record || record.pack.version!==input.expectedVersion)fail(409,'picture_set_changed','Save this set and reopen it before generating pictures.');
    if(s.one('SELECT 1 FROM picture_jobs WHERE owner=? AND due IS NOT NULL LIMIT 1',owner))fail(409,'picture_active','Finish or cancel your current picture job first.');
    const replace=new Set(input.replaceWords || []);requireInput([...replace].every(w=>record.pack.words.some(r=>r.word===w)),'A selected word is no longer in this set.');
-   requireInput(input.missingOnly===undefined||input.missingOnly===true,'Check picture selection.');
+   requireInput(input.missingOnly===undefined||typeof input.missingOnly==='boolean','Check picture selection.');
+   requireInput(input.reviewJobId===undefined||shortId(input.reviewJobId),'Check the current picture review.');
    const explicit=replace.size&&!input.missingOnly;
-   const reviews=explicit?null:this.reviewState(identity,input.setId);
+   const reviews=this.reviewState(identity,input.setId);
+   if(explicit)for(const word of replace){
+    const choice=reviews.get(word);
+    if((input.reviewJobId || ['candidate','uncertain'].includes(choice?.entry.status)) && input.reviewJobId!==(choice?.entry.uncertainJobId||choice?.jobId))
+     fail(409,'picture_review_changed','Picture status changed. Save your edits, refresh pictures and review the current result before replacing it.');
+   }
    const selected=record.pack.words.filter(r=>(!replace.size||replace.has(r.word)) &&
     (explicit||!r.image&&!['candidate','uncertain'].includes(reviews.get(r.word)?.entry.status)));
    const rows=maxPictures===undefined?selected:selected.slice(0,maxPictures);
@@ -146,6 +168,7 @@ export class PictureService {
     const reservation=s.media.start(identity,{images:[image]});const asset=s.media.asset(job.owner,image.id);
     if(asset.state!=='ready')await s.env.WORDLAB_IMAGES.put(asset.object_key,result.bytes,{httpMetadata:{contentType:image.type}});
     this.check(identity,job,entry);
+    if(entry.plan?.study_only)s.sql.exec('INSERT OR REPLACE INTO picture_rules VALUES (?,?,1)',job.owner,image.id);
     s.sql.exec("UPDATE image_assets SET state='ready' WHERE owner=? AND id=? AND state<>'deleting'",job.owner,image.id);
     s.sql.exec('DELETE FROM image_imports WHERE owner=? AND id=?',job.owner,reservation.id);
     entry.image=image;
@@ -161,7 +184,7 @@ export class PictureService {
   }
  }
  async approve(identity,job,input) {
-  requireInput(shape(input,['word','expectedVersion'])&&typeof input.word==='string'&&Number.isSafeInteger(input.expectedVersion),'Choose a picture and saved set version.');
+  requireInput(shape(input,['word','expectedVersion','reviewJobId'])&&(input.reviewJobId===undefined||input.reviewJobId===job.id)&&typeof input.word==='string'&&Number.isSafeInteger(input.expectedVersion),'Choose a picture and saved set version.');
   const entry=job.entries.find(e=>e.word===input.word);requireInput(entry?.image && ['candidate','approved'].includes(entry.status),'Generate and review this picture first.');
   const current=this.s.accounts.readSet(job.owner,job.setId);
   if(entry.status==='approved'&&current?.pack.words.some(r=>r.word===entry.word&&r.image?.id===entry.image.id))return this.s.accounts.setDetail(job.owner,current);
@@ -195,12 +218,13 @@ export class PictureService {
    if(action==='cancel'&&method==='POST'){job.status='cancelled';for(const entry of job.entries)if(ACTIVE.includes(entry.status)){entry.status='removed';entry.cancelled=true;entry.message='Canceled. Requests already sent may still be charged.';}this.write(job);return json(this.detail(job));}
    if(action==='approve'&&method==='POST')return json(await this.approve(identity,job,input));
    if(action==='remove'&&method==='POST'){
-    requireInput(shape(input,['word'])&&typeof input.word==='string','Choose a picture.');
+    requireInput(shape(input,['word','reviewJobId'])&&(input.reviewJobId===undefined||input.reviewJobId===job.id)&&typeof input.word==='string','Choose a picture.');
     const entry=job.entries.find(e=>e.word===input.word);
     if(entry?.status==='removed')return json(this.detail(job));
     requireInput(entry?.status==='candidate','Only an unattached candidate can be discarded here.');
     if(!await this.s.media.available(job.owner,entry.image.id))fail(409,'picture_missing','Picture unavailable. Generate a new picture.');
   this.requireCandidate(identity,job,entry.word);
+    this.recoverStudyRules(job.owner);
     entry.status='removed';entry.message='Candidate discarded.';delete entry.image;
     return json(this.detail(this.writeEntry(job,entry,undefined,true)));
    }

@@ -305,6 +305,7 @@ export class TeacherAccounts {
     const pack = validatePack(input.pack,{allowSpellingOnly:true,allowDraft:true});
     const generationSettings = input.generationSettings === undefined ? undefined : parseSettings(input.generationSettings,true);
     const owner = identity.teacherId;
+    if(pack.words.some(row=>row.image))this.s.pictures.recoverStudyRules(owner);
     let created=false;
     const record = this.s.atomic(() => {
       if (!this.unchanged(identity)) fail(409,'account_changed','Your account changed. Reload and try again.');

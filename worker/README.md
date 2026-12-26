@@ -124,6 +124,14 @@ Every path below starts with /api. Send a JSON body where specified. Signed teac
 | PUT /admin/settings | Set generationEnabled or the ordered groqModels allowlist |
 | DELETE /admin/cache?word={word} | Remove cached versions of a word |
 
+### Version changes
+
+Older clients can omit the generation target. Updated clients send it when the server advertises `generationTarget`. During a text dispatch the stored job carries a pause the older Worker recognizes. The current Worker reports processing while the matching lease is active. A confirmed result clears the temporary pause. An unknown result requires a conscious retry.
+
+Picture submissions use `missingOnly` to distinguish ordinary requests from deliberate replacements. When replacing a pending or uncertain result, send the ID the teacher reviewed as `reviewJobId`. If a newer request was unconfirmed, use its `uncertainJobId` for the retry while leaving the earlier candidate available for approval. A mismatch requires a fresh review.
+
+Before an image-bearing save or publication, a Worker instance checks that owner's prior generated images for missing study-only rules. Only affirmative restrictions are written to the existing rule table. This recovers an interrupted approval from the previous Worker. Those restrictions remain after reverting application code.
+
 ### Queue and review consistency
 
 The alarm runs picture generation, recording queues and due image cleanup independently. `scheduleNextWork()` schedules the earliest due time and persists the next cleanup deadline. An uncertain private recording requires an explicit cost confirmation on the retry request (`?confirmCost=1`). A recording already in flight cannot be retried.

@@ -61,7 +61,7 @@ function sharedAudioPath(listId, word, type, spoken) {
  const index = review.pack.words.findIndex(row => row.word === word);
  if (index < 0) return null;
  const skill = type === 'dictation' ? 'spelling' : type === 'study' ? 'study' : 'vocabulary';
- const prompt = Learning.practiceAudioPrompts(review.pack.words[index], index)
+ const prompt = Learning.requiredAudio([review.pack.words[index]],type==='dictation'?'spelling':'mixed',index)
   .find(item => item.skill === skill && (type === 'dictation' || item.text === spoken) && review.audio.has(item.key));
  return prompt ? review.origin + '/api/packs/' + encodeURIComponent(review.pack.id) + '/audio/' + review.pack.version + '/' + prompt.key : null;
 }

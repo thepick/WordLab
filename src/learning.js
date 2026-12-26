@@ -236,6 +236,18 @@ const Learning = (() => {
       ...(record.vocabulary?.examples || []).map((text, example) => ({key:index + '-e' + example, skill:'study', text}))];
   }
 
+  // Keep original positions when looking up a single word during playback.
+  function requiredAudio(words, mode, offset=0) {
+    return words.flatMap((row,index) => practiceAudioPrompts(row,index+offset)
+      .filter(prompt => mode !== 'spelling' || prompt.skill === 'spelling'));
+  }
+
+  function audioReady(words, mode, clips) {
+    const ready = new Map(clips.filter(c=>c.status==='ready').map(c=>[c.key,c.text]));
+    const required = requiredAudio(words,mode);
+    return required.length>0 && required.every(p=>ready.get(p.key)===p.text);
+  }
+
   function ordered(values, order) {
     if (!Array.isArray(order)) return values;
     const seen = new Set(order.filter(index => Number.isInteger(index) && index >= 0 && index < values.length));
@@ -745,7 +757,7 @@ const Learning = (() => {
     }), order);
   }
 
-  return {spellingText:LearningSpelling.text, createSession, current, evaluate, audio, hint, lastHint, submit, skip, correct, advance, finish, resume, upgradePractice, sessionOK, report, mastery, practiceMastered, practiceWordProgress, practiceStage, practiceAudioPrompts, flashcards};
+  return {spellingText:LearningSpelling.text, createSession, current, evaluate, audio, hint, lastHint, submit, skip, correct, advance, finish, resume, upgradePractice, sessionOK, report, mastery, practiceMastered, practiceWordProgress, practiceStage, practiceAudioPrompts, requiredAudio, audioReady, flashcards};
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Learning;

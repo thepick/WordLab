@@ -305,8 +305,8 @@ function renderSetWorkspace() {
 
 function workspaceSpellingState(list,row,index) {
  if(!row.spelling)return {label:'Needs sentence',clip:null};
- const spoken=Learning.spellingText(row);
- const clip=list.audioStatus?.recordings?.find(item=>item.key===index+'-s' && item.text===spoken);
+ const [prompt]=Learning.requiredAudio([row],'spelling',index);
+ const clip=list.audioStatus?.recordings?.find(item=>item.key===prompt.key && item.text===prompt.text);
  return {label:clip?.status==='ready'?'Ready':clip?.status==='failed'?'Failed':clip || list.audioStatus?.pending?'Preparing':'Needs recording',clip};
 }
 
@@ -351,7 +351,7 @@ function renderWorkspaceAudio() {
   listen.textContent='Listen';listen.disabled=audio.label!=='Ready';listen.setAttribute('aria-label','Listen to '+word);
   listen.onclick=teacherAction(async()=>{
    const owner=state,token=ai.token;stopRecording();const request=dictationRequest;
-   const bytes=await service('/teacher/sets/'+encodeURIComponent(list.packId || list.id)+'/audio/'+index+'-s',{root:ai.root,token,audio:true});
+   const bytes=await service('/teacher/sets/'+encodeURIComponent(list.packId || list.id)+'/audio/'+encodeURIComponent(audio.clip.key),{root:ai.root,token,audio:true});
    if(state!==owner || ai.token!==token || selectedList()!==list || request!==dictationRequest)return;
    await playRecording(new Blob([bytes],{type:'audio/wav'}),1,request);
   });
@@ -1389,10 +1389,8 @@ function renderSharing() {
  const info = sharing.records && SharedReview.sharingContent(sharing.records, mode);
  const {approved, drafts, missing} = info || {approved:[], drafts:[], missing:[]};
  const clips = sharing.list?.audioStatus?.recordings || [];
- const required = clips.filter(clip=>mode !== 'spelling' || /-s$/.test(clip.key));
  const lookupProblem=linkLookupProblem();
- const audioReady = !ai.teacher ||
-  required.length >= (sharing.list?.words.length || 0) && required.every(clip=>clip.status === 'ready');
+ const audioReady = !ai.teacher || Learning.audioReady(sharing.records || [],mode,clips);
  const sentenceReady=mode==='vocabulary' || !!sharing.records?.every(row=>row.spelling);
  const shareReady = !!info?.ready && sentenceReady && !publishing && !lookupProblem && audioReady && !sharing.list?.remoteConflict && !workspaceSavePending();
  const needsReview = !!info && mode !== 'spelling' && !info.ready;

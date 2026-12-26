@@ -71,7 +71,7 @@ test('public study routing requires the full-example manifest entry', () => {
  const context = vm.createContext({URL, location:{origin:'https://student.test'},
   sharedReview:{pack:{id:'set',version:3,words:[{word:'solid'}]},origin:'https://service.test',audio:new Set(['e0'])},
   findPackList:()=>({id:'local'}), Dictation:{publishedClip:()=>null},
-  Learning:{practiceAudioPrompts:()=>[{key:'e0',skill:'study',text:'A solid holds its shape.'},{key:'v0',skill:'vocabulary',text:'A blank holds its shape.'}]}});
+  Learning:{requiredAudio:()=>[{key:'e0',skill:'study',text:'A solid holds its shape.'},{key:'v0',skill:'vocabulary',text:'A blank holds its shape.'}]}});
  vm.runInContext(fs.readFileSync('src/dictation-ui.js','utf8'),context);
  assert.equal(vm.runInContext("sharedAudioPath('local','solid','study','A solid holds its shape.')",context),'https://service.test/api/packs/set/audio/3/e0');
  assert.equal(vm.runInContext("sharedAudioPath('local','solid','missing-word','A solid holds its shape.')",context),null);
@@ -288,7 +288,7 @@ test('spelling can share after word audio is ready while vocabulary waits for it
  const h=harness();
  h.context.SharedReview={sharingContent:()=>({ready:true,words:[{word:'solid'}],approved:['solid'],drafts:[],missing:[]})};
  h.run(`ai.teacher={id:'teacher-a',isAdmin:false}; ai.token='token'; ai.config={dictationEnabled:true};
-  sharing={list:{id:'local',words:['solid'],audioStatus:{recordings:[{key:'0-s',status:'ready'},{key:'0-e0',status:'pending'}]}},records:[{word:'solid',spelling:{sentence:'The solid keeps its shape.',pronunciation:''}}]};`);
+  sharing={list:{id:'local',words:['solid'],audioStatus:{recordings:[{key:'0-s',text:'solid. The solid keeps its shape. solid.',status:'ready'},{key:'0-e0',text:'A solid.',status:'pending'}]}},records:[{word:'solid',vocabulary:{examples:['A solid.']},spelling:{sentence:'The solid keeps its shape.',pronunciation:''}}]};`);
  h.elements.set('shared-mode',{value:'spelling'});
  h.run('renderSharing()');
  assert.equal(h.elements.get('ai-publish').disabled,false);

@@ -42,7 +42,7 @@ function harness(){
  for(const dep of ['set-workspace','set-storage'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext(`state={settings:{selected:{},retypeOnMiss:true,allowVariants:false},lists:[]};
-  let list={id:'local',packId:'pack',packVersion:1,name:'Week',words:['atom'],updatedAt:'same',audioStatus:{recordings:[{key:'0-s',status:'ready'}]}};state.lists=[list];
+  let list={id:'local',packId:'pack',packVersion:1,name:'Week',words:['atom'],updatedAt:'same',audioStatus:{recordings:[{key:'0-s',text:'atom. An atom is tiny. atom.',status:'ready'}]}};state.lists=[list];
   let records=[{word:'atom',vocabulary:null,spelling:{sentence:'An atom is tiny.',pronunciation:''}}];selectedList=()=>list;loadVocabulary=async()=>records;outputPack=(list,words)=>({id:'pack',version:list.packVersion,name:list.name,words});
   refreshTeacher=()=>{};watchPracticeAudio=()=>{};autosaveTeacherSet=async()=>{};save=()=>true;newListId=()=> 'ticket';
   ai={root:'https://service.test',token:'token',role:'teacher',teacher:{id:'teacher'},config:{dictationEnabled:true}};
@@ -400,7 +400,7 @@ test('bulk spelling preparation rejects an edit completed while records were loa
 
 test('recording setup follows OpenAI readiness while retaining generic saved audio summaries',()=>{
  const h=harness();
- h.run("sharing={list,records};$('prepare-share-screen').hidden=false;ai.config.dictationEnabled=false;ai.keys={openrouter:true,openai:false};renderSetWorkspace()");
+ h.run("sharing={list,records};list.audioStatus.recordings[0].text='stale';$('prepare-share-screen').hidden=false;ai.config.dictationEnabled=false;ai.keys={openrouter:true,openai:false};renderSetWorkspace()");
  assert.equal(h.nodes.get('workspace-fix-keys').hidden,false);
  assert.equal(h.nodes.get('audio-word-summary').textContent,'0 of 1 recordings ready');
  h.run('ai.keys.openai=true;renderSetWorkspace()');assert.equal(h.nodes.get('workspace-fix-keys').hidden,true);

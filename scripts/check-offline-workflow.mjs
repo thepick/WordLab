@@ -106,10 +106,27 @@ try{
   assert.equal(backup.v,1);
   assert.deepEqual(backup.state.lists[0].words,original.words);
  }
- page.once('dialog',dialog=>dialog.accept());
- await page.setInputFiles('#json-file',exportPath);
- await page.waitForSelector('#tools-dialog',{state:'hidden'});
- assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('spell.state')).lists[0].words),original.words);
+ const clean=await freshPage();
+ await clean.page.goto(fileUrl);
+ await clean.page.click('#open-tools');
+ clean.page.once('dialog',dialog=>dialog.accept());
+ await clean.page.setInputFiles('#json-file',{name:download.suggestedFilename(),mimeType:'application/zip',buffer:exported});
+ await clean.page.waitForSelector('#tools-dialog',{state:'hidden'});
+ const saved=()=>clean.page.evaluate(()=>JSON.parse(localStorage.getItem('spell.state')).lists);
+ assert.deepEqual((await saved())[0].words,original.words);
+ await clean.page.click('#open-tools');
+ const legacy={v:1,lists:[{id:'legacy',name:'Older list',words:['Moon','sun'],defs:{Moon:'A satellite.'}}]};
+ const loadLegacy=async value=>clean.page.setInputFiles('#json-file',{name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+ let warning='';
+ clean.page.once('dialog',async dialog=>{warning=dialog.message();await dialog.dismiss();});
+ await loadLegacy({...legacy,unknownField:true});
+ await clean.page.waitForFunction(()=>!document.querySelector('#json-file').value);
+ assert.match(warning,/unknownField/);assert.equal((await saved()).length,1);
+ await loadLegacy(legacy);
+ await clean.page.waitForFunction(()=>document.querySelector('#backup-status').textContent.includes('Imported 1'));
+ const older=(await saved()).find(list=>list.name==='Older list');
+ assert.deepEqual(older.words,legacy.lists[0].words);assert.deepEqual(older.defs,legacy.lists[0].defs);
+ await clean.context.close();
  await run.context.close();
 
  const storage=await freshPage({blockStorage:true});
@@ -132,7 +149,7 @@ try{
  await speech.context.close();
 
  assert.deepEqual(blocked,[],'Browser attempted a network request during the file-based offline checks');
- const report={result:formalStatus==='passed'?'PASS':'FAIL',selftest,formalFailures,journey:['file URL open','set create/edit','shuffle/undo','practice start/pause','reload/resume','backup export/import round trip'],exportFormat,storageBlocked:'warning shown and in-memory set remained usable',deviceSpeechBlocked:speechCheck,networkRequests:blocked.length};
+ const report={result:formalStatus==='passed'?'PASS':'FAIL',selftest,formalFailures,journey:['file URL open','set create/edit','shuffle/undo','practice start/pause','reload/resume','clean-profile backup round trip','unknown field warning and cancellation','legacy JSON capitalization and definitions'],exportFormat,storageBlocked:'warning shown and in-memory set remained usable',deviceSpeechBlocked:speechCheck,networkRequests:blocked.length};
  console.log(JSON.stringify(report,null,2));
  assert.equal(formalStatus,'passed','Built-in formal self-test failed');
 }finally{

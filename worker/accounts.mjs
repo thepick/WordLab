@@ -406,9 +406,12 @@ export class TeacherAccounts {
     this.s.sql.exec('INSERT INTO teacher_sets VALUES (?, ?, ?, ?) ON CONFLICT(owner,id) DO UPDATE SET version = excluded.version, value = excluded.value',owner,record.pack.id,record.pack.version,JSON.stringify(record));
   }
 
-  async retry(identity,id) {
+  async retry(identity,id,confirmCost=false) {
     const record = this.readSet(identity.teacherId,id);
     if (!record) fail(404,'not_found','Saved set unavailable.');
+    if(record.recordings.some(r=>r.attemptStartedAt))fail(409,'audio_active','Wait for the current recording to finish before retrying.');
+    if(!confirmCost && record.recordings.some(r=>r.errorCode==='dictation_uncertain'))
+      fail(409,'audio_confirmation','A previous recording may have used credits. Review Audio and confirm a retry.');
     for (const r of record.recordings) if (r.status !== 'ready') { r.status = 'pending'; delete r.error; delete r.errorCode; delete r.attemptStartedAt; }
     for(const [provider,model,voice] of [[AUDIO_PROVIDER,AUDIO_MODEL,AUDIO_VOICE],['openrouter',ROUTER_AUDIO_MODEL,ROUTER_AUDIO_VOICE]])this.s.save(audioBlock(provider,model,voice,identity.teacherId),null);
     this.writeSet(identity.teacherId,record);
@@ -426,7 +429,9 @@ export class TeacherAccounts {
     if (!record || record.pack.version !== version) { s.sql.exec('DELETE FROM teacher_audio_queue WHERE owner = ? AND id = ?',owner,id); return; }
     let identity;
     try { identity = await this.authenticate({role:'teacher',teacherId:owner,epoch:this.read(owner)?.epoch}); }
-    catch { s.sql.exec('UPDATE teacher_audio_queue SET due = NULL WHERE owner = ? AND id = ?',owner,id); return; }
+    catch { s.sql.exec('UPDATE teacher_audio_queue SET due = NULL WHERE owner = ? AND id = ? AND version = ? AND due = ?',owner,id,version,job.due); return; }
+    record=this.readSet(owner,id);
+    if(record?.pack.version!==version || !s.one('SELECT 1 FROM teacher_audio_queue WHERE owner=? AND id=? AND version=? AND due=?',owner,id,version,job.due))return;
     if (owner === 'operator') identity.isAdmin = true;
     const prompt = record.recordings.find(r => r.status === 'pending');
     if (!prompt) { s.sql.exec('UPDATE teacher_audio_queue SET due = NULL WHERE owner = ? AND id = ?',owner,id); return; }
@@ -439,7 +444,6 @@ export class TeacherAccounts {
     }
     const lease = s.now() + 70000;
     const snapshot = record.pack;
-    if (!same(this.readSet(owner,id)?.pack,snapshot)) return;
     const claimed = s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ? AND id = ? AND version = ? AND due = ?',lease,owner,id,version,job.due);
     if (!claimed.rowsWritten) return;
     const dispatch = () => {

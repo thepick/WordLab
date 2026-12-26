@@ -480,3 +480,15 @@ test('lost publication and unavailable lookup block another write until link ref
  await h.nodes.get('ai-publish').onclick();
  assert.equal(h.run('posts'),1);
 });
+
+test('uncertain audio requires a positive cost decision in the workspace',async()=>{
+ const h=harness();
+ h.run(`let approved=false,retries=[];confirm=()=>approved;sharing.list=list;
+ list.audioStatus={ready:0,total:1,pending:false,recordings:[{errorCode:'dictation_uncertain'}]};
+ renderPrivateAudio=()=>{};watchPrivateAudio=()=>{};renderSetWorkspace=()=>{};
+ service=async path=>{retries.push(path);return {audioStatus:{pending:true}}}`);
+ await h.run('retrySetAudio(list,{root:ai.root,token:ai.token,owner:state})');
+ await h.nodes.get('workspace-retry-audio').onclick();assert.equal(h.run('retries.length'),0);
+ h.run('approved=true');await h.nodes.get('workspace-retry-audio').onclick();
+ assert.equal(h.run('retries.join()'),'/teacher/sets/pack/retry?confirmCost=1');
+});

@@ -454,7 +454,8 @@ export class VocabularyService {
   createJob(input, identity, idempotencyKey, regenerate) {
     const teacher = identity.role === 'teacher';
     requireInput(shape(input, regenerate
-      ? ['word', 'settings', 'item', 'questionId', 'previous'] : ['words', 'settings','definitions','purpose']), 'Unrecognized generation parameters.');
+      ? ['word', 'settings', 'item', 'questionId', 'previous'] : ['words', 'settings','definitions','purpose','target']), 'Unrecognized generation parameters.');
+    requireInput(input.target===undefined || teacher && shortId(input.target),'Choose a valid generation target.');
     const purpose = input.purpose;
     requireInput(purpose === undefined || teacher && !regenerate && purpose === 'spelling', 'Choose a valid teacher generation purpose.');
     const settings = parseSettings(input.settings ?? {}, teacher);
@@ -474,7 +475,7 @@ export class VocabularyService {
       regeneration = { item, previous: input.previous, questionId: input.questionId };
     }
     if (idempotencyKey !== null) requireInput(shortId(idempotencyKey), 'Invalid request identifier.');
-    const fingerprint = JSON.stringify({ words, settings, regeneration,...(definitions.length?{definitions}:{}),...(purpose?{purpose}:{}) });
+    const fingerprint = JSON.stringify({ words, settings, regeneration,...(input.target?{target:input.target}:{}),...(definitions.length?{definitions}:{}),...(purpose?{purpose}:{}) });
     return this.atomic(() => {
       const now = this.now();
       const day = localDay(now);
@@ -1125,7 +1126,7 @@ export class VocabularyService {
           await this.scheduleNextWork();
           return json({deleted:true,library});
         }
-        if (operation === 'retry' && method === 'POST') return json(await this.accounts.retry(identity,id));
+        if (operation === 'retry' && method === 'POST') return json(await this.accounts.retry(identity,id,new URL(request.url).searchParams.get('confirmCost')==='1'));
         if (operation === 'audio' && prompt && method === 'PUT') return json(await this.accounts.importAudio(identity,id,prompt,request));
         if (operation === 'audio' && prompt && method === 'GET') {
           const entry = record.recordings.find(r => r.key === prompt && r.status === 'ready');

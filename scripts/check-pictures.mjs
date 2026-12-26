@@ -87,7 +87,7 @@ try{
   const replacementId=createHash('sha256').update(bytes).digest('hex');await inline.getByRole('button',{name:'Approve picture',exact:true}).waitFor({state:'visible'});await page.waitForFunction(word=>!document.querySelector('[data-picture-review-word="'+word+'"] .picture-inline-review button').disabled,word);
   const afterStages=await card.evaluate(el=>({scroll:scrollY,top:el.querySelector('.definition-card').getBoundingClientRect().top}));assert(Math.abs(afterStages.scroll-baseline.scroll)<=2,'Polling moved the page');assert(Math.abs(afterStages.top-baseline.top)<=2,'Asynchronous stages moved the picture anchor');
   await inline.locator('.picture-inline-preview').scrollIntoViewIfNeeded();await inline.locator('.picture-inline-preview img[src]').waitFor();await inline.locator('.picture-inline-preview img').evaluate(img=>img.decode());
-  await inline.screenshot({path:path.join(output,'candidate-'+word+'-'+width+'.png')});
+  await inline.locator('.picture-inline-review').screenshot({path:path.join(output,'candidate-'+word+'-'+width+'.png')});
   // Deliberately reveal the local action, then measure the actual click and its result.
   await inline.getByRole('button',{name:'Approve picture',exact:true}).scrollIntoViewIfNeeded();const beforeApproval=await card.evaluate(el=>({scroll:scrollY,top:el.querySelector('.definition-card').getBoundingClientRect().top}));await inline.getByRole('button',{name:'Approve picture',exact:true}).click();
   await page.waitForFunction(({word,id})=>document.querySelector('.generated-word[data-word="'+word+'"] .definition-card>.definition-picture')?.dataset.imageId===id,{word,id:replacementId});
@@ -98,7 +98,41 @@ try{
   await nextCurrent.screenshot({path:path.join(output,'approved-'+word+'-'+width+'.png')});results.push({word,width,replacementId,pixels,stableStages:true,approvedInPlace:true});
  }
  assert.deepEqual(service.accounts.readSet('operator',pack.id).recordings,audioBefore,'Existing audio must be reused');
+ async function reopen(){
  await page.reload();await page.locator('#teacher-open-publishing').waitFor({state:'visible'});await page.locator('#teacher-library-disclosure').evaluate(el=>{if(!el.open)el.querySelector('summary').click();});await page.locator('#library-items').getByRole('button',{name:'Synthetic picture pilot',exact:true}).click();await page.locator('#prepare-share-screen').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#pictures-generate-main').hidden);await page.locator('#workspace-vocabulary').evaluate(e=>{if(!e.open)e.querySelector('summary').click();});
+ }
+ await reopen();
  for(const result of results)assert.equal(await page.locator('.generated-word[data-word="'+result.word+'"] .definition-card>.definition-picture').getAttribute('data-image-id'),result.replacementId);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,output,syntheticGeneratorCalls:providerCalls,results,persistedAfterReload:true,publicOriginalPreserved:true,audioReused:true,pageErrors:errors}));
+ const inline=page.locator('[data-picture-review-word="microscope"]');
+ hold=false;artwork=orange;
+ for(const action of ['remove','approve','expire']){
+  const before=service.accounts.readSet('operator',pack.id).pack,calls=providerCalls;
+  const job=await call('POST','/teacher/pictures/jobs',{setId:pack.id,expectedVersion:before.version,replaceWords:['microscope','cooperation']});
+  const jobPath='/teacher/pictures/jobs/'+job.id;
+  await service.pictures.process();
+  await call('POST',jobPath+'/cancel',{});
+  await service.pictures.process();assert.equal(providerCalls,calls+1);
+  if(action==='expire')db.prepare('UPDATE picture_jobs SET created=created-?').run(31*86400000);
+  await reopen();
+  const approve=inline.getByRole('button',{name:'Approve picture',exact:true});
+  if(action==='expire'){
+   await inline.getByText(/Review expired/).filter({visible:true}).waitFor();
+   assert.equal(await approve.isVisible(),false);
+   await inline.screenshot({path:path.join(output,'expired.png')});
+   break;
+  }
+  await approve.waitFor();
+  assert.match(await inline.innerText(),/Review by/);
+  const finished=page.waitForResponse(r=>r.url().endsWith(jobPath+'/'+action)&&r.ok());
+  await (action==='approve'?approve:inline.getByRole('button',{name:'Discard candidate'})).click();
+  await finished;await approve.waitFor({state:'hidden'});
+  await reopen();await inline.getByText(action==='approve'?/microscope: Approved/:/microscope: Candidate removed/).first().waitFor();
+  assert.equal(await approve.isVisible(),false);
+  const after=service.accounts.readSet('operator',pack.id).pack;
+  assert.equal(after.words[0].image.id,action==='approve'?createHash('sha256').update(orange).digest('hex'):before.words[0].image.id);
+  assert.equal(after.words[1].image.id,before.words[1].image.id);
+  assert.equal((await call('GET','/packs/'+pack.id)).pack.words[0].image.id,hash);
+  artwork=action==='approve'?green:orange;
+ }
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,cancelDiscard:true,cancelApprove:true,expiry:true,output,syntheticGeneratorCalls:providerCalls,results,persistedAfterReload:true,publicOriginalPreserved:true,audioReused:true,pageErrors:errors}));
 }catch(error){console.error(error.stack);if(page){console.error(await page.locator('#pictures-status').textContent().catch(()=>''));console.error(await page.locator('#ai-publish-status').textContent().catch(()=>''));await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});}process.exitCode=1;}finally{releaseRender?.();releaseReview?.();if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));db.close();}

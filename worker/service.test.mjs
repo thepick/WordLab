@@ -60,7 +60,9 @@ test('OpenAI uncertain audio is not automatically replayed, but explicit retry c
  await f.runAudioAlarm();f.advance(120000);await f.service.processAudioQueue();
  assert.equal(calls,1);
  const status=await f.call('GET','/teacher/sets/'+pack.id);assert.equal(status.data.audioStatus.recordings[0].status,'failed');
- await f.call('POST','/teacher/sets/'+pack.id+'/retry');await f.runAudioAlarm();assert.equal(calls,2);
+ assert.equal((await f.call('POST','/teacher/sets/'+pack.id+'/retry')).status,409);
+ await f.service.processAudioQueue();assert.equal(calls,1);
+ await f.call('POST','/teacher/sets/'+pack.id+'/retry?confirmCost=1');await f.runAudioAlarm();assert.equal(calls,2);
 });
 
 test('OpenAI queue restarts do not replay a persisted paid audio attempt',async()=>{
@@ -950,6 +952,13 @@ test('contextual spelling, vocabulary and study imports match exact prompts and 
  const prompts=Learning.practiceAudioPrompts(pack.words[0],0);
  assert.equal((await f.call('POST','/teacher/sets',{pack,expectedVersion:0,deferAudio:true})).status,200);
  for(const prompt of prompts)assert.equal((await importPrivateAudio(f,pack,secret,audioFixture(),{prompt:prompt.key})).status,200);
+ const account=f.service.accounts,ready=account.readSet('operator',pack.id);
+ const wrong=structuredClone(ready),spelling=wrong.recordings.find(r=>r.skill==='spelling');
+ spelling.skill='study';
+ account.writeSet('operator',wrong);
+ account.copyPublished({teacherId:'operator'},account.publishedSnapshot(ready.pack,'mixed'),'mixed');
+ assert.equal(f.service.one('SELECT bytes FROM pack_audio WHERE pack=? AND prompt=?',pack.id,spelling.key),undefined);
+ account.writeSet('operator',ready);
  const published=await f.call('POST','/admin/publish',{pack,mode:'mixed',visibility:'public'});
  assert.equal(published.status,200);assert.equal(published.data.audioStatus.ready,prompts.length);
  const changed={...pack,version:2,words:[{...pack.words[0],spelling:{...pack.words[0].spelling,pronunciation:'textile,'}}]};
@@ -1860,4 +1869,39 @@ test('expired text claim before dispatch can resume but a sent request stays on 
  const next=f.call('POST',path);await new Promise(r=>setImmediate(r));release();
  const result=await next;await first;
  assert.equal(calls,1);assert.equal(result.data.manualPause,true);
+});
+
+test('a truncated successful response waits for deliberate retry',async()=>{
+ let calls=0;
+ const f=fixture({},options=>requestVocabulary({...options,fetchRequest:async()=>{
+  calls++;return new Response('{"truncated":',{status:200});
+ }}));
+ const job=(await f.call('POST','/generate',{words:['textile']})).data;
+ const path='/jobs/'+job.id+'/step';
+ const result=await f.call('POST',path);
+ await f.call('POST',path);
+ assert.equal(calls,1);assert.equal(result.data.manualPause,true);
+});
+test('generation requests cannot cross target sets with the same words',async()=>{
+ const f=fixture(),create=(target,key)=>f.call('POST','/generate',{words:['textile'],target},undefined,{'Idempotency-Key':key});
+ const first=await create('set-a','target-1');
+ assert.equal(first.status,201);assert.equal((await create('set-a','target-1')).data.id,first.data.id);
+ assert.equal((await create('set-b','target-1')).status,409);
+ assert.equal((await create('set-b','target-2')).status,409);
+});
+test('interrupted audio recovery cannot revert a newer edit during authentication',async()=>{
+ const f=fixture(),pack=privatePack();
+ await f.call('POST','/teacher/sets',{pack,expectedVersion:0});
+ const accounts=f.service.accounts,record=accounts.readSet('operator',pack.id);
+ record.recordings[0].attemptStartedAt=1;accounts.writeSet('operator',record);
+ const authenticate=accounts.authenticate.bind(accounts);
+ let release;
+ accounts.authenticate=async identity=>{
+  if(!identity.sid)await new Promise(resolve=>release=resolve);
+  return authenticate(identity);
+ };
+ const running=accounts.processQueue();
+ const updated=await f.call('POST','/teacher/sets',{pack:{...pack,version:2,name:'Updated'},expectedVersion:1});
+ release();await running;
+ assert.equal(updated.status,200);assert.equal(accounts.readSet('operator',pack.id).pack.version,2);
 });

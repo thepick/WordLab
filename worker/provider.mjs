@@ -187,11 +187,11 @@ export async function requestVocabulary({
     }
     const choice = output.choices?.[0];
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal || typeof choice.message?.content !== 'string') {
-      return { records: [], tokens, usage, retryInMs };
+      return { records: [], tokens, usage, retryInMs, errorCode:'provider_output' };
     }
     return { records: JSON.parse(choice.message.content).records, tokens, usage, retryInMs };
   } catch {
-    return { records: [], tokens, usage, retryInMs, unavailable: !response };
+    return { records: [], tokens, usage, retryInMs, unavailable: !response, errorCode:'provider_output' };
   }
 }
 

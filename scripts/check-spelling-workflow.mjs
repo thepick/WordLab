@@ -150,6 +150,9 @@ async function archives(){
    writeFileSync(join(out,name+'.json'),JSON.stringify(a.pack,null,2));
    writeFileSync(join(out,name+'-manifest.json'),JSON.stringify(a.manifest,null,2));
   }
+  const source=process.env.WORDLAB_REFERENCE_EXPORTS;
+  const restoreBytes=source?readFileSync(join(source,name+'.zip')):bytes;
+  const original=source?JSON.parse(readFileSync(join(source,name+'.json'),'utf8')):a.pack;
   const p=await profile();
   await p.goto(origin);
   const signed=exerciseFaults && missing;
@@ -162,7 +165,7 @@ async function archives(){
    await p.route('**/api/teacher/sets/*/audio/*',r=>r.abort(),{times:1});
   }
   await p.evaluate(()=>fixture.openTermImport());
-  await p.setInputFiles('#terms-source',{name:name+'.zip',mimeType:'application/zip',buffer:bytes});
+  await p.setInputFiles('#terms-source',{name:name+'.zip',mimeType:'application/zip',buffer:restoreBytes});
   await p.waitForSelector('#terms-save:enabled');
   await p.locator('#terms-include-audio').check();
   await p.click('#terms-save');await p.waitForSelector('#terms-import-panel',{state:'hidden'});
@@ -175,6 +178,7 @@ async function archives(){
   }
   const result=await p.evaluate(async()=>({words:await fixture.loadVocabulary(fixture.current()),clips:fixture.current().archiveAudio.length}));
   assert.deepEqual(result.words.map(w=>w.word),Object.keys(rows));
+  assert.deepEqual(result.words.map(({word,spelling,vocabulary})=>({word,spelling,vocabulary})),original.words.map(({word,spelling,vocabulary})=>({word,spelling,vocabulary})));
   assert.equal(result.clips,3-Number(missing));
   console.log('Restored',name,result.clips); await p.close();
  }

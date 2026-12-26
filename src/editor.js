@@ -121,6 +121,24 @@ async function exportFullBackup() {
  download('WordLab full backup.json', JSON.stringify(backup), 'application/json');
 }
 
+function backupNotice(backup,full){
+ const extra=new Set();
+ function check(value,keys){
+  for(const key of Object.keys(value||{}))if(!keys.includes(key))extra.add(key);
+ }
+ const source=full?backup.state:backup;
+ if(full){
+  check(backup,['kind','v','state','packs','questionHistory','theme','mediaArchive']);
+  check(source,[...Object.keys(blank()),'learningCheckpoint']);
+  check(source.settings,Object.keys(blank().settings));
+  for(const item of backup.packs)check(item,['listId','records']);
+ }else check(source,['v','lists']);
+ for(const list of source.lists){
+  check(list,full?['id','name','words','defs','updatedAt','audioStatus',...Object.keys(listMetadata(list))]:['id','name','words','defs','updatedAt']);
+ }
+ return extra.size?'Unrecognized fields will be skipped ('+[...extra].slice(0,8).join(', ')+'). Keep the original file. ':'';
+}
+
 async function restoreFullBackup(backup) {
  const old = state, token = ai.token;
  if(typeof selectBackupMedia==='function')selectBackupMedia(backup);
@@ -151,7 +169,7 @@ async function restoreFullBackup(backup) {
   delete list.vocabKey;
   delete list.vocabBackend;
  }
- if (!confirm('Replace all lists, settings, and progress in this browser with this full backup?')) return 'Restore cancelled.';
+ if (!confirm(backupNotice(backup,true)+'Replace all lists, settings, and progress in this browser with this full backup?')) return 'Restore cancelled.';
  const store = staged.size ? await getStore() : null;
  const mediaStage=typeof prepareBackupMedia==='function'?await prepareBackupMedia(backup,restored):null;
  const stagedKeys = [];
@@ -574,7 +592,18 @@ function initEditor() {
    } else {
     const lists = validBackup(data);
     if (!lists.length) throw Error('Backup contains no lists.');
-    for (const list of lists) {const created=addList(list.name,list.words,list.defs);await finishCreatedSet(created,null);if(state!==owner || ai.token!==token)return;}
+    const notice=backupNotice(data,false);
+    if(ai.token){
+     const summary=lists.map(list=>list.name+' ('+list.words.length+')').join(', ');
+     if(!confirm(notice+'This older backup has lists and definitions only. Add new private sets for '+summary+'? Existing sets will stay unchanged. No recordings will be generated.'))return;
+    }else if(notice&&!confirm(notice+'Import only the lists and definitions into this browser?'))return;
+    for(const list of lists){
+     const created=addList(list.name,list.words,list.defs);
+     if(ai.token)created.archiveAudio=[];
+     const result=await finishCreatedSet(created,null);
+     if(state!==owner || ai.token!==token)return;
+     if(!result.contentSaved)throw Error('Import stopped at '+list.name+'. Check your local sets before retrying.');
+    }
     $('backup-status').textContent = 'Imported ' + lists.length + ' lists.';
    }
   } catch (error) { $('backup-status').textContent = error.message; status(error.message); }

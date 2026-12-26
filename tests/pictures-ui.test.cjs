@@ -106,3 +106,20 @@ test('a request that never reached the server can be explicitly retried with the
  assert.equal(h.run('inline.pictureReview.remove.textContent'),'Cancel generation');assert.equal(h.run('inline.pictureReview.remove.disabled'),false);
  await h.run('inline.pictureReview.remove.onclick()');assert(h.calls.some(call=>call.path==='/teacher/pictures/jobs/active/cancel'));assert.equal(h.get('pictures-panel').open,false);
  });
+
+test('first picture is missing-only, an uncertain retry requires an explicit cost decision',async()=>{
+ for(const uncertain of [false,true]){
+  const h=harness();await h.run('refreshPictures(selectedList())');
+  h.run("const ui=pictureWordReview({word:'kind'},selectedList()).pictureReview");
+  if(uncertain){
+   h.run("picturesContext.jobs=[{id:'prior',status:'complete',entries:[{word:'kind',status:'uncertain'}]}];renderPictureActions(picturesContext)");
+   h.context.confirm=()=>false;await h.run('ui.generate.onclick()');
+   assert(!h.calls.some(c=>c.options?.method==='POST'));
+   assert(h.get('pictures-generate-main').disabled);
+   h.context.confirm=()=>true;
+  }
+  await h.run('ui.generate.onclick()');
+  const sent=h.calls.filter(c=>c.options?.method==='POST');
+  assert.equal(sent.length,1);assert.equal(sent[0].options.body.missingOnly,uncertain?undefined:true);
+ }
+});

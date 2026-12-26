@@ -44,7 +44,11 @@ export class PictureService {
    const job=JSON.parse(row.value);
    for(const entry of job.entries){
     const word=entry.word;
-    if(seen.has(word)||entry.cancelled||!['candidate','approved','removed'].includes(entry.status))continue;
+    if(seen.has(word)||entry.cancelled||!['candidate','approved','removed','uncertain'].includes(entry.status))continue;
+    if(entry.status==='uncertain'){
+     if(!result.has(word))result.set(word,{jobId:job.id,entry:{word,status:'uncertain',message:entry.message}});
+     continue;
+    }
     seen.add(word);
     if(entry.status!=='candidate')continue;
     const term=words.get(word),expiresAt=row.created+30*86400000;
@@ -82,7 +86,7 @@ export class PictureService {
    fail(400,'picture_study_only','This picture needs Study only. Change image display or remove the picture before allowing practice.');
  }
  async start(identity,input,requestKey) {
-  requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
+  requireInput(shape(input,['setId','expectedVersion','replaceWords','feedback','missingOnly','maxPictures','maxCostUsd']) && shortId(input.setId) && Number.isSafeInteger(input.expectedVersion),'Choose a saved set.');
   const {maxPictures,maxCostUsd}=input;
   requireInput(maxPictures===undefined || Number.isInteger(maxPictures)&&maxPictures>=1&&maxPictures<=200,'Choose a picture limit from 1 to 200.');
   requireInput(maxCostUsd===undefined || typeof maxCostUsd==='number'&&maxCostUsd>0&&maxCostUsd<=100,'Choose a positive estimated credit allowance up to 100 USD.');
@@ -99,8 +103,11 @@ export class PictureService {
    const record=s.accounts.readSet(owner,input.setId);if(!record || record.pack.version!==input.expectedVersion)fail(409,'picture_set_changed','Save this set and reopen it before generating pictures.');
    if(s.one('SELECT 1 FROM picture_jobs WHERE owner=? AND due IS NOT NULL LIMIT 1',owner))fail(409,'picture_active','Finish or cancel your current picture job first.');
    const replace=new Set(input.replaceWords || []);requireInput([...replace].every(w=>record.pack.words.some(r=>r.word===w)),'A selected word is no longer in this set.');
-   const reviews=replace.size?null:this.reviewState(identity,input.setId);
-   const selected=record.pack.words.filter(r=>replace.size?replace.has(r.word):!r.image&&reviews.get(r.word)?.entry.status!=='candidate');
+   requireInput(input.missingOnly===undefined||input.missingOnly===true,'Check picture selection.');
+   const explicit=replace.size&&!input.missingOnly;
+   const reviews=explicit?null:this.reviewState(identity,input.setId);
+   const selected=record.pack.words.filter(r=>(!replace.size||replace.has(r.word)) &&
+    (explicit||!r.image&&!['candidate','uncertain'].includes(reviews.get(r.word)?.entry.status)));
    const rows=maxPictures===undefined?selected:selected.slice(0,maxPictures);
    requireInput(rows.length,'This selection already has pictures. Choose an individual picture to regenerate.');
    const reservedCostUsd=maxCostUsd===undefined?undefined:Math.round(rows.length*PICTURE_ESTIMATE_USD*1e6)/1e6;

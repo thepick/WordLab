@@ -103,6 +103,7 @@ try {
  await page.setViewportSize({width:390,height:844});
  await page.locator('#word-list-preview').screenshot({path:path.join(output,'word-list-mobile.png')});
  assert(await page.locator('#save-list-draft').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'Save stays visible on mobile');
+ await page.screenshot({path:path.join(output,'mobile-dialog.png')});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.equal(await page.locator('#word-list-add').count(),0);
  assert.equal(await page.locator('#create-list-words').count(),1);

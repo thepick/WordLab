@@ -124,7 +124,13 @@ Every path below starts with /api. Send a JSON body where specified. Signed teac
 | PUT /admin/settings | Set generationEnabled or the ordered groqModels allowlist |
 | DELETE /admin/cache?word={word} | Remove cached versions of a word |
 
-Generation jobs checkpoint each valid batch. Missing or invalid responses are retried in smaller batches. Use resume after a pause and regenerate for a failed item after a job completes. Jobs remain available for seven days. Reservations limit free provider calls to two concurrent requests, 200 calls per UTC day and a 150,000-token budget. An ambiguous provider failure retains the conservative reservation for that day.
+### Queue and review consistency
+
+The alarm runs picture generation, recording queues and due image cleanup independently. `scheduleNextWork()` schedules the earliest due time and persists the next cleanup deadline. An uncertain private recording requires an explicit cost confirmation on the retry request (`?confirmCost=1`). A recording already in flight cannot be retried.
+
+Set-scoped picture job lists include `reviews` alongside the 30 newest jobs. Each review contains a job ID and an entry with a status. Check the current review before offering approval. Expiration uses the job creation time plus 30 days. The independent seven-day minimum age applies to cleanup eligibility. Active imports, private sets, published sets and protected candidates keep their files. An interrupted deletion remains marked until object removal succeeds.
+
+Generation jobs checkpoint each valid batch. The optional teacher generation field `target` binds the request to a set alongside its words and settings. An unsent claim can be reclaimed. Unconfirmed dispatches and incomplete transport responses put the job on hold for an explicit decision. A verified partial result can use smaller batches for missing items. Use resume after a pause and regenerate for a failed item after a job completes. Jobs remain available for seven days. Reservations limit free provider calls to two concurrent requests, 200 calls per UTC day and a 150,000-token budget. An ambiguous provider failure retains the conservative reservation for that day.
 
 An approved pack can contain spelling-only words alongside approved vocabulary. Publishing a changed pack requires a higher version. A public pack can be reused by generation when the publish request includes cacheSettings matching its content and the teacher confirms the content is generic. Context-specific jobs and unapproved drafts stay out of the shared cache. Approved content is reused per word and context; a fully cached list consumes no provider calls. When regenerating a single cloze question, the service sends only the information needed to replace that question and preserves the prior question ID.
 

@@ -388,7 +388,7 @@ async function prepareSpellingSentences() {
   ai.listId=list.id;ai.autoApply=true;ai.recoveringJob=false;
   const words=updated.filter(row=>!row.spelling).map(row=>row.word);
   const definitions=updated.filter(row=>words.includes(row.word) && row.vocabulary).map(row=>({word:row.word,definition:row.vocabulary.definition}));
-  const job=await service('/generate',{root:ai.root,token,method:'POST',body:{words,purpose:'spelling',settings:GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults(),...(definitions.length?{definitions}:{})},requestId:newListId()});
+  const job=await service('/generate',{root:ai.root,token,method:'POST',body:{words,target:list.packId||list.id,purpose:'spelling',settings:GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults(),...(definitions.length?{definitions}:{})},requestId:newListId()});
   if(state!==owner || ai.token!==token || selectedList()!==list)return;
   applyJob(job);await continueGeneration(ai.job.id,state);
  }else teacherStatus('Spelling sentences saved privately. Listen to the prepared recordings, then update the student link.');
@@ -897,11 +897,13 @@ function renderPrivateAudio() {
  renderTeacherView($('teacher-dialog').dataset.view || 'setup');
 }
 
-async function retrySetAudio(list,{root,token,owner}) {
+async function retrySetAudio(list,{root,token,owner,explicit=false}) {
  if(ai.token!==token || state!==owner || selectedList()!==list)return;
  const audio=list.audioStatus;
- if(audio && !audio.pending && audio.ready<audio.total) {
-  const response=await service('/teacher/sets/'+encodeURIComponent(list.packId || list.id)+'/retry',{root,token,method:'POST'});
+ if(audio && !audio.pending && audio.ready<audio.total && !audio.recordings?.some(r=>r.attemptStartedAt)) {
+  const uncertain=audio.recordings?.some(r=>r.errorCode==='dictation_uncertain');
+  if(uncertain&&(!explicit||!confirm('The previous recording may already have used API credits. Retry and risk another charge?')))return;
+  const response=await service('/teacher/sets/'+encodeURIComponent(list.packId || list.id)+'/retry'+(uncertain?'?confirmCost=1':''),{root,token,method:'POST'});
   if(ai.token!==token || state!==owner || selectedList()!==list)return;
   list.audioStatus=response.audioStatus;
  }
@@ -1088,10 +1090,9 @@ function initTeacherAccounts() {
   const list = selectedList(), {root,token} = ai; if (!list) return;
   $('teacher-retry-audio').disabled = true;
   try {
+   const owner=state;
    await autosaveTeacherSet(list);
-   const response = await service('/teacher/sets/'+encodeURIComponent(list.packId || list.id)+'/retry',{root,token,method:'POST'});
-   if (ai.token !== token || selectedList() !== list) return;
-   list.audioStatus = response.audioStatus; renderPrivateAudio(); watchPrivateAudio();
+   await retrySetAudio(list,{root,token,owner,explicit:true});
   } finally { if (ai.token === token) renderPrivateAudio(); }
  });
  $('teacher-create-invite').onclick = teacherAction(async ()=>{
@@ -1688,7 +1689,7 @@ function initTeacher() {
   const list=sharing.list,owner=state,token=ai.token;
   if(!list || workspaceSavePending() || pendingGeneration || list.audioStatus?.pending)return;
   const request={list};pendingGeneration=request;renderSetWorkspace();
-  try {await retrySetAudio(list,{root:ai.root,token,owner});}
+  try {await retrySetAudio(list,{root:ai.root,token,owner,explicit:true});}
   finally {if(pendingGeneration===request)pendingGeneration=null;if(state===owner && ai.token===token)renderSetWorkspace();}
  });
  $('ai-generate').onclick = teacherAction(async () => {
@@ -1729,7 +1730,7 @@ function initTeacher() {
    ai.listId = list.id;
    ai.autoApply = true; ai.recoveringJob = false;
    const definitions=ai.role==='teacher'?sentenceDefinitions(records):[];
-   const job = await service('/generate', {root,token,method: 'POST', body: {words, settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
+   const job = await service('/generate', {root,token,method: 'POST', body: {words,...(ai.role==='teacher'?{target:list.packId||list.id}:{}), settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
    if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
    ai.listId=list.id;
    applyJob(job);
@@ -1947,7 +1948,7 @@ function initTeacher() {
    if (!words.length) return;
    ai.autoApply = true; ai.recoveringJob = false;
    const definitions=sentenceDefinitions(rows).filter(row=>words.includes(row.word));
-   const job = await service('/generate', {root,token,method: 'POST', body: {words, settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
+   const job = await service('/generate', {root,token,method: 'POST', body: {words,...(ai.role==='teacher'?{target:list.packId||list.id}:{}), settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
    if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
    ai.listId=list.id;applyJob(job);await continueGeneration(ai.job.id,state);
   } finally {if(pendingGeneration===request)pendingGeneration=null;if(ai.token===token && state===owner)refreshTeacher();}

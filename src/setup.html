@@ -112,11 +112,10 @@
    <div id="create-list-words-field"><label for="create-list-words">Words or phrases</label><textarea id="create-list-words" spellcheck="false" placeholder="because&#10;different&#10;important" aria-describedby="create-list-help word-list-uncertain" required></textarea><p id="create-list-help" class="hint">Enter up to 200 words or phrases, one per line. Repeated words are removed.</p><p id="word-list-uncertain" class="hint"></p></div>
   </div>
   <p id="create-list-save-cost" class="hint" hidden>Saving word changes prepares AI recordings using API credits. Existing recordings are reused. Student links change only when you publish or update them.</p>
-  <div class="actions"><button id="save-list-draft" type="submit">Create this list</button></div>
   <details id="create-list-word-tools"><summary>Other import and export options</summary><div class="actions"><button id="create-import-terms" type="button" class="secondary">Import Set</button><button id="import-csv" type="button" class="secondary">Import words only (CSV)</button><button id="split-list" type="button" class="secondary" hidden>Split into lists</button><button id="copy-list" type="button" class="ghost">Copy as CSV</button></div><p class="hint">CSV: words on separate lines or separated by commas. No headings needed.</p></details>
   <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
  </div>
  <footer class="create-list-footer">
-  <div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button></div>
+  <div class="row between"><button id="cancel-create-list" type="button" class="ghost">Cancel</button><button id="save-list-draft" type="submit">Create this list</button></div>
  </footer>
 </form></dialog>

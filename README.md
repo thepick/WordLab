@@ -2,9 +2,32 @@
 
 The teacher workspace keeps your set library beside the editor on desktop and in a collapsible **My sets** panel on smaller screens. Open a set directly from the library, then use **Terms**, **Audio**, and **Share** freely. The status strip separates private saving, recording readiness, and the version students can access. Audio rows show their spelling sentences and support searching by term or sentence. Private edits reach students only through **Update student link**; copying an existing link does not publish changes.
 
+## Local build and review
+
+Run `node scripts/build.cjs` from the repository root, then `node scripts/build.cjs --check` and `node --test`. The source lists in `scripts/entries.cjs` assemble the teacher page, student practice page and standalone file. Each has a startup file in `src`. Only the teacher and standalone editions include the editor. The build ID covers all three templates in sorted filename order. `release.json` also lists the SHA-256 digest of each final file.
+
+Open **WordLab v0.2.0.html** locally to work offline. Device speech depends on installed voices. When a spelling prompt cannot play, pause or end the session to keep your place. The student entry opens a published assignment or an isolated preview.
+
+Use an existing Playwright installation for the six local browser checks. Set `PLAYWRIGHT_MODULE` to its path if needed. These commands use synthetic content. The spelling check can read earlier synthetic exports from a folder named by `WORDLAB_REFERENCE_EXPORTS`.
+
+```sh
+node scripts/check-student-modes.mjs
+node scripts/check-offline-workflow.mjs
+node scripts/check-spelling-workflow.mjs . ../spelling-check --faults
+node scripts/check-library-folders.mjs
+node scripts/check-pictures.mjs
+node scripts/check-word-list-upload.mjs
+```
+
+## Picture review and recovery
+
+Canceling a batch stops remaining work. You can still approve or discard finished pictures. Bulk generation skips pending choices. **Generate replacement picture** requests a new image and can use credits. Each pending choice expires 30 days after the job starts. Its review date appears beside it. A saved picture stays in use until a replacement is approved. Publish separately when students should see the change.
+
+After an uncertain paid request, review the warning before choosing to continue or retry. A second request may cost credits. Older lists-only JSON files add new sets after confirmation when signed in. They include words and definitions only. Use a full backup to keep folders and history, and include media to retain available recordings and pictures.
+
 ## Organize your sets
 
-Use **My sets** to create nested folders for classes, subjects, units, or individual learners. Open a folder, then create or import a set there. Use a folder’s **Actions** to rename or move it. Select set checkboxes and choose **Move selected** to organize several lessons together. Choose **Delete selected** to remove those private sets after confirming their names. Published student links remain available. If a deletion fails, the remaining sets stay selected for retry. **All sets** searches the whole library; **Unfiled** shows sets saved directly in My sets. Search results include each set’s folder path.
+Use **My sets** to create nested folders for classes, subjects, units, or individual learners. Open a folder, then create or import a set there. Open **Library actions** to rename or move the current folder. Choose **Select sets**, check the sets, then choose **Move selected** to organize several lessons together. Choose **Delete selected** to remove those private sets after confirming their names. Published student links remain available. If a deletion fails, the remaining sets stay selected for retry. **All sets** searches the whole library; **Unfiled** shows sets saved directly in My sets. Search results include each set’s folder path.
 
 Folders belong to the signed-in teacher account and synchronize separately from lesson content. Moving a folder or set does not change student links, approvals, recordings, pictures, or learning progress, and does not generate paid content. Existing lessons start unfiled. Folders may contain up to eight levels; only empty folders can be deleted. Students continue using individual lesson links.
 

@@ -210,6 +210,7 @@ for(const action of ['approve','remove'])test('finished candidate survives cance
 });
 test('bulk skips pending pictures, failed replacement preserves review outside recent history, discard is final',async()=>{
  const f=fixture(),path=await pendingPicture(f,{maxPictures:1});
+ assert.equal((await f.start({replaceWords:['microscope'],missingOnly:true},'inline-repeat')).status,400);
  const second=await f.start({},'next-request');
  assert.deepEqual(second.body.entries.map(e=>e.word),['cooperation']);
  await f.service.pictures.process();

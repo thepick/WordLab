@@ -104,7 +104,8 @@ test('concrete and abstract pictures are generated as candidates, separately app
  assert(f.service.accounts.readSet('operator',f.pack.id).pack.words.every(r=>!r.image));assert.equal(f.service.one('SELECT COUNT(*) n FROM packs').n,0);
  const approved=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(approved.status,200);assert.equal(approved.body.pack.version,2);assert.equal(approved.body.pack.media.display,'hidden');assert(approved.body.pack.words[1].image);assert(!approved.body.pack.words[0].image);
  const again=await f.call('POST','/teacher/pictures/jobs/'+job.id+'/approve',{word:'cooperation',expectedVersion:1});assert.equal(again.status,200);assert.equal(again.body.pack.version,2);
- const remaining=await f.start({expectedVersion:2});assert.equal(remaining.status,200);
+ assert.equal((await f.start({expectedVersion:2})).status,400);
+ const remaining=await f.start({expectedVersion:2,replaceWords:["microscope"]});assert.equal(remaining.status,200);
  assert.deepEqual(remaining.body.entries.map(entry=>entry.word),['microscope']);
 });
 test('definition edits make in-flight pictures stale instead of overwriting the changed entry',async()=>{
@@ -182,4 +183,75 @@ test('picture route obeys confirmed exhaustion and existing backup preference',a
  await f.call('PUT','/teacher/usage',{fallbackEnabled:false});
  assert.equal((await f.call('GET','/teacher/pictures/config')).body.keyConfigured,false);
  const g=fixture({OPENAI_API_KEY:undefined});assert.equal((await g.call('GET','/teacher/pictures/config')).body.keyConfigured,false);
+});
+
+async function pendingPicture(f,options={}) {
+ await f.save();
+ f.service.pictureGenerator=async()=>({status:'candidate',bytes:png,image,plan:{study_only:true}});
+ const started=await f.start(options);
+ assert.equal(started.status,200);
+ await f.service.pictures.process();
+ return '/teacher/pictures/jobs/'+started.body.id;
+}
+const reviews=async f=>(await f.call('GET','/teacher/pictures/jobs?setId='+f.pack.id)).body;
+const approval={word:'microscope',expectedVersion:1};
+for(const action of ['approve','remove'])test('finished candidate survives cancellation and can persist '+action,async()=>{
+ const f=fixture(),path=await pendingPicture(f);
+ await f.call('POST',path+'/cancel',{});
+ const act=()=>f.call('POST',path+'/'+action,action==='approve'?approval:{word:'microscope'});
+ assert.equal((await act()).status,200);
+ await f.service.pictures.process();
+ const {body}=await f.call('GET',path);
+ assert.equal(body.status,'cancelled');
+ assert.deepEqual(body.entries.map(e=>e.status),[action==='approve'?'approved':'removed','removed']);
+ assert.equal((await act()).status,200);
+ assert.equal((await reviews(f)).reviews.length,0);
+ assert.equal(f.service.accounts.readSet('operator',f.pack.id).pack.words[0].image?.id,action==='approve'?image.id:undefined);
+});
+test('bulk skips pending pictures, failed replacement preserves review outside recent history, discard is final',async()=>{
+ const f=fixture(),path=await pendingPicture(f,{maxPictures:1});
+ const second=await f.start({},'next-request');
+ assert.deepEqual(second.body.entries.map(e=>e.word),['cooperation']);
+ await f.service.pictures.process();
+ assert.equal((await f.start({},'third-request')).status,400);
+ f.service.pictureGenerator=async()=>{throw Error('simulated failure');};
+ for(let i=0;i<31;i++){
+  f.advance(1000);
+  assert.equal((await f.start({replaceWords:[i?'cooperation':'microscope']})).status,200);
+  await f.service.pictures.process();
+ }
+ const result=await reviews(f);
+ assert.equal(result.jobs.length,30);
+ assert(!result.jobs.some(j=>path.endsWith(j.id)));
+ assert.equal(result.reviews.find(r=>r.entry.word==='microscope').jobId,path.split('/').pop());
+ assert.equal((await f.call('POST',path+'/remove',{word:'microscope'})).status,200);
+ assert.equal((await f.call('POST',path+'/approve',approval)).status,400);
+ assert.deepEqual((await reviews(f)).reviews.map(r=>r.entry.word),['cooperation']);
+});
+test('review expires precisely at 30 days, missing assets cannot be approved',async()=>{
+ for(const reason of ['expired','missing']){
+  const f=fixture(),path=await pendingPicture(f,{maxPictures:1});
+  f.advance(30*86400000-1);
+  const [choice]=(await reviews(f)).reviews;
+  assert.equal(choice.entry.status,'candidate');
+  assert.equal(choice.entry.expiresAt,f.service.now()+1);
+  if(reason==='expired')f.advance(1);
+  else {
+   f.objects.clear();
+   assert.equal((await f.call('POST',path+'/approve',approval)).status,409);
+  }
+  for(let i=0;i<2;i++){
+   const [item]=(await reviews(f)).reviews;
+   assert.equal(item.entry.status,reason);assert(!item.entry.image);
+   assert.equal((await f.call('POST',path+'/approve',approval)).status,409);
+   if(reason==='expired')f.advance(1);
+  }
+ }
+});
+test('study-only restriction and job acceptance roll back with set on write failure',async()=>{
+ const f=fixture(),path=await pendingPicture(f,{maxPictures:1});
+ f.db.exec("CREATE TRIGGER stop_rule BEFORE INSERT ON picture_rules BEGIN SELECT RAISE(ABORT,'stop'); END");
+ assert.equal((await f.call('POST',path+'/approve',approval)).status,500);
+ assert.equal(f.service.accounts.readSet('operator',f.pack.id).pack.version,1);
+ assert.equal((await f.call('GET',path)).body.entries[0].status,'candidate');
 });

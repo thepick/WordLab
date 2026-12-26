@@ -108,9 +108,19 @@ export class ImageService {
   if(!asset && !commit && method==='DELETE') {s.sql.exec('DELETE FROM image_imports WHERE owner = ? AND id = ?',owner,id);return json({cancelled:true});}
   missing();
  }
+ markMissing(record){
+  this.s.sql.exec("UPDATE image_assets SET state='missing' WHERE owner=? AND id=? AND state='ready'",record.owner,record.id);
+ }
+ async available(owner,id){
+  const record=this.asset(owner,id),bucket=this.s.env.WORDLAB_IMAGES;
+  if(record?.state!=='ready'||!bucket)return false;
+  if(await (bucket.head?bucket.head(record.object_key):bucket.get(record.object_key)))return true;
+  this.markMissing(record);
+  return false;
+ }
  async response(owner,id) {
   const record=this.asset(owner,id);if(!record || record.state!=='ready' || !this.s.env.WORDLAB_IMAGES)missing();
-  const image=await this.s.env.WORDLAB_IMAGES.get(record.object_key);if(!image)missing();
+  const image=await this.s.env.WORDLAB_IMAGES.get(record.object_key);if(!image){this.markMissing(record);missing();}
   return new Response(image.body,{headers:{'Content-Type':JSON.parse(record.metadata).type,'Content-Length':String(image.size),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }
  async cleanup() {

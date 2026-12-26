@@ -299,7 +299,7 @@ export class TeacherAccounts {
       recordings,...(queue?.due > this.s.now() ? {retryAt:queue.due} : {})}};
   }
 
-  async saveSet(identity,input) {
+  async saveSet(identity,input,onCommit) {
     requireInput(shape(input,['pack','expectedVersion','generationSettings','deferAudio']) && Number.isSafeInteger(input.expectedVersion) && input.expectedVersion >= 0 &&
       (input.deferAudio === undefined || typeof input.deferAudio === 'boolean'),'Provide a private set and its last saved version.');
     const pack = validatePack(input.pack,{allowSpellingOnly:true,allowDraft:true});
@@ -334,6 +334,7 @@ export class TeacherAccounts {
       created=!existing;
       const saved = {pack,recordings,...((generationSettings ?? existing?.generationSettings) ? {generationSettings:generationSettings ?? existing.generationSettings} : {})};
       this.writeSet(owner,saved);
+      onCommit?.();
       this.s.sql.exec('INSERT OR REPLACE INTO teacher_audio_queue VALUES (?, ?, ?, ?)',owner,pack.id,pack.version,!input.deferAudio && recordings.some(r => r.status !== 'ready') ? this.s.now() : null);
       return saved;
     });

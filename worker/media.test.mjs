@@ -97,3 +97,24 @@ test('image-only private edits reuse every prepared recording and preserve publi
  const published=await f.call('GET','/packs/pictures',undefined,'');assert.equal(published.body.pack.version,1);assert.equal(published.body.pack.words[0].image.alt,image.alt);
  assert.equal((await f.call('GET','/packs/pictures/images/1/'+hash,undefined,'')).status,200);
 });
+
+test('an interrupted delete blocks attachment and retries until object removal succeeds',async()=>{
+ const f=fixture();await f.upload();f.advance(8*86400000);
+ const bucket=f.env.WORDLAB_IMAGES,remove=bucket.delete;
+ bucket.delete=async key=>{
+  assert.equal((await f.call('POST','/teacher/image-imports',{images:[image]})).status,409);
+  assert.equal((await f.call('POST','/teacher/sets',{pack:f.pack(),expectedVersion:0})).status,400);
+  throw Error('interrupted removal');
+ };
+ await assert.rejects(f.service.media.cleanup(),/interrupted removal/);
+ assert.equal(f.objects.size,1);assert.equal(f.service.media.asset('operator',hash).state,'deleting');
+ bucket.delete=remove;await f.service.media.cleanup();
+ assert.equal(f.objects.size,0);assert(!f.service.media.asset('operator',hash));
+});
+test('frequent rescheduling cannot postpone cleanup indefinitely',async()=>{
+ const f=fixture(),s=f.service;let alarm;
+ s.storage.setAlarm=async time=>{alarm=time;};
+ await f.upload();const original=alarm;assert.equal(original,s.now()+86400000);
+ f.advance(3600000);await s.scheduleNextWork();assert.equal(alarm,original);
+ f.advance(86400000);await s.runScheduledWork();assert.equal(alarm,s.now()+86400000);
+});

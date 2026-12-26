@@ -1310,9 +1310,9 @@ test('queue dispatch rechecks deletion during authentication and alarm schedulin
       const authenticate=f.service.accounts.authenticate.bind(f.service.accounts);
       f.service.accounts.authenticate=async identity=>{if(!identity.sid){entered.resolve();await released.promise;}return authenticate(identity);};
     } else {
-      const schedule=f.service.scheduleAudio.bind(f.service);
+      const schedule=f.service.scheduleNextWork.bind(f.service);
       let first=true;
-      f.service.scheduleAudio=async()=>{if(first){first=false;entered.resolve();await released.promise;}return schedule();};
+      f.service.scheduleNextWork=async()=>{if(first){first=false;entered.resolve();await released.promise;}return schedule();};
     }
     const running=f.service.accounts.processQueue();await entered.promise;
     assert.equal((await f.call('DELETE','/teacher/sets/private-regression',undefined,one.token)).status,200);

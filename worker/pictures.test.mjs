@@ -255,3 +255,39 @@ test('study-only restriction and job acceptance roll back with set on write fail
  assert.equal(f.service.accounts.readSet('operator',f.pack.id).pack.version,1);
  assert.equal((await f.call('GET',path)).body.entries[0].status,'candidate');
 });
+
+test('twenty retained assets read twenty job rows in one pass',async()=>{
+ const f=fixture();await f.save();
+ for(let i=0;i<20;i++){
+  const bytes=samplePng(i),id=createHash('sha256').update(bytes).digest('hex');
+  f.service.pictureGenerator=async()=>({status:'candidate',bytes,image:{...image,id,hash:id,size:bytes.length}});
+  assert.equal((await f.start({replaceWords:['microscope']})).status,200);
+  await f.service.pictures.process();f.advance(1000);
+ }
+ f.advance(8*86400000);
+ const s=f.service,rows=s.rows.bind(s),reads=[];
+ s.rows=(sql,...args)=>{const data=rows(sql,...args);if(sql.includes('FROM picture_jobs'))reads.push(data.length);return data;};
+ await s.media.cleanup();assert.equal(f.objects.size,20);assert.deepEqual(reads,[20]);
+});
+test('duplicate alarms and a restarted worker keep independent work scheduled after a partial failure',async()=>{
+ const f=fixture(),s=f.service;await f.save();await f.start({maxPictures:1});
+ let calls=0,alarm,release;
+ s.storage.setAlarm=async time=>{alarm=time;};
+ s.pictureGenerator=async({onStage})=>{calls++;await onStage('rendering');await new Promise(r=>release=r);return {status:'candidate',bytes:png,image};};
+ s.sql.exec("UPDATE teacher_audio_queue SET due=?",s.now());
+ let attempts=0;
+ s.accounts.processQueue=async()=>{attempts++;throw Error('interrupted recording');};
+ const first=s.runScheduledWork();
+ while(!release)await new Promise(r=>setImmediate(r));
+ await assert.rejects(s.runScheduledWork(),/interrupted recording/);
+ assert.equal(calls,1);assert.ok(attempts>=2);assert.ok(alarm<=s.now()+1000);
+ f.advance(11*60000);
+ const restarted=new VocabularyService(s.storage,f.env,{now:()=>s.now()});
+ restarted.pictureGenerator=s.pictureGenerator;
+ let recovered=false;
+ restarted.accounts.processQueue=async()=>{recovered=true;s.sql.exec("UPDATE teacher_audio_queue SET due=NULL");};
+ await restarted.runScheduledWork();assert(recovered);assert.equal(calls,1);
+ assert.equal((await reviews(f)).jobs[0].entries[0].status,'uncertain');
+ release();await assert.rejects(first,/interrupted recording/);
+ assert.equal((await reviews(f)).jobs[0].entries[0].status,'uncertain');
+});

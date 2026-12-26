@@ -25,7 +25,7 @@ export class PictureService {
  read(owner,id){const row=this.s.one('SELECT value FROM picture_jobs WHERE owner=? AND id=?',owner,id);if(!row)fail(404,'not_found','This picture job is unavailable.');return JSON.parse(row.value);}
  write(job,due=null){this.s.sql.exec('UPDATE picture_jobs SET value=?,due=? WHERE owner=? AND id=?',JSON.stringify(job),due,job.owner,job.id);}
  writeEntry(job,entry,due,review=false) {
-  const current=this.read(job.owner,job.id);if(current.status==='cancelled'&&!review)return current;
+  const current=this.read(job.owner,job.id);if(!review&&(current.status==='cancelled'||current.entries.some(e=>e.word===entry.word&&e.status==='uncertain')))return current;
   current.entries=current.entries.map(row=>row.word===entry.word?entry:row);
   if(current.status==='cancelled'){this.write(current);return current;}
   current.status=current.entries.some(row=>['planning','rendering','reviewing'].includes(row.status))?'running':current.entries.some(row=>row.status==='queued')?'queued':'complete';
@@ -69,7 +69,9 @@ export class PictureService {
  }
  check(identity,job,entry) {
   if(!this.s.accounts.unchanged(identity)||identity.keyRevision!==job.keyRevision)fail(409,'picture_stale','Your account or provider keys changed. Generate again with the current settings.');
-  if(this.read(job.owner,job.id).status==='cancelled')fail(409,'picture_cancelled','Picture generation was canceled.');
+  const latest=this.read(job.owner,job.id);
+  if(latest.entries.some(e=>e.word===entry.word&&e.status==='uncertain'))fail(409,'picture_uncertain','This request has already timed out.');
+  if(latest.status==='cancelled')fail(409,'picture_cancelled','Picture generation was canceled.');
   const record=this.s.accounts.readSet(job.owner,job.setId),row=record?.pack.words.find(r=>r.word===entry.word);
   if(!row || signature(row,this.context(record))!==entry.snapshot)fail(409,'picture_stale','This word or its meaning changed. Generate its picture again.');
   return{record,row};
@@ -107,7 +109,7 @@ export class PictureService {
    if(!job.entries.some(e=>e.status==='queued'))job.status='complete';
    s.sql.exec('INSERT INTO picture_jobs VALUES (?,?,?,?,?,?)',owner,job.id,job.setId,job.created,job.status==='queued'?s.now():null,JSON.stringify(job));return job;
   });
-  await s.scheduleAudio();return this.detail(result);
+  await s.scheduleNextWork();return this.detail(result);
  }
  async process() {
   const s=this.s,now=s.now();
@@ -115,17 +117,18 @@ export class PictureService {
   let job=JSON.parse(row.value);if(job.status==='cancelled'){this.write(job);return;}
   const interrupted=job.entries.find(e=>['planning','rendering','reviewing'].includes(e.status));
   if(interrupted){interrupted.status='uncertain';interrupted.message='The previous paid request could not be confirmed. It will not be retried automatically.';}
-  const entry=job.entries.find(e=>e.status==='queued');if(!entry){job.status='complete';this.write(job);await s.scheduleAudio();return;}
-  this.inFlight.add(job.id);job.status='running';entry.status='planning';this.write(job,now+LEASE);await s.scheduleAudio();
+  const entry=job.entries.find(e=>e.status==='queued');if(!entry){job.status='complete';this.write(job);await s.scheduleNextWork();return;}
+  this.inFlight.add(job.id);job.status='running';entry.status='planning';this.write(job,now+LEASE);
   const receiptIds=[];let identity;
   try {
+   await s.scheduleNextWork();
    identity=await s.accounts.authenticate(job.identity);this.check(identity,job,entry);
    let claim=s.claimDirectRecheck(identity),provider=claim?'openai':s.aiRouteState(identity).activeProvider;
    const result=await s.pictureGenerator({entry:entry.input,key:identity.credentials?.openai,fetcher:s.connectionFetcher,feedback:job.feedback,
     getTarget:()=>{this.check(identity,job,entry);if(provider==='openrouter'&&(!s.usageTracker.getSettings(identity).fallbackEnabled||!identity.credentials?.openrouter))fail(503,'picture_key_required','Picture backup is unavailable.');return{provider,key:identity.credentials?.[provider]};},
     onCreditExhausted:()=>{this.check(identity,job,entry);s.markOpenAIExhausted(identity);provider=s.aiRouteState(identity).activeProvider;return provider==='openrouter';},
     onDirectSuccess:()=>{s.confirmDirectRecheck(identity,claim);claim=null;},
-    onStage:async(stage,info={})=>{this.check(identity,job,entry);if(!this.config(identity).enabled)fail(503,'pictures_disabled','Picture generation is paused.');entry.status=stage;this.writeEntry(job,entry,s.now()+LEASE);const id=s.usageTracker.begin(identity,'pictures_'+stage,info.provider || provider,info.model || PICTURE_MODELS[stage==='planning'?'planner':stage==='rendering'?'image':'reviewer']);receiptIds.push({id,stage});await s.scheduleAudio();},
+    onStage:async(stage,info={})=>{this.check(identity,job,entry);if(!this.config(identity).enabled)fail(503,'pictures_disabled','Picture generation is paused.');entry.status=stage;this.writeEntry(job,entry,s.now()+LEASE);const id=s.usageTracker.begin(identity,'pictures_'+stage,info.provider || provider,info.model || PICTURE_MODELS[stage==='planning'?'planner':stage==='rendering'?'image':'reviewer']);receiptIds.push({id,stage});await s.scheduleNextWork();},
     onUsage:async({usage,stage,rejected,errorCode})=>{const receipt=receiptIds.findLast(r=>r.stage===stage&&!r.finished);if(receipt){s.usageTracker.finish(receipt.id,{usage,rejected,errorCode});receipt.finished=true;}}
    });
    this.check(identity,job,entry);
@@ -145,8 +148,9 @@ export class PictureService {
    entry.message=entry.status==='stale'?'The word, meaning, or account changed. Generate again using the current set.':entry.status==='uncertain'?'A paid result could not be confirmed. No automatic retry was made.':entry.status==='removed'?'Canceled. Any request already sent may still use credits.':'Picture generation did not complete. Check your OpenAI credits and optional OpenRouter backup, or try this word again.';
    if(error instanceof ApiError && error.code==='image_quota')entry.message=error.message;
   } finally {
+   this.inFlight.delete(job.id);
    for(const receipt of receiptIds)if(!receipt.finished)s.usageTracker.finish(receipt.id,{errorCode:entry.status==='uncertain'?'picture_uncertain':'picture_incomplete'});
-   this.writeEntry(job,entry);this.inFlight.delete(job.id);await s.scheduleAudio();
+   this.writeEntry(job,entry);await s.scheduleNextWork();
   }
  }
  async approve(identity,job,input) {

@@ -85,7 +85,7 @@ export class ImageService {
   const identity=await s.principal(request);if(identity.role!=='teacher')fail(403,'forbidden','Teacher access is required.');
   this.unchanged(identity);const owner=identity.teacherId,[,id,asset,commit,preview]=teacher;
   if(preview && method==='GET')return this.response(owner,preview);
-  if(!id && method==='POST'){const result=this.start(identity,await metadataBody(request));await s.scheduleAudio();return json(result);}
+  if(!id && method==='POST'){const result=this.start(identity,await metadataBody(request));await s.scheduleNextWork();return json(result);}
   const record=id && s.one('SELECT value, created FROM image_imports WHERE owner = ? AND id = ?',owner,id);
   if(!record || record.created<s.now()-DAY)missing();
   if(asset && method==='PUT') {
@@ -129,17 +129,31 @@ export class ImageService {
   const cursor=s.saved('imageCleanupCursor') || {owner:'',id:''};
   let candidates=s.rows('SELECT * FROM image_assets WHERE created < ? AND (owner > ? OR (owner = ? AND id > ?)) ORDER BY owner,id LIMIT 20',s.now()-7*DAY,cursor.owner,cursor.owner,cursor.id);
   if(!candidates.length)candidates=s.rows('SELECT * FROM image_assets WHERE created < ? ORDER BY owner,id LIMIT 20',s.now()-7*DAY);
-  for(const asset of candidates) {
-   const removed=s.atomic(()=>{
-    const protectedByImport=s.rows('SELECT value FROM image_imports WHERE owner = ?',asset.owner).some(r=>JSON.parse(r.value).includes(asset.id));
-    const referenced=['teacher_sets','packs'].some(table=>s.rows('SELECT value FROM '+table+(table==='teacher_sets'?' WHERE owner = ?':''),...(table==='teacher_sets'?[asset.owner]:[]))
-     .some(r=>{const value=JSON.parse(r.value);return (table==='teacher_sets' || (value.owner || 'operator')===asset.owner) && this.refs(value.pack).some(image=>image.id===asset.id);}));
-    const candidate=s.rows('SELECT value FROM picture_jobs WHERE owner=? AND created>?',asset.owner,s.now()-30*DAY).some(r=>JSON.parse(r.value).entries.some(e=>e.image?.id===asset.id && e.status==='candidate'));
-    if(protectedByImport || referenced || candidate)return false;
-    s.sql.exec("UPDATE image_assets SET state = 'deleting' WHERE owner = ? AND id = ?",asset.owner,asset.id);return true;
-   });
-   if(removed){await s.env.WORDLAB_IMAGES.delete(asset.object_key);s.sql.exec("DELETE FROM image_assets WHERE owner = ? AND id = ? AND state = 'deleting'",asset.owner,asset.id);}
-   s.save('imageCleanupCursor',{owner:asset.owner,id:asset.id});
+  if(!candidates.length)return;
+  const deleting=s.atomic(()=>{
+   const protectedIds=new Map(candidates.map(asset=>[asset.owner,new Set()]));
+   for(const [owner,ids] of protectedIds){
+    for(const row of s.rows('SELECT value FROM image_imports WHERE owner = ?',owner))
+     for(const id of JSON.parse(row.value))ids.add(id);
+    for(const row of s.rows('SELECT value FROM teacher_sets WHERE owner = ?',owner))
+     for(const image of this.refs(JSON.parse(row.value).pack))ids.add(image.id);
+    for(const row of s.rows('SELECT value FROM picture_jobs WHERE owner=? AND created>?',owner,s.now()-30*DAY))
+     for(const entry of JSON.parse(row.value).entries)
+      if(entry.status==='candidate'&&entry.image)ids.add(entry.image.id);
+   }
+   for(const row of s.rows('SELECT value FROM packs')){
+    const value=JSON.parse(row.value),ids=protectedIds.get(value.owner || 'operator');
+    if(ids)for(const image of this.refs(value.pack))ids.add(image.id);
+   }
+   const unused=candidates.filter(asset=>!protectedIds.get(asset.owner).has(asset.id));
+   for(const asset of unused)s.sql.exec("UPDATE image_assets SET state = 'deleting' WHERE owner = ? AND id = ?",asset.owner,asset.id);
+   return unused;
+  });
+  for(const asset of deleting){
+   await s.env.WORDLAB_IMAGES.delete(asset.object_key);
+   s.sql.exec("DELETE FROM image_assets WHERE owner = ? AND id = ? AND state = 'deleting'",asset.owner,asset.id);
   }
+  const {owner,id}=candidates.at(-1);
+  s.save('imageCleanupCursor',{owner,id});
  }
 }

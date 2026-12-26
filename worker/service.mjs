@@ -902,12 +902,39 @@ export class VocabularyService {
     }};
   }
 
-  async scheduleAudio() {
-    let next = this.one('SELECT MIN(due) AS due FROM (SELECT due FROM audio_queue UNION ALL SELECT due FROM teacher_audio_queue)')?.due;
-    const pictureDue=this.one('SELECT MIN(due) AS due FROM picture_jobs')?.due;
-    if(pictureDue!=null)next=next==null?pictureDue:Math.min(next,pictureDue);
-    if(this.env.WORDLAB_IMAGES && this.one('SELECT id FROM image_assets LIMIT 1'))next=next==null?this.now()+DAY:Math.min(next,this.now()+DAY);
-    if (next != null) await this.storage.setAlarm(Math.max(this.now() + 1000, next));
+  async scheduleNextWork() {
+    const due=this.one('SELECT MIN(due) AS due FROM (SELECT due FROM audio_queue UNION ALL SELECT due FROM teacher_audio_queue UNION ALL SELECT due FROM picture_jobs)').due;
+    let next=due??Infinity;
+    if(this.env.WORDLAB_IMAGES && this.one('SELECT id FROM image_assets LIMIT 1')){
+      let cleanup=this.saved('nextImageCleanup');
+      if(!cleanup){cleanup=this.now()+DAY;this.save('nextImageCleanup',cleanup);}
+      next=Math.min(next,cleanup);
+    }
+    if(Number.isFinite(next))await this.storage.setAlarm(Math.max(this.now()+1000,next));
+  }
+
+  async runScheduledWork() {
+    try {
+      const results=await Promise.allSettled([this.pictures.process(),this.processAudioQueue(),this.runCleanup()]);
+      const failure=results.find(result=>result.status==='rejected');
+      if(failure)throw failure.reason;
+    } finally {
+      await this.scheduleNextWork();
+    }
+  }
+
+  async runCleanup() {
+    if(!this.env.WORDLAB_IMAGES || this.saved('nextImageCleanup')>this.now() || this.cleaning)return;
+    this.cleaning=true;
+    try {
+      await this.media.cleanup();
+      this.save('nextImageCleanup',this.now()+DAY);
+    } catch(error) {
+      this.save('nextImageCleanup',this.now()+60000);
+      throw error;
+    } finally {
+      this.cleaning=false;
+    }
   }
 
   async queueAudio({pack, practice}, retry = false, identity = {isAdmin:true}) {
@@ -920,13 +947,13 @@ export class VocabularyService {
     // Only the retired daily cap scheduled this legacy queue beyond normal lease and retry windows.
     if (audioEnabled && queued?.due > this.now()+70000) {
       this.sql.exec('UPDATE audio_queue SET due = ? WHERE pack = ? AND version = ? AND due = ?',this.now(),pack.id,pack.version,queued.due);
-      await this.scheduleAudio();
+      await this.scheduleNextWork();
     }
     if (audioEnabled && audioStatus.ready < audioStatus.total && !audioStatus.pending) {
       const existing = this.one('SELECT pack FROM audio_queue WHERE pack = ? AND version = ?', pack.id, pack.version);
       if (!existing || retry) {
         this.sql.exec('INSERT OR REPLACE INTO audio_queue VALUES (?, ?, ?, 0, 0, ?)', pack.id, pack.version, practice.mode, this.now());
-        await this.scheduleAudio();
+        await this.scheduleNextWork();
         audioStatus.pending = true;
       }
     }
@@ -934,28 +961,35 @@ export class VocabularyService {
   }
 
   async processAudioQueue() {
-    await this.accounts.processQueue();
+    const results=await Promise.allSettled([this.accounts.processQueue(),this.processPublishedAudio()]);
+    const failure=results.find(result=>result.status==='rejected');
+    if(failure)throw failure.reason;
+  }
+
+  async processPublishedAudio() {
     const now = this.now();
     const job = this.one('SELECT * FROM audio_queue WHERE due <= ? ORDER BY due LIMIT 1', now);
-    if (!job) { await this.scheduleAudio(); return; }
+    if (!job) { await this.scheduleNextWork(); return; }
     const {pack, version, mode, cursor, tries} = job;
     if (tries === -1) {
       this.sql.exec('UPDATE audio_queue SET due = NULL WHERE pack = ? AND version = ?',pack,version);
-      await this.scheduleAudio();return;
+      await this.scheduleNextWork();return;
     }
     const row = this.one('SELECT value FROM packs WHERE id = ? AND version = ?', pack, version);
     const current = row && JSON.parse(row.value).pack;
     const plan = current && this.audioPlan(current, mode);
     const index = plan?.prompts.findIndex((prompt, i) => i >= cursor && !plan.ready.has(prompt.key)) ?? -1;
     const ownerIdentity = await this.accounts.authenticate({role:'teacher',teacherId:'operator',isAdmin:true});
+    // Authentication yields. A newer publication or another alarm may now own the row.
+    if(!this.one('SELECT 1 FROM audio_queue WHERE pack=? AND version=? AND due=? AND cursor=? AND tries=?',pack,version,job.due,cursor,tries))return;
     if (index < 0 || !this.accounts.config(ownerIdentity).dictationEnabled) {
       this.sql.exec('UPDATE audio_queue SET due = NULL WHERE pack = ?', pack);
-      await this.scheduleAudio();
+      await this.scheduleNextWork();
       return;
     }
     const lease = now + LEASE;
     this.sql.exec('UPDATE audio_queue SET due = ?, tries = -1 WHERE pack = ?', lease, pack);
-    await this.scheduleAudio();
+    await this.scheduleNextWork();
     let next = index + 1, attempts = 0, due = this.now();
     try {
       await this.savePackPrompt(current, plan.prompts[index]);
@@ -969,7 +1003,7 @@ export class VocabularyService {
     }
     this.sql.exec('UPDATE audio_queue SET cursor = ?, tries = ?, due = ? WHERE pack = ? AND version = ? AND due = ?',
       next, attempts, due, pack, version, lease);
-    await this.scheduleAudio();
+    await this.scheduleNextWork();
   }
 
   async admin(request, route, method) {
@@ -1088,7 +1122,7 @@ export class VocabularyService {
             this.sql.exec('DELETE FROM teacher_sets WHERE owner = ? AND id = ?',identity.teacherId,id);
             return this.accounts.removeSetPlacement(identity,id);
           });
-          await this.scheduleAudio();
+          await this.scheduleNextWork();
           return json({deleted:true,library});
         }
         if (operation === 'retry' && method === 'POST') return json(await this.accounts.retry(identity,id));

@@ -220,7 +220,7 @@ export class TeacherAccounts {
       }
       this.s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ?',this.s.now(),record.id);
     });
-    await this.s.scheduleAudio();
+    await this.s.scheduleNextWork();
     return this.profile(await this.authenticate(identity));
   }
 
@@ -291,7 +291,7 @@ export class TeacherAccounts {
     if (!revoked && queue?.due > this.s.now()+70000 && record.recordings.find(r => r.status === 'pending')?.errorCode === 'dictation_daily') {
       this.s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ? AND id = ? AND version = ? AND due = ?',this.s.now(),owner,record.pack.id,record.pack.version,queue.due);
       queue.due = this.s.one('SELECT due FROM teacher_audio_queue WHERE owner = ? AND id = ? AND version = ?',owner,record.pack.id,record.pack.version)?.due;
-      await this.s.scheduleAudio();
+      await this.s.scheduleNextWork();
     }
     const recordings = record.recordings.map(({cacheKey,skill,...r}) => revoked && r.status !== 'ready' ? {...r,status:'failed',error:'Teacher access was revoked.'} : r);
     return {pack:record.pack,...(record.generationSettings ? {generationSettings:record.generationSettings} : {}),audio:recordings.filter(r => r.status === 'ready').map(r => r.key),audioStatus:{
@@ -338,7 +338,7 @@ export class TeacherAccounts {
       this.s.sql.exec('INSERT OR REPLACE INTO teacher_audio_queue VALUES (?, ?, ?, ?)',owner,pack.id,pack.version,!input.deferAudio && recordings.some(r => r.status !== 'ready') ? this.s.now() : null);
       return saved;
     });
-    await this.s.scheduleAudio();
+    await this.s.scheduleNextWork();
     return {...await this.setDetail(owner,record),created};
   }
 
@@ -398,7 +398,7 @@ export class TeacherAccounts {
       this.s.sql.exec('UPDATE teacher_audio_queue SET due = NULL WHERE owner = ? AND id = ?',owner,id);
       return latest;
     });
-    await this.s.scheduleAudio();
+    await this.s.scheduleNextWork();
     return this.setDetail(owner,saved);
   }
 
@@ -413,7 +413,7 @@ export class TeacherAccounts {
     for(const [provider,model,voice] of [[AUDIO_PROVIDER,AUDIO_MODEL,AUDIO_VOICE],['openrouter',ROUTER_AUDIO_MODEL,ROUTER_AUDIO_VOICE]])this.s.save(audioBlock(provider,model,voice,identity.teacherId),null);
     this.writeSet(identity.teacherId,record);
     this.s.sql.exec('INSERT OR REPLACE INTO teacher_audio_queue VALUES (?, ?, ?, ?)',identity.teacherId,id,record.pack.version,record.recordings.some(r => r.status !== 'ready') ? this.s.now() : null);
-    await this.s.scheduleAudio();
+    await this.s.scheduleNextWork();
     return this.setDetail(identity.teacherId,record);
   }
 
@@ -435,7 +435,7 @@ export class TeacherAccounts {
       delete prompt.attemptStartedAt;
       this.writeSet(owner,record);
       s.sql.exec('UPDATE teacher_audio_queue SET due = ? WHERE owner = ? AND id = ?',record.recordings.some(r=>r.status==='pending') ? s.now() : null,owner,id);
-      await s.scheduleAudio();return;
+      await s.scheduleNextWork();return;
     }
     const lease = s.now() + 70000;
     const snapshot = record.pack;
@@ -447,7 +447,7 @@ export class TeacherAccounts {
       return same(latest?.pack,snapshot) && latest.recordings.some(r => r.key === prompt.key && r.text === prompt.text && r.skill === prompt.skill && r.status === 'pending')
         && s.one('SELECT due FROM teacher_audio_queue WHERE owner = ? AND id = ? AND version = ?',owner,id,version)?.due === lease;
     };
-    await s.scheduleAudio();
+    await s.scheduleNextWork();
     let due = s.now(), generated, failureTarget;
     try {
       const cached = this.cachedPrompt(owner,prompt,identity);

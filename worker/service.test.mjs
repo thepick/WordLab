@@ -1829,3 +1829,35 @@ test('private set order round trips with ownership, CAS, and deletion cleanup',a
  const library={v:1,folders:[{id:'f_unit',parentId:null,name:'Unit'}],placements:{'rank-a':'f_unit','rank-b':'f_unit'},setOrder:['rank-b','rank-a']};assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:0,library})).status,200);assert.deepEqual((await f.call('GET','/teacher/library')).data.library.setOrder,['rank-b','rank-a']);assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:1,library:{...library,setOrder:['foreign']}})).status,400);
  const removed=await f.call('DELETE','/teacher/sets/rank-b');assert.equal(removed.status,200);assert.deepEqual(removed.data.library.library.setOrder,['rank-a']);assert.equal((await f.call('PUT','/teacher/library',{expectedRevision:1,library})).status,409);
 });
+
+test('unconfirmed text dispatch requires explicit retry and keeps an unknown receipt',async()=>{
+ let calls=0;
+ const f=fixture({},async({words})=>{
+  if(++calls===1)throw Error('disconnected');
+  return {records:words.map(draft),tokens:50};
+ });
+ const job=(await f.call('POST','/generate',{words:['textile']})).data;
+ const path='/jobs/'+job.id;
+ const result=(await f.call('POST',path+'/step')).data;
+ assert.equal(result.manualPause,true);
+ assert.match(result.message,/charged/);
+ f.advance(90000);await f.call('POST',path+'/step');
+ assert.equal(calls,1);assert.equal((await f.call('GET','/teacher/usage')).data.periods.total.unknownRequests,1);
+ await f.call('POST',path+'/resume');
+ assert.equal((await f.call('POST',path+'/step')).data.status,'complete');
+ assert.equal(calls,2);
+});
+test('expired text claim before dispatch can resume but a sent request stays on hold',async()=>{
+ let calls=0,release;const waiting=new Promise(r=>release=r);
+ const f=fixture({},async({words})=>{calls++;await waiting;return {records:words.map(draft),tokens:30};});
+ const job=(await f.call('POST','/generate',{words:['textile']})).data;
+ const identity=await f.service.principal(new Request('https://worker.test/api/teacher/profile',{headers:{Authorization:'Bearer '+secret}}));
+ const path='/jobs/'+job.id+'/step';
+ f.service.reserveBatch(job.id,identity);
+ f.advance(60000);
+ const first=f.call('POST',path);await new Promise(r=>setImmediate(r));assert.equal(calls,1);
+ f.advance(60000);
+ const next=f.call('POST',path);await new Promise(r=>setImmediate(r));release();
+ const result=await next;await first;
+ assert.equal(calls,1);assert.equal(result.data.manualPause,true);
+});

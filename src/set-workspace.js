@@ -14,3 +14,17 @@ function resetPrivateWorkspace(){
  spellingDrafts.clear();
  spellingDraftOwner=null;
 }
+
+let sharing = {list:null, records:null};
+let publishing = false;
+let studentLinkCopyTimer;
+let pendingGeneration = null;
+let workspaceEdit = null;
+let workspaceSaveTimer;
+const workspaceHomes = new Map();
+let workspaceVocabularySnapshot = '';
+let workspacePictureUpdate = null;
+let workspaceVocabularyOwner = null;
+let workspaceVocabularyList = null;
+let workspaceApproval = null;
+let workspaceAudioSnapshot = '';

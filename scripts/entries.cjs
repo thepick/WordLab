@@ -3,7 +3,7 @@ const practice=['media-model','spelling','vocabulary','practice-order','learning
  'library','library-state','state','set-storage','dictation','local-audio','media','coach',
  'dictation-ui','service-client','shared-review'];
 const authoring=['imports','set-archive','library-ui','set-workspace','private-storage',
- 'editor','recording-editor','sharing','teacher','set-transfer','media-editor',
+ 'editor','recording-editor','sharing','generation','teacher','set-transfer','media-editor',
  'word-list-import','word-list-upload','pictures','author-entry'];
 const pages={
  'index.html':'teacher',

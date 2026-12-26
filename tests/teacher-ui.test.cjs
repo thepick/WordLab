@@ -21,7 +21,7 @@ function harness(options={}) {
   document:{body:{dataset:{entry:options.entryPage || 'teacher'}},createElement:node},
  });
  vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
- for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing','generation'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'), context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}', context);
  return {context,run:code => vm.runInContext(code,context),elements};
@@ -118,7 +118,7 @@ test('generation saves each completed batch before dispatching the next one',asy
  const h=generationHarness();
  h.run(`let requests=0,release;
   service=async()=>{requests++;if(requests===1)return {...job,words:[firstWord]};await new Promise(resolve=>release=resolve);return {...job,status:'complete',words:[firstWord,secondWord]};};
-  let running=runJob();`);
+  let running=continueGeneration(ai.job.id,state);`);
  await new Promise(resolve=>setImmediate(resolve));
  try {assert.equal(h.run('list.rows[0].spelling?.sentence'),'A solid holds its shape.');}
  finally {h.run('release()');await h.run('running');}
@@ -128,7 +128,7 @@ test('a failed request leaves a resumable job and Continue recovers without a ne
  const h=generationHarness();
  h.run(`let steps=0,paths=[];
   service=async path=>{paths.push(path);if(path.endsWith('/step')){steps++;if(steps===1)return {...job,words:[firstWord]};if(steps===2)throw Error('Connection interrupted');return {...job,status:'complete',words:[firstWord,secondWord]};}return {...job,words:[firstWord]};};`);
- await assert.rejects(h.run('runJob()'),/Connection interrupted/);
+ await assert.rejects(h.run('continueGeneration(ai.job.id,state)'),/Connection interrupted/);
  assert.equal(h.run('list.rows[0].spelling.sentence'),'A solid holds its shape.');
  await h.run("jobAction('resume')");assert.equal(h.run('ai.job.status'),'complete');
  assert.equal(h.run('paths[2]'),'/jobs/same-job');
@@ -139,7 +139,7 @@ test('a failed draft save stops further provider steps and leaves Continue avail
  const h=generationHarness();
  h.run(`let failSave=true,steps=0;saveVocabulary=async(target,rows,metadata)=>{if(failSave)throw Error('Draft save interrupted');target.rows=rows;Object.assign(target,metadata);};
   service=async path=>{if(path.endsWith('/step')){steps++;return steps===1?{...job,words:[firstWord]}:{...job,status:'complete',words:[firstWord,secondWord]};}return {...job,words:[firstWord]};};`);
- await assert.rejects(h.run('runJob()'),/Draft save interrupted/);assert.equal(h.run('steps'),1);
+ await assert.rejects(h.run('continueGeneration(ai.job.id,state)'),/Draft save interrupted/);assert.equal(h.run('steps'),1);
  assert.equal(h.run('ai.job.status'),'ready');
  h.run('failSave=false');await h.run("jobAction('resume')");assert.equal(h.run('ai.job.status'),'complete');
  assert.equal(h.run('list.rows[0].spelling.sentence'),'A solid holds its shape.');
@@ -150,7 +150,7 @@ test('Continue syncs a completed batch whose browser save succeeded but server s
   saveVocabulary=async(target,rows,metadata)=>{target.rows=rows;Object.assign(target,metadata);throw Error('Remote sync interrupted');};
   autosaveTeacherSet=async target=>{syncs++;target.remoteVersion=target.packVersion;};
   service=async()=>({...job,status:'complete',words:[firstWord,secondWord]});`);
- await assert.rejects(h.run('runJob()'),/Remote sync interrupted/);
+ await assert.rejects(h.run('continueGeneration(ai.job.id,state)'),/Remote sync interrupted/);
  assert.equal(h.run('jobNeedsContinue()'),true);assert.equal(h.run('list.rows[0].spelling.sentence'),'A solid holds its shape.');
  await h.run("jobAction('resume')");assert.equal(h.run('syncs'),1);assert.equal(h.run('list.packVersion'),2);
  assert.equal(h.run('jobNeedsContinue()'),false);
@@ -162,7 +162,7 @@ test('a completed job restored after reload can recover a failed final save',asy
 });
 test('cancelling an interrupted job removes its Continue state',async()=>{
  const h=generationHarness();h.run(`service=async path=>{if(path.endsWith('/cancel'))return {...job,status:'cancelled'};throw Error('Request interrupted');};`);
- await assert.rejects(h.run('runJob()'),/Request interrupted/);assert.equal(h.run('jobNeedsContinue()'),true);
+ await assert.rejects(h.run('continueGeneration(ai.job.id,state)'),/Request interrupted/);assert.equal(h.run('jobNeedsContinue()'),true);
  await h.run("jobAction('cancel')");assert.equal(h.run('ai.job.status'),'cancelled');assert.equal(h.run('jobNeedsContinue()'),false);
 });
 test('a superseded Resume response cannot restore a job after Cancel',async()=>{
@@ -175,7 +175,7 @@ test('a provider cooldown resumes the same job automatically and keeps its compl
  const h=generationHarness();
  h.run(`let clock=1000,wakes=[],paths=[];Date={now:()=>clock};setTimeout=callback=>{wakes.push(callback);};
   ai.job={...job,status:'paused',retryAt:2000,words:[firstWord]};
-  service=async path=>{paths.push(path);return path.endsWith('/step')?{...job,status:'complete',words:[firstWord,secondWord]}:ai.job;};let running=runJob();`);
+  service=async path=>{paths.push(path);return path.endsWith('/step')?{...job,status:'complete',words:[firstWord,secondWord]}:ai.job;};let running=continueGeneration(ai.job.id,state);`);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.run('wakes.length'),1);
  assert.equal(h.run('list.rows[0].spelling.sentence'),'A solid holds its shape.');
@@ -202,8 +202,8 @@ test('manual pause and account switches stop automatic generation retries',async
  h.run(`let clock=1000,wakes=[],dispatches=0;Date={now:()=>clock};setTimeout=callback=>{wakes.push(callback);};
   ai.job={...job,status:'paused',manualPause:true,retryAt:2000,words:[firstWord]};
   service=async()=>{dispatches++;throw Error('Must not dispatch');};`);
- await h.run('runJob()');assert.equal(h.run('wakes.length'),0);assert.equal(h.run('dispatches'),0);
- h.run("ai.job={...job,status:'paused',retryAt:2000,words:[firstWord]};let running=runJob();");
+ await h.run('continueGeneration(ai.job.id,state)');assert.equal(h.run('wakes.length'),0);assert.equal(h.run('dispatches'),0);
+ h.run("ai.job={...job,status:'paused',retryAt:2000,words:[firstWord]};let running=continueGeneration(ai.job.id,state);");
  await new Promise(resolve=>setImmediate(resolve));assert.equal(h.run('wakes.length'),1);
  h.run("ai.token='other-account';clock=2000;wakes.shift()()");await h.run('running');assert.equal(h.run('dispatches'),0);
 });
@@ -211,7 +211,7 @@ test('provider cooldown uses a server-relative delay when the browser clock is a
  const h=generationHarness();
  h.run(`let wakes=[],paths=[];Date={now:()=>61000};setTimeout=callback=>{wakes.push(callback);};
   ai.job={...job,status:'paused',retryAt:2000,retryAfterMs:1000,words:[firstWord]};
-  service=async path=>{paths.push(path);return {...job,status:'complete',words:[firstWord,secondWord]};};let running=runJob();`);
+  service=async path=>{paths.push(path);return {...job,status:'complete',words:[firstWord,secondWord]};};let running=continueGeneration(ai.job.id,state);`);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.run('paths.length'),0);assert.equal(h.run('wakes.length'),1);
  h.run('wakes.shift()()');await h.run('running');

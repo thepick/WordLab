@@ -25,7 +25,7 @@ function harness(){
   isVocabularyDraft:row=>row.vocabulary && row.vocabulary.status!=='approved',editorInline:false,
   document:{body:{dataset:{entry:'teacher'}},createElement:node},location:{hostname:'127.0.0.1',origin:'http://127.0.0.1'},
   $:id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);}});
- for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing','generation'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext('renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{}',context);
  vm.runInContext("state={lists:[]};ai={root:'http://127.0.0.1',token:'teacher-token',teacher:{id:'teacher-a'},role:'teacher',config:{}};save=()=>true;selectedList=()=>state.lists[0]||null;",context);

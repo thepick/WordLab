@@ -2,19 +2,6 @@ const TEACHER_SESSION_KEY='wordlab.teacher-session.v1';
 const CLASS_RECOVERY = 'class-generation-recovery';
 const GENERATION_KEY = 'spell.generation.v1';
 let ai = {root: '', token: '', role: '', config: {}, job: null, listId: '', published: '', generation: 0};
-let sharing = {list:null, records:null};
-let publishing = false;
-let studentLinkCopyTimer;
-let pendingGeneration = null;
-let workspaceEdit = null;
-let workspaceSaveTimer;
-const workspaceHomes = new Map();
-let workspaceVocabularySnapshot = '';
-let workspacePictureUpdate = null;
-let workspaceVocabularyOwner = null;
-let workspaceVocabularyList = null;
-let workspaceApproval = null;
-let workspaceAudioSnapshot = '';
 let audioStatusTimer;
 let privateAudioTimer;
 let restoringTeacherSets = false;
@@ -403,7 +390,7 @@ async function prepareSpellingSentences() {
   const definitions=updated.filter(row=>words.includes(row.word) && row.vocabulary).map(row=>({word:row.word,definition:row.vocabulary.definition}));
   const job=await service('/generate',{root:ai.root,token,method:'POST',body:{words,purpose:'spelling',settings:GenerationSettings.validate(list.generationSettings) || GenerationSettings.defaults(),...(definitions.length?{definitions}:{})},requestId:newListId()});
   if(state!==owner || ai.token!==token || selectedList()!==list)return;
-  applyJob(job);await runJob();
+  applyJob(job);await continueGeneration(ai.job.id,state);
  }else teacherStatus('Spelling sentences saved privately. Listen to the prepared recordings, then update the student link.');
  } finally {if(pendingGeneration===request)pendingGeneration=null;if(state===owner && ai.token===token)renderSetWorkspace();}
 }
@@ -879,16 +866,6 @@ async function deleteTeacherSet(list) {
  return typeof queueLibrary==='function' ? queueLibrary(remove) : remove();
 }
 
-async function restoreTeacherGeneration(reference) {
- const {root,token,role} = ai, owner = state;
- if (reference?.root !== root || reference.role !== role || !/^[a-z0-9_-]+$/i.test(reference.id) || !owner.lists.some(row=>row.id===reference.listId)) return;
- const job = await service('/jobs/'+encodeURIComponent(reference.id),{root,token});
- if (ai.token !== token || state !== owner) return;
- ai.listId = reference.listId; ai.autoApply = role === 'teacher'; ai.recoveringJob = true; applyJob(job);
- if (jobCanContinue(job)) runJob().catch(error=>{if(ai.token===token)teacherStatus(error.message);});
- else if (role === 'teacher') await runJob();
-}
-
 function renderPrivateAudio() {
  const list = selectedList(), audio = list?.audioStatus;
  $('teacher-private-audio').hidden = !ai.token || ai.role !== 'teacher' || !list;
@@ -965,32 +942,6 @@ function refreshTeacherLogin() {
  $('teacher-secret').maxLength = 200;
  $('teacher-login').textContent = invite ? 'Create teacher account' : 'Sign in';
  $('teacher-signin-title').textContent = invite ? 'Create your teacher account' : 'Teacher sign-in';
-}
-
-async function applyTeacherDrafts() {
- const {token,job} = ai, list = state.lists.find(row=>row.id===ai.listId);
- if (!job?.words.length || !list || ai.reviewDrafts === job.words.length) return;
- const spellingOnly=job.purpose==='spelling';
- const lookup = new Map(job.words.map(row=>[wordKey(row.word),spellingOnly?Vocabulary.spelling.validate(row.spelling,row.word):Vocabulary.validateRecord(row.word,row.vocabulary)]));
- const revision=list.updatedAt, vocabKey=list.vocabKey, version=list.packVersion;
- const previous = await loadVocabulary(list);
- if (ai.token !== token || ai.job !== job || !state.lists.includes(list)) return;
- if(list.updatedAt!==revision || list.vocabKey!==vocabKey || list.packVersion!==version)throw Error('Vocabulary changed while drafts were loading. Reopen this set to recover the completed drafts.');
- const records = spellingOnly ? previous.map(row=>!row.spelling && lookup.has(wordKey(row.word)) ? {...row,spelling:lookup.get(wordKey(row.word))}:row) : previous.map(row=>lookup.has(wordKey(row.word)) && needsSentences(row) &&
-  (!row.vocabulary || job.definitions?.some(entry=>entry.word===row.word && entry.definition===row.vocabulary.definition)) ?
-  {...row,vocabulary:completeSentenceDraft(row,lookup.get(wordKey(row.word))),
-   ...(row.vocabulary?.contentType==='definition'?{promptType:'sentence'}:{})} : row);
- for(const [index,row] of records.entries())if(!row.spelling && Vocabulary.spelling.suggestion(row))records[index]={...row,spelling:Vocabulary.spelling.validate({sentence:Vocabulary.spelling.suggestion(row),pronunciation:''},row.word)};
- if (JSON.stringify(records) === JSON.stringify(previous)) {
-  if(list.remoteVersion!==undefined && list.packVersion>list.remoteVersion)await autosaveTeacherSet(list);
-  if(ai.token!==token || ai.job!==job)return;
-  ai.reviewDrafts = job.words.length; refreshTeacher(); return;
- }
- await saveVocabulary(list,records,{packVersion:(list.packVersion || 0)+1});
- if (ai.token !== token || ai.job !== job) return;
- ai.reviewDrafts = job.words.length;
- if (sharing.list === list) sharing.records = records;
- refreshTeacher(); teacherStatus($('prepare-share-screen').hidden ? 'Drafts saved. Full examples and blank-question recordings prepare automatically. Review and approve the vocabulary before sharing.' : '');
 }
 
 async function refreshTeacherAccounts() {
@@ -1169,15 +1120,6 @@ function service(path, options) {
  return createServiceClient({root:ai.root,getToken:root=>root===ai.root ? ai.token : '',fetch})(path,options);
 }
 
-function saveJob() {
- if (!ai.job || !ai.listId) return;
- try {
-  localStorage.setItem(generationStorageKey(), JSON.stringify({root: ai.root, id: ai.job.id, listId: ai.listId, role: ai.role}));
- } catch (error) {
-  teacherStatus('The browser could not save the job reference. Keep this tab open.');
- }
-}
-
 function refreshTeacher() {
  const teacher = ai.role === 'teacher', signedIn = !!ai.token;
  const canDraft = !!(teacher ? ai.config.generationEnabled : ai.config.studentGenerationEnabled);
@@ -1242,68 +1184,11 @@ function refreshTeacher() {
  renderTeacherView($('teacher-dialog').dataset.view || 'setup');
 }
 
-function applyJob(job) {
- if (ai.job?.id !== job.id) {ai.reviewDrafts = 0;delete ai.interruptedJob;}
- if(job.status==='cancelled')delete ai.interruptedJob;
- ai.job = job;
- saveJob();
- refreshTeacher();
-}
-
-function jobCanContinue(job) {
- return ['ready','processing'].includes(job?.status) || job?.status==='paused' && Number.isFinite(job.retryAt) && job.retryAt>0 && !job.manualPause;
-}
-function jobNeedsContinue() {
- return !!ai.job && (jobCanContinue(ai.job) || ai.interruptedJob===ai.job.id) && (!Number.isFinite(ai.runningGeneration) || ai.runningGeneration!==ai.generation);
-}
-async function runJob() {
- const version = ++ai.generation, id = ai.job.id, token = ai.token, root = ai.root, owner=state;
- const current=()=>version===ai.generation && ai.token===token && ai.root===root && state===owner && ai.job?.id===id;
- ai.runningGeneration=version;delete ai.interruptedJob;
- try {
- refreshTeacher();
- while (current() && jobCanContinue(ai.job)) {
-  if(ai.role==='teacher' && ai.autoApply)await applyTeacherDrafts();
-  if(!current())return;
-  const delay = Number.isFinite(ai.job.retryAfterMs) ? ai.job.retryAfterMs : ai.job.retryAt ? ai.job.retryAt - Date.now() : 0;
-  if (delay > 0 || ai.job.status === 'processing') {
-   await new Promise(resolve => setTimeout(resolve, Math.max(500, Math.min(delay, 5000))));
-   if (!current()) return;
-   const snapshot = await service('/jobs/' + encodeURIComponent(id), {root, token});
-   if (!current()) return;
-   applyJob(snapshot);
-   continue;
-  }
-  const job = await service('/jobs/' + encodeURIComponent(id) + '/step', {root, token, method: 'POST'});
-  if (!current()) return;
-  applyJob(job);
- }
- if (current() && ai.role === 'teacher' && ai.autoApply) await applyTeacherDrafts();
- } catch(error) {
-  if(current())ai.interruptedJob=id;
-  throw error;
- } finally {
-  if(ai.runningGeneration===version){delete ai.runningGeneration;refreshTeacher();}
- }
-}
-
 const teacherAction = task => async event => {
  const token = ai.token;
  if (event) event.preventDefault();
  try { await task(event); } catch (error) { if (ai.token === token) teacherStatus(error.message); }
 };
-
-async function jobAction(action) {
- const {root,token} = ai;
- const id = ai.job?.id;
- if (!id) return;
- const generation=++ai.generation,owner=state;
- const readFirst=action==='resume' && ai.job.status!=='paused';
- const job = await service('/jobs/' + encodeURIComponent(id) + (readFirst?'':'/'+action), {root,token,method:readFirst?'GET':'POST'});
- if (ai.token !== token || ai.root!==root || state!==owner || ai.generation!==generation || ai.job?.id!==id) return;
- applyJob(job);
- if (action === 'resume') await runJob();
-}
 
 function aiSettings() {
  if (!validateGenerationForm(true)) throw Error($('teacher-settings-status').textContent);
@@ -1848,7 +1733,7 @@ function initTeacher() {
    if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
    ai.listId=list.id;
    applyJob(job);
-   await runJob();
+   await continueGeneration(ai.job.id,state);
    if(ai.role==='teacher' && ai.token===token && state===owner && selectedList()===list) {
     await autosaveTeacherSet(list);
     if(ai.token===token && state===owner && selectedList()===list)await retrySetAudio(list,{root,token,owner});
@@ -1877,7 +1762,7 @@ function initTeacher() {
    ai.autoApply = false; ai.recoveringJob = false;
    const job = await service('/regenerate', {root,token,method: 'POST', body: {word: previous.word, previous, item, questionId, settings: aiSettings()}, requestId: newListId()});
    if (ai.token !== token || state !== owner) return;
-   applyJob(job); await runJob();
+   applyJob(job); await continueGeneration(ai.job.id,state);
    if (ai.token !== token || state !== owner) return;
    const replacement = ai.job.words[0];
    if (!replacement) throw Error(ai.job.message || 'No replacement was generated. Existing content was kept.');
@@ -2064,7 +1949,7 @@ function initTeacher() {
    const definitions=sentenceDefinitions(rows).filter(row=>words.includes(row.word));
    const job = await service('/generate', {root,token,method: 'POST', body: {words, settings: request.settings,...(definitions.length?{definitions}:{})}, requestId: newListId()});
    if (ai.token !== token || state !== owner || !owner.lists.includes(list)) return;
-   ai.listId=list.id;applyJob(job);await runJob();
+   ai.listId=list.id;applyJob(job);await continueGeneration(ai.job.id,state);
   } finally {if(pendingGeneration===request)pendingGeneration=null;if(ai.token===token && state===owner)refreshTeacher();}
  });
 

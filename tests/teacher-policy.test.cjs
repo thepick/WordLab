@@ -39,13 +39,13 @@ function harness(){
   MediaModel:require('../src/media-model.js'),Dictation:{canonicalPackId:id=>id},Vocabulary:{spelling:require('../src/spelling.js'),validatePack:pack=>pack,normalizeWords:require('../src/vocabulary.js').normalizeWords},
   now:()=>String(Date.now()),copy:async()=>false,show(){}});
  vm.runInContext(fs.readFileSync('src/service-client.js','utf8'),context);
- for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing','generation'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  vm.runInContext(`state={settings:{selected:{},retypeOnMiss:true,allowVariants:false},lists:[]};
   let list={id:'local',packId:'pack',packVersion:1,name:'Week',words:['atom'],updatedAt:'same',audioStatus:{recordings:[{key:'0-s',text:'atom. An atom is tiny. atom.',status:'ready'}]}};state.lists=[list];
   let records=[{word:'atom',vocabulary:null,spelling:{sentence:'An atom is tiny.',pronunciation:''}}];selectedList=()=>list;loadVocabulary=async()=>records;outputPack=(list,words)=>({id:'pack',version:list.packVersion,name:list.name,words});
   refreshTeacher=()=>{};watchPracticeAudio=()=>{};autosaveTeacherSet=async()=>{};save=()=>true;newListId=()=> 'ticket';
-  ai={root:'https://service.test',token:'token',role:'teacher',teacher:{id:'teacher'},config:{dictationEnabled:true}};
+  ai={generation:0,root:'https://service.test',token:'token',role:'teacher',teacher:{id:'teacher'},config:{dictationEnabled:true}};
   canLeaveVocabularyEditor=()=>true;closeVocabularyEditor=async()=>{};renderWorkspaceVocabulary=()=>{};renderWorkspaceAudio=()=>{};
   initTeacherAccounts=()=>{};initTeacherViewNavigation=()=>{};initTeacher();
   $('shared-mode').value='spelling';$('shared-hints').checked=true;$('prepare-share-screen').hidden=true;`,context);
@@ -285,7 +285,7 @@ test('returning to the same set reloads words changed from the set list',async()
 });
 
 test('generation locks before loading and snapshots the selected set settings',async()=>{
- const h=harness();h.run("let releases=[],posts=0,sent;ai.config.generationEnabled=true;let generationSettings={readingLevel:4};aiSettings=()=>({...generationSettings});loadVocabulary=async()=>{await new Promise(resolve=>releases.push(resolve));return records};runJob=async()=>{};applyJob=job=>{ai.job=job};service=async(path,options)=>{posts++;sent=options.body.settings;return {id:'job',status:'complete',words:[]}};let first=$('ai-generate').onclick();let second=$('ai-generate').onclick()");
+ const h=harness();h.run("let releases=[],posts=0,sent;ai.config.generationEnabled=true;let generationSettings={readingLevel:4};aiSettings=()=>({...generationSettings});loadVocabulary=async()=>{await new Promise(resolve=>releases.push(resolve));return records};continueGeneration=async()=>{};applyJob=job=>{ai.job=job};service=async(path,options)=>{posts++;sent=options.body.settings;return {id:'job',status:'complete',words:[]}};let first=$('ai-generate').onclick();let second=$('ai-generate').onclick()");
  await new Promise(resolve=>setImmediate(resolve));
  h.run("generationSettings.readingLevel=8;releases.forEach(resolve=>resolve())");
  await h.run('Promise.all([first,second])');assert.equal(h.run('posts'),1);assert.equal(h.run('sent.readingLevel'),4);
@@ -341,7 +341,7 @@ test('one click fills imported definitions at the set grade and prepares all aud
   renderPrivateAudio=()=>{};watchPrivateAudio=()=>{};renderSetWorkspace=()=>{};
   ai.config.generationEnabled=true;sharing={list,records};
   service=async(path,options)=>{calls.push({path,body:options.body});if(path==='/generate')return {id:'job',status:'complete',words:[{word:'atom',vocabulary:generated}],definitions:options.body.definitions};if(path.endsWith('/retry'))return {audioStatus:{ready:1,total:3,pending:true}};throw Error('Unexpected endpoint '+path);};
-  applyJob=job=>{ai.job=job};runJob=async()=>applyTeacherDrafts();`);
+  applyJob=job=>{ai.job=job};continueGeneration=async()=>applyTeacherDrafts();`);
  await h.nodes.get('ai-generate').onclick();
  assert.deepEqual(JSON.parse(h.run('JSON.stringify(calls.map(call=>call.path))')),['/generate','/teacher/sets/pack/retry']);
  assert.equal(h.run('calls[0].body.settings.readingLevel'),4);

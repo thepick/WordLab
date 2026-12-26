@@ -14,3 +14,17 @@ test('release manifest identifies all current entry pages and their exact genera
   assert(!/id="(?:pin-entry|pin-overlay|pin-check)"/.test(html));
  }
 });
+
+test('shared build ID covers each page before insertion and ignores key order',()=>{
+ const {templates,identify}=require('../scripts/entries.cjs');
+ const read=file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
+ const icon=fs.readFileSync('favicon.ico').toString('base64');
+ const base=templates(read,icon);
+ assert.equal(identify(base),JSON.parse(read('release.json')).buildId);
+ assert.equal(identify(base),identify(Object.fromEntries(Object.entries(base).reverse())));
+ for(const kind of ['teacher','student','offline']){
+  const changed=templates(file=>read(file)+(file==='src/'+kind+'-entry.js'?'\n// change':''),icon);
+  assert.notEqual(identify(changed),identify(base));
+  assert.equal(Object.keys(changed).filter(k=>base[k]!==changed[k]).length,1);
+ }
+});

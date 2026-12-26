@@ -571,8 +571,14 @@ export class VocabularyService {
       const job = this.readJob(id, identity,true);
       const now = this.now();
       if (terminal(job) || job.manualPause || job.retryAt > now) return { detail: this.jobDetail(job) };
-      this.sql.exec('DELETE FROM leases WHERE expires <= ?', now);
-      if (this.one('SELECT id FROM leases WHERE job = ?', id)) return { detail: this.jobDetail(job) };
+      const prior=this.one('SELECT id,expires FROM leases WHERE job = ?',id);
+      if(prior){
+        if(prior.expires>now)return {detail:this.jobDetail(job)};
+        this.sql.exec('DELETE FROM leases WHERE id = ?',prior.id);
+        // Only an explicitly unsent reservation is safe to repeat after expiry.
+        if(job.unsentLease!==prior.id)return {detail:this.holdTextRequest(job)};
+        delete job.unsentLease;
+      }
       const teacher = !job.classId;
       if (!teacher && !this.validClass(this.readClass(job.classId), job.epoch)) {
         return { detail: this.defer(job, 'Classroom access to this job has expired or changed.') };
@@ -587,8 +593,8 @@ export class VocabularyService {
         return { detail: this.jobDetail(job) };
       }
       const nextLease = identity.role === 'teacher' && !identity.isAdmin
-        ? this.one('SELECT MIN(l.expires) AS expires, COUNT(*) AS count FROM leases l JOIN jobs j ON l.job = j.id WHERE j.owner = ?',identity.sid)
-        : this.one('SELECT MIN(expires) AS expires, COUNT(*) AS count FROM leases');
+        ? this.one('SELECT MIN(l.expires) AS expires, COUNT(*) AS count FROM leases l JOIN jobs j ON l.job = j.id WHERE j.owner = ? AND l.expires > ?',identity.sid,now)
+        : this.one('SELECT MIN(expires) AS expires, COUNT(*) AS count FROM leases WHERE expires > ?',now);
       if (nextLease.count >= LIMITS.concurrent) {
         return { detail: this.defer(job, 'The generation slots are busy.', Math.min(nextLease.expires, now + 3000)) };
       }
@@ -623,6 +629,7 @@ export class VocabularyService {
         budget = tokenBudget(words, job.settings, job.regeneration,job.definitions,job.purpose);
       }
       const lease = randomId();
+      job.unsentLease=lease;
       this.sql.exec('INSERT INTO leases VALUES (?, ?, ?)', lease, id, now + LEASE);
       this.charge(day, prefix + 'calls', 1);
       this.charge(day, prefix + 'tokens', budget.reservedTokens);
@@ -632,6 +639,11 @@ export class VocabularyService {
       this.writeJob(job);
       return { job, lease, batch, words, target, day, budget, now, prefix, providerOffset: providers.indexOf(target) };
     });
+  }
+
+  holdTextRequest(job) {
+    job.manualPause=true;
+    return this.defer(job,'The previous request could not be confirmed. You may already have been charged. Choose Continue to retry.');
   }
 
   defer(job, message, retryAt = 0) {
@@ -655,12 +667,17 @@ export class VocabularyService {
         if(!this.one('SELECT id FROM leases WHERE id = ?',lease) || this.readJob(id,identity).status==='cancelled' || this.meter(day,prefix+'calls')>=LIMITS.calls || this.meter(day,prefix+'openRouterCalls')>=LIMITS.openRouterCalls)return false;
         this.sql.exec('UPDATE leases SET expires = ? WHERE id = ?',this.now()+LEASE,lease);
         this.charge(day,prefix+'calls',1);return true;
-      }),actual=>{
-        if(actual.provider==='openrouter')this.atomic(()=>{
+      }),actual=>this.atomic(()=>{
+        const active=this.readJob(id,identity);
+        if(!this.one('SELECT id FROM leases WHERE id = ? AND expires > ?',lease,this.now()) || terminal(active) || active.manualPause)
+          fail(409,'batch_changed','The generation job changed.');
+        if(actual.provider==='openrouter'){
           if(this.meter(day,prefix+'openRouterCalls')>=LIMITS.openRouterCalls)fail(429,'provider_budget','The daily OpenRouter request allowance is used up.');
           this.charge(day,prefix+'openRouterCalls',1);
-        });
-      });
+        }
+        delete active.unsentLease;
+        this.writeJob(active);
+      }));
     } catch(error) {
       result = { records: [], unavailable: true,directRecheckFailed:error.directRecheckFailed===true };
     }
@@ -685,6 +702,8 @@ export class VocabularyService {
       }
       if (job.status === 'cancelled') return this.jobDetail(job);
       if(result.creditsExhausted)return this.defer(job,'Direct OpenAI credits are exhausted. Connect your OpenRouter backup key or add credits and choose Try direct OpenAI.');
+      if((result.unavailable && !result.rejected && !result.usage && !result.tokens) || result.errorCode==='provider_output')
+        return this.holdTextRequest(job);
       if(result.directRecheckFailed)job.manualPause=true;
       if (result.rateLimited && !result.directRecheckFailed) {
         job.providerOffset = providerOffset;
@@ -756,7 +775,7 @@ export class VocabularyService {
       if (!identity.isAdmin && !privateSet) fail(409,'private_set_required','Save this set privately and prepare its recordings before sharing.');
       if (privateSet && canonical(this.accounts.publishedSnapshot(privateSet.pack,practice.mode)) !== canonical(pack)) fail(409,'pack_version','The private set changed. Reload before sharing.');
       if (privateSet) {
-        const prompts = pack.words.flatMap((word,index) => Learning.practiceAudioPrompts(word,index)).filter(prompt => practice.mode !== 'spelling' || prompt.skill === 'spelling');
+        const prompts = Learning.requiredAudio(pack.words,practice.mode);
         const ready = prompts.every(prompt => privateSet.recordings.some(r => r.key === prompt.key && r.text === prompt.text && r.skill === prompt.skill && r.status === 'ready'
           && this.one('SELECT key FROM teacher_audio WHERE owner = ? AND key = ?',identity.teacherId,r.cacheKey)));
         if (!ready) fail(409,'audio_not_ready','Prepare all recordings for this practice mode before sharing.');
@@ -862,13 +881,14 @@ export class VocabularyService {
   audioPlan(pack, mode) {
     const saved = this.rows('SELECT prompt FROM pack_audio WHERE pack = ? AND version = ?', pack.id, pack.version).map(row => row.prompt);
     const ready = new Set(saved);
-    const prompts = pack.words.flatMap((record, index) => Learning.practiceAudioPrompts(record, index)
-      .filter(prompt => mode !== 'spelling' || prompt.skill === 'spelling')
-      .map(prompt => {
+    const prompts = pack.words.flatMap((record, index) => {
+      const required=Learning.requiredAudio([record],mode,index);
+      for(const prompt of required){
         const type = prompt.skill === 'spelling' ? 'dictation' : 'word-bank';
         if (Dictation.publishedClip(pack, record.word, type, prompt.text)) ready.add(prompt.key);
-        return prompt;
-      }));
+      }
+      return required;
+    });
     const published = this.one('SELECT value FROM packs WHERE id = ?',pack.id);
     const owner = published && (JSON.parse(published.value).owner ?? 'operator');
     const privateSet = owner && this.accounts.readSet(owner,pack.id);

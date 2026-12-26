@@ -8,7 +8,7 @@ function harness(){
  const elements=new Map();
  const get=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',hidden:false,disabled:false});return elements.get(id);};
  const context=vm.createContext({document:{body:{dataset:{entry:'teacher'}}},editorInline:false,location:{hostname:'localhost',origin:'http://localhost'},GenerationSettings:require('../src/generation-settings.js'),Learning,$:get});
- for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing','generation'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  return {context,get,run:code=>vm.runInContext(code,context)};
 }

@@ -15,7 +15,7 @@ function harness() {
   document:{body:{dataset:{}},createElement:tag=>tag==='canvas'?canvas:node()},
   $:id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id);}});
  vm.runInContext(fs.readFileSync('src/vendor/qrcode.js','utf8'),context);
- for(const dep of ['set-workspace','set-storage','private-storage','sharing'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
+ for(const dep of ['set-workspace','set-storage','private-storage','sharing','generation'])vm.runInContext(fs.readFileSync('src/'+dep+'.js','utf8'),context);
  vm.runInContext(fs.readFileSync('src/teacher.js','utf8'),context);
  const run=code=>vm.runInContext(code,context);
  run('initTeacherViewNavigation=()=>{};initTeacherAccounts=()=>{};initTeacher()');

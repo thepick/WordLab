@@ -555,7 +555,7 @@ export class TeacherAccounts {
     const record = this.readSet(identity.teacherId,pack.id);
     if (!record) return;
     if (!same(this.publishedSnapshot(record.pack,mode),pack)) fail(409,'pack_version','The private set changed. Reload before sharing.');
-    const manifest = pack.words.flatMap((word,index) => Learning.practiceAudioPrompts(word,index)).filter(p => mode !== 'spelling' || p.skill === 'spelling');
+    const manifest = Learning.requiredAudio(pack.words,mode);
     for (const prompt of manifest) {
       const clip = record.recordings.find(r => r.key === prompt.key && r.text === prompt.text && r.skill === prompt.skill && r.status === 'ready');
       if (!clip) continue;
